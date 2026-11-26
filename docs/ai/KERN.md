@@ -61,6 +61,7 @@ alles links, Verlauf über die ganze Breite; Editor mit Geschlecht Frau/Mann, Kn
 
 `synth.rs` (Musik, Ambiente – Wellen, Wind, Dröhnen, **Regen** –, SFX als PCM; Prolog: „rustle“, „skitter“, „clink“; Runde 13:
 „stinger“, „discover“, „grunt“), `audio.rs` (WebAudio; Lagen Regen/Wind/Spannung geglättet je Bild, `sfx_pan` über `StereoPannerNode`;
+Neuer Spielstand (aus dem Editor): `window.__playIntro()` spielt `public/intro.mp4` (überspringbar), `App.pending_start` wartet; ohne Datei sofort ins Spiel.
 Nach der Ladeanzeige ruft `main.rs` `window.__startMenu()` (index.html): startet `#menu-video` und `#menu-song`; Ton-Sperre → Lied mit erster Eingabe.
 Menüvideo `gfx/video.rs` → `copy_external_image_to_texture` → `title_video`; fx6.w: >0 Video, −1 schwarz (lädt), 0 Shader-Titel (Fehler).
 Menülied in `audio.rs` (`update_menu_song`): beim ersten Start sofort voll, sonst einblenden; nur bei Ladefehler spielt der Synthesizer „titel“.

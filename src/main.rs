@@ -37,6 +37,8 @@ enum Scene {
 
 #[derive(Resource)]
 struct App {
+    /// neuer Spielstand wartet, bis die Filmsequenz (`public/intro.mp4`) zu Ende oder übersprungen ist
+    pending_start: Option<(Option<save::Profile>, Save)>,
     scene: Scene,
     menu: Menu,
     input: Input,
@@ -186,6 +188,7 @@ fn setup(world: &mut bevy::ecs::world::World) {
     let opt = load_opts();
     let mut app = App {
         scene: Scene::Title,
+        pending_start: None,
         menu: Menu::new(),
         input: Input::new(),
         touch: TouchPad::new(),
@@ -738,7 +741,17 @@ fn tick(
         }
     }
     if let Some((p, s)) = start {
-        start_game(app, p, s, art, f);
+        // neuer Spielstand: erst die Filmsequenz (fehlt sie, startet das Spiel sofort)
+        if app.menu.screen == Screen::Creator && gfx::video::intro_start() {
+            app.pending_start = Some((p, s));
+        } else {
+            start_game(app, p, s, art, f);
+        }
+    }
+    if app.pending_start.is_some() && !gfx::video::intro_running() {
+        if let Some((p, s)) = app.pending_start.take() {
+            start_game(app, p, s, art, f);
+        }
     }
     if let Some(s) = restart {
         // Neues Spiel+: Welt neu aufbauen, Spielstand behalten
