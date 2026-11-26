@@ -80,3 +80,29 @@ pub fn pause() {
         }
     });
 }
+
+/// Filmsequenz beim neuen Spielstand (`window.__playIntro` in index.html); false, wenn es keine gibt.
+#[cfg(target_arch = "wasm32")]
+pub fn intro_start() -> bool {
+    use wasm_bindgen::JsCast;
+    web_sys::window()
+        .and_then(|w| js_sys::Reflect::get(&w, &wasm_bindgen::JsValue::from_str("__playIntro")).ok())
+        .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+        .is_some_and(|f| f.call0(&wasm_bindgen::JsValue::NULL).is_ok())
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn intro_start() -> bool {
+    false
+}
+/// Läuft die Filmsequenz noch?
+#[cfg(target_arch = "wasm32")]
+pub fn intro_running() -> bool {
+    web_sys::window()
+        .and_then(|w| js_sys::Reflect::get(&w, &wasm_bindgen::JsValue::from_str("__introDone")).ok())
+        .and_then(|v| v.as_bool())
+        .is_some_and(|d| !d)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn intro_running() -> bool {
+    false
+}
