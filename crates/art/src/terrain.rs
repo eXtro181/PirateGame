@@ -298,6 +298,102 @@ fn wput(c: &mut Canvas, x: i32, y: i32, col: Rgba, r: f32) {
     c.put(wrap(x), wrap(y), col, r)
 }
 
+/// Feines Bodenrelief (Buckel, Mulden, Körnung): ins Relief schreiben und als Licht von oben links
+/// samt dunkleren Mulden einbacken – natürliche Böden wirken dadurch körperhaft statt flach.
+fn soil(c: &mut Canvas, seed: u32, amp: f32, lightk: f32) {
+    let nz = Noise::new(seed ^ 0xA11);
+    let n = (TEX * TEX) as usize;
+    let at = |x: i32, y: i32| (y.rem_euclid(TEX) * TEX + x.rem_euclid(TEX)) as usize;
+    let mut hh = vec![0.0f32; n];
+    for y in 0..TEX {
+        for x in 0..TEX {
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            hh[at(x, y)] = pf(&nz, fx, fy, 6, 3) * 0.9 + pf(&nz, fx + 31.0, fy, 24, 2) * 0.35 + pf(&nz, fx, fy + 17.0, 80, 2) * 0.2;
+        }
+    }
+    for y in 0..TEX {
+        for x in 0..TEX {
+            let i = at(x, y);
+            let dx = (hh[at(x + 1, y)] - hh[at(x - 1, y)]) * 0.5;
+            let dy = (hh[at(x, y + 1)] - hh[at(x, y - 1)]) * 0.5;
+            let lit = (0.55 * dx + 0.62 * dy) * 4.0;
+            c.col[i] = shade(c.col[i], (1.0 + lit * lightk + hh[i] * 0.07).clamp(0.6, 1.4));
+            c.rel[i] += hh[i] * amp;
+        }
+    }
+}
+
+/// Verstreute Steinchen (gerundet, Licht oben links, etwas Glanz) mit Schlagschatten nach unten rechts.
+fn pebbles(c: &mut Canvas, seed: u32, cnt: i32, st: &[Rgba], rmin: f32, rmax: f32) {
+    let mut r = Rng::new(seed as u64 ^ 0x9E37);
+    for _ in 0..cnt {
+        let (x, y) = (r.int(0, TEX - 1), r.int(0, TEX - 1));
+        let rx = r.range(rmin, rmax);
+        let ry = rx * r.range(0.6, 0.9);
+        let tone = r.range(-0.15, 0.15);
+        let ir = rx.ceil() as i32 + 1;
+        for yy in -ir..=ir + 1 {
+            for xx in -ir..=ir + 1 {
+                let dx = (xx as f32 - 1.0) / (rx + 0.4);
+                let dy = (yy as f32 - 1.0) / (ry + 0.4);
+                if dx * dx + dy * dy <= 1.0 {
+                    c.mul(wrap(x + xx), wrap(y + yy), 0.74);
+                }
+            }
+        }
+        for yy in -ir..=ir {
+            for xx in -ir..=ir {
+                let dx = xx as f32 / rx;
+                let dy = yy as f32 / ry;
+                let d2 = dx * dx + dy * dy;
+                if d2 > 1.0 {
+                    continue;
+                }
+                let nzv = (1.0 - d2).sqrt();
+                let l = (-dx * 0.55 - dy * 0.62) * 0.7 + nzv * 0.25 + tone;
+                wput(c, x + xx, y + yy, pickf(st, 0.42 + l * 0.6), 0.4 + nzv * rx * 0.7);
+                c.spec(wrap(x + xx), wrap(y + yy), 70);
+            }
+        }
+    }
+}
+
+/// Trockenrisse: Netz aus verzerrten Zellkanten, nur wo eine weiche Maske es zulässt; die
+/// Schollenränder heben sich leicht, einzelne Risse glühen (Feuergebiet).
+fn cracks(c: &mut Canvas, seed: u32, cells: i32, cover: f32, col: Rgba, glow: Option<Rgba>) {
+    let nw = Noise::new(seed ^ 0xC4A);
+    let nm = Noise::new(seed ^ 0xC5B);
+    let sc = cells as f32 / TEX as f32;
+    for y in 0..TEX {
+        for x in 0..TEX {
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let wx = fx + pf(&nw, fx, fy, 8, 3) * 5.0;
+            let wy = fy + pf(&nw, fx + 77.0, fy, 8, 3) * 5.0;
+            let (d1, d2, id) = worley(wx * sc, wy * sc, cells, seed as i32);
+            let e = (d2 - d1) * 0.5 / sc;
+            let m = pf(&nm, fx, fy, 4, 3) * 0.5 + 0.5 - (1.0 - cover);
+            if m <= 0.0 {
+                continue;
+            }
+            let w = (m * 2.5).min(1.0) * 0.9;
+            let i = (y * TEX + x) as usize;
+            if e < w {
+                c.col[i] = mix(col, c.col[i], 0.15);
+                c.rel[i] -= 0.9;
+                if let Some(g) = glow {
+                    if id % 6 == 0 {
+                        c.col[i] = mix(g, col, 0.3);
+                        c.glow(x, y, g, 0.5);
+                    }
+                }
+            } else if e < w + 1.2 {
+                c.col[i] = shade(c.col[i], 1.08);
+                c.rel[i] += 0.4;
+            }
+        }
+    }
+}
+
 fn tex_grass(bp: &BiomePal, seed: u32, flowers: f32) -> Canvas {
     // ruhige Fläche mit großen weichen Flecken, wenige Büschel, Blumen in Grüppchen
     let mut c = Canvas::flat(TEX, TEX);
@@ -313,9 +409,22 @@ fn tex_grass(bp: &BiomePal, seed: u32, flowers: f32) -> Canvas {
             c.put(x, y, pickf(&g[1..=3], ((v + d * 0.4) * 0.8 + 0.5).clamp(0.0, 1.0)), n2 * 2.0);
         }
     }
+    soil(&mut c, seed, 0.8, 0.12);
     let mut r = Rng::new(seed as u64);
+    // dichter Rasen: kurze Halme, Spitze heller, Fuß dunkler
+    for _ in 0..TEX * TEX / 14 {
+        let (x, y) = (r.int(0, TEX - 1), r.int(0, TEX - 1));
+        let base = c.get(x, y);
+        // Halm aus zwei gleichen Pixeln (übersteht die Pixelstil-Glättung), dunkler Fuß zu zweit
+        let tone = if r.chance(0.62) { 1.16 } else { 0.86 };
+        let lean = if r.chance(0.3) { r.int(-1, 1) } else { 0 };
+        wput(&mut c, x, y + 1, shade(base, 0.8), 0.1);
+        wput(&mut c, x + 1, y + 1, shade(base, 0.8), 0.1);
+        wput(&mut c, x, y, shade(base, tone), 0.7);
+        wput(&mut c, x + lean, y - 1, shade(base, tone), 1.1);
+    }
     // Grasbüschel: kleine Fächer aus 3-5 Halmen
-    for _ in 0..184 {
+    for _ in 0..420 {
         let cx = r.int(0, TEX - 1);
         let cy = r.int(0, TEX - 1);
         let n = r.int(3, 5);
@@ -403,6 +512,9 @@ fn tex_path(bp: &BiomePal, seed: u32, p: &[Rgba], pebbles: i32) -> Canvas {
         wset(&mut c, x + 1, y + (rr * 0.8) as i32 + 1, p[0]);
         wset(&mut c, x, y + (rr * 0.8) as i32 + 1, p[0]);
     }
+    soil(&mut c, seed, 1.3, 0.28);
+    self::pebbles(&mut c, seed, pebbles * 3, &bp.stone[1..], 0.7, 1.8);
+    cracks(&mut c, seed, 10, 0.25, p[0], None);
     // Risse
     for _ in 0..4 {
         let mut x = r.range(0.0, TEX as f32);
@@ -423,19 +535,33 @@ fn tex_sand(bp: &BiomePal, seed: u32) -> Canvas {
     let nz = Noise::new(seed);
     let s = &bp.sand;
     field(&mut c, &s[1..5], &nz, 4, 0.6, 0.55, 0.2);
-    // Rippel
+    // Windrippel: flache Luv-, steile Leeseite, verzerrt und stellenweise verweht
     let nz2 = Noise::new(seed + 1);
+    let n = (TEX * TEX) as usize;
+    let at = |x: i32, y: i32| (y.rem_euclid(TEX) * TEX + x.rem_euclid(TEX)) as usize;
+    let mut hh = vec![0.0f32; n];
+    let k = std::f32::consts::TAU * 18.0 / TEX as f32;
     for y in 0..TEX {
         for x in 0..TEX {
-            let w = nz2.fbmp(x as f32 / 32.0, y as f32 / 32.0, 2, 4) * 6.0;
-            let v = ((y as f32 + w) * 0.45).sin();
-            if v > 0.92 {
-                c.put(x, y, s[1], -0.5);
-            } else if v > 0.78 {
-                c.put(x, y, s[4], 0.6);
-            }
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let w = pf(&nz2, fx, fy, 4, 2) * 12.0 + pf(&nz2, fx + 50.0, fy, 16, 2) * 2.5;
+            let ph = ((fy + w) * k / std::f32::consts::TAU).rem_euclid(1.0);
+            let saw = if ph < 0.72 { ph / 0.72 } else { (1.0 - ph) / 0.28 };
+            let amp = (pf(&nz2, fx + 9.0, fy + 3.0, 3, 2) * 0.9 + 0.55).clamp(0.0, 1.0);
+            hh[at(x, y)] = saw * amp;
         }
     }
+    for y in 0..TEX {
+        for x in 0..TEX {
+            let i = at(x, y);
+            let dx = (hh[at(x + 1, y)] - hh[at(x - 1, y)]) * 0.5;
+            let dy = (hh[at(x, y + 1)] - hh[at(x, y - 1)]) * 0.5;
+            let lit = (0.55 * dx + 0.62 * dy) * 2.2;
+            c.col[i] = shade(c.col[i], (1.0 + lit * 0.35).clamp(0.75, 1.25));
+            c.rel[i] += hh[i] * 1.1;
+        }
+    }
+    soil(&mut c, seed, 0.5, 0.12);
     let mut r = Rng::new(seed as u64);
     for _ in 0..300 {
         let x = r.int(0, TEX - 1);
@@ -453,68 +579,246 @@ fn tex_sand(bp: &BiomePal, seed: u32) -> Canvas {
     c
 }
 
-/// Pflaster aus Worley-Zellen: jeder Stein gewölbt, Fugen dunkel, Moos in den Fugen.
-fn tex_cobble(bp: &BiomePal, seed: u32, p: &[Rgba], cells: i32, moss: bool) -> Canvas {
-    let mut c = Canvas::flat(TEX, TEX);
-    let sc = cells as f32 / TEX as f32;
-    let nz = Noise::new(seed);
-    for y in 0..TEX {
-        for x in 0..TEX {
-            let (d1, d2, gx, gy, id) = worley_grad(x as f32 * sc, y as f32 * sc * 1.15, cells, seed as i32);
-            let edge = d2 - d1;
-            let k = (id % 3) as f32 * 0.12;
-            if edge < 0.08 {
-                let col = if moss && nz.n2(x as f32 * 0.2, y as f32 * 0.2) > 0.15 { bp.moss[1] } else { p[0] };
-                c.put(x, y, col, -0.5);
-            } else {
-                // Wölbung: zur Zellmitte hoch
-                let h = (edge / 0.5).min(1.0);
-                // Licht von oben links über analytischen Worley-Gradienten
-                let l = (gx * sc * 0.6 + gy * (sc * 1.15) * 0.8) * 9.0; // weg von der Mitte nach unten rechts = dunkel
-                let v = 0.55 + k - l * 0.35 + (bayer(x, y) - 0.5) * 0.12 + nz.n2(x as f32 * 0.3, y as f32 * 0.3) * 0.08;
-                let col = pickf(&p[1..], v);
-                c.put(x, y, col, h * 2.0);
-            }
-        }
-    }
-    c
+/// Kachelndes Rauschen mit `per` Wellen je Textur (−1..1).
+fn pn(nz: &Noise, x: f32, y: f32, per: i32) -> f32 {
+    let k = per as f32 / TEX as f32;
+    nz.n2p(x * k, y * k, per, per)
+}
+/// Kachelndes fBm mit `per` Grundwellen je Textur (−1..1).
+fn pf(nz: &Noise, x: f32, y: f32, per: i32, oct: u32) -> f32 {
+    let k = per as f32 / TEX as f32;
+    nz.fbmp(x * k, y * k, oct, per)
 }
 
-fn tex_marble(bp: &BiomePal, seed: u32) -> Canvas {
+/// Einstellungen für `pave` (gemeinsamer Generator für Pflaster, Fels, Sechseck- und Marmorplatten).
+struct Pave<'a> {
+    /// Steintöne dunkel → hell
+    p: &'a [Rgba],
+    joint: Rgba,
+    dirt: Rgba,
+    /// Fugenbreite, Kantenrundung, Kantenverzerrung in px
+    jw: f32,
+    bevel: f32,
+    warp: f32,
+    /// Wölbung zur Steinmitte, Feinrauheit, Rissanteil, Abplatzer, Helligkeitsstreuung je Stein
+    dome: f32,
+    rough: f32,
+    crack: f32,
+    chip: f32,
+    var: f32,
+    /// dunkle Adern (Marmor)
+    veins: f32,
+    moss: Option<[Rgba; 3]>,
+    glow: Option<Rgba>,
+    spec: u8,
+    seed: u32,
+}
+
+/// Steinboden aus einem Zellmuster `cell(x, y) → (Abstand zur Fuge px, Abstand zur Mitte 0..1, Kennung)`:
+/// erst ein Höhenfeld (gerundete Kanten, Wölbung, Körnung, Abplatzer, Risse), daraus Licht von oben
+/// links, Umgebungsverdeckung in Fugen und Rissen; je Stein eigener Ton und Farbstich, Schmutz und
+/// Moos sammeln sich in den Fugen und kriechen an die Kanten.
+fn pave(o: &Pave, cell: &dyn Fn(f32, f32) -> (f32, f32, u32)) -> Canvas {
     let mut c = Canvas::flat(TEX, TEX);
-    let st = &bp.stone;
-    let nz = Noise::new(seed);
-    c.cur_spec = 60;
+    let n = (TEX * TEX) as usize;
+    let s = o.seed;
+    let (nw, nw2, nf, nj, nd, nc, nr, nm) = (
+        Noise::new(s ^ 0x1F3),
+        Noise::new(s ^ 0x2E7),
+        Noise::new(s ^ 0x3D1),
+        Noise::new(s ^ 0x4C9),
+        Noise::new(s ^ 0x5B5),
+        Noise::new(s ^ 0x6A3),
+        Noise::new(s ^ 0x795),
+        Noise::new(s ^ 0x883),
+    );
+    let mut hh = vec![0.0f32; n];
+    let mut tt = vec![0.0f32; n];
+    let mut ids = vec![0u32; n];
+    let mut kind = vec![0u8; n]; // 0 Fuge, 1 Stein, 2 Riss, 3 Abplatzer
     for y in 0..TEX {
         for x in 0..TEX {
-            let row = y / 32;
-            let off = if row % 2 == 1 { 16 } else { 0 };
-            let lx = (x + off).rem_euclid(32);
-            let ly = y.rem_euclid(32);
-            let slab = ((x + off).div_euclid(32) * 7 + row * 13) as u32;
-            if lx == 0 || ly == 0 {
-                c.put(x, y, st[1], -0.6);
+            let i = (y * TEX + x) as usize;
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let wx = fx + pf(&nw, fx, fy, 6, 3) * o.warp;
+            let wy = fy + pf(&nw2, fx, fy, 6, 3) * o.warp;
+            let (e, r, id) = cell(wx, wy);
+            ids[i] = id;
+            let jw = o.jw * (0.5 + (pf(&nj, fx, fy, 16, 2) * 0.5 + 0.5) * 1.0);
+            if e < jw {
+                hh[i] = -0.7 - (1.0 - e / jw.max(0.01)) * 0.3;
                 continue;
             }
-            let vein = nz.ridged(x as f32 / 24.0 + slab as f32, y as f32 / 24.0, 3);
-            let mut v = 0.62 + (hash(slab as i32, 1, 2) % 5) as f32 * 0.03 + (bayer(x, y) - 0.5) * 0.08;
-            if vein > 0.9 {
-                v -= 0.18;
+            let t = ((e - jw) / o.bevel).min(1.0);
+            tt[i] = t;
+            let prof = 1.0 - (1.0 - t) * (1.0 - t);
+            let dome = (1.0 - r * r).max(0.0) * o.dome;
+            let fine = pf(&nf, fx, fy, 64, 3) * o.rough;
+            let mut h = prof * (0.75 + dome) + fine;
+            let mut k = 1u8;
+            if t < 0.9 && pn(&nc, fx, fy, 40) > 0.62 - o.chip * 0.3 {
+                h -= 0.35;
+                k = 3;
             }
-            if lx == 1 || ly == 1 {
-                v += 0.15;
+            if o.crack > 0.0 && (id >> 3) % 100 < (o.crack * 100.0) as u32 {
+                let cr = pn(&nr, wx + (id % 97) as f32 * 7.0, wy, 12).abs();
+                if cr < 0.028 && t > 0.3 {
+                    h -= 0.65;
+                    k = 2;
+                }
             }
-            if lx == 31 || ly == 31 {
-                v -= 0.15;
+            hh[i] = h;
+            kind[i] = k;
+        }
+    }
+    // weiches Höhenfeld (Kasten 7×7, mit Umlauf) für die Umgebungsverdeckung
+    let at = |x: i32, y: i32| (y.rem_euclid(TEX) * TEX + x.rem_euclid(TEX)) as usize;
+    let mut tmp = vec![0.0f32; n];
+    let mut blur = vec![0.0f32; n];
+    for y in 0..TEX {
+        for x in 0..TEX {
+            tmp[at(x, y)] = (-3..=3).map(|d| hh[at(x + d, y)]).sum::<f32>() / 7.0;
+        }
+    }
+    for y in 0..TEX {
+        for x in 0..TEX {
+            blur[at(x, y)] = (-3..=3).map(|d| tmp[at(x, y + d)]).sum::<f32>() / 7.0;
+        }
+    }
+    let warm = hex(0xA4805C);
+    let cool = hex(0x6C7C98);
+    for y in 0..TEX {
+        for x in 0..TEX {
+            let i = at(x, y);
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let h = hh[i];
+            let dx = (hh[at(x + 1, y)] - hh[at(x - 1, y)]) * 0.5;
+            let dy = (hh[at(x, y + 1)] - hh[at(x, y - 1)]) * 0.5;
+            let lit = (0.55 * dx + 0.62 * dy) * 1.25;
+            let ao = (blur[i] - h).max(0.0);
+            let dirt = pf(&nd, fx, fy, 4, 3) * 0.5 + 0.5;
+            let mossy = o.moss.is_some() && pf(&nm, fx, fy, 6, 3) > 0.05;
+            let id = ids[i];
+            let grit = h01(x, y, s as i32 ^ 77);
+            if kind[i] == 0 {
+                // Fuge: dunkel, Schmutz, Kies, Moos; Glut in manchen Fugen
+                let mut col = mix(o.joint, o.dirt, (dirt * 0.7 + grit * 0.2).min(1.0));
+                if grit > 0.9 {
+                    col = pickf(o.p, 0.25 + grit * 0.2);
+                }
+                if let (true, Some(m)) = (mossy, o.moss) {
+                    col = if grit > 0.6 { m[2] } else if grit > 0.25 { m[1] } else { m[0] };
+                }
+                c.put(x, y, col, h * 2.2);
+                c.spec(x, y, 18);
+                if let Some(g) = o.glow {
+                    if (id ^ (ids[at(x + 2, y)] >> 1)) % 11 == 0 {
+                        c.set(x, y, mix(g, o.joint, 0.15 + grit * 0.3));
+                        c.glow(x, y, g, 0.5 + grit * 0.25);
+                    }
+                }
+                continue;
             }
-            let col = pickf(&st[1..], v);
-            c.put(x, y, col, 1.0);
-            c.spec(x, y, 60);
+            let t = tt[i];
+            let sv = ((id >> 7) % 1000) as f32 / 1000.0 - 0.5;
+            let mut v = 0.55 + sv * o.var * 2.0 + lit * 0.55 - ao * 0.55 + pf(&nf, fx, fy, 64, 2) * 0.12 + (grit - 0.5) * 0.1;
+            if o.veins > 0.0 {
+                let vn = 1.0 - pn(&nr, fx + (id % 53) as f32 * 11.0, fy * 0.7 + fx * 0.3, 10).abs();
+                if vn > 1.0 - o.veins * 0.03 {
+                    v -= 0.12;
+                }
+            }
+            if kind[i] == 3 {
+                v += 0.06; // frische Bruchfläche heller
+            }
+            if kind[i] == 2 {
+                v -= 0.25;
+            }
+            let mut col = pickf(o.p, v);
+            // Farbstich je Stein (warm/kühl) und Schmutz an den Kanten
+            let tint = ((id >> 17) % 100) as f32 / 100.0;
+            col = if tint < 0.5 { mix(col, warm, (0.5 - tint) * 0.22) } else { mix(col, cool, (tint - 0.5) * 0.18) };
+            col = mix(col, o.dirt, ((1.0 - t) * 0.45 + ao * 0.4) * dirt * 0.8);
+            if let (true, Some(m)) = (mossy, o.moss) {
+                let creep = (1.0 - t) * 0.9 + pf(&nm, fx, fy, 24, 2) * 0.6;
+                if creep > 0.55 + grit * 0.25 {
+                    col = mix(col, m[if grit > 0.5 { 1 } else { 0 }], 0.75);
+                }
+            }
+            c.put(x, y, col, h * 2.2);
+            let sp = o.spec as f32 * (0.5 + t * 0.6 + lit.max(0.0));
+            c.spec(x, y, sp.min(255.0) as u8);
         }
     }
     c
 }
 
+/// Worley-Zellen (kachelnd): Fugenabstand in px, Mittenabstand 0..1.
+fn cell_worley(cells: i32, seed: i32) -> impl Fn(f32, f32) -> (f32, f32, u32) {
+    let sc = cells as f32 / TEX as f32;
+    move |x: f32, y: f32| {
+        let (d1, d2, id) = worley(x * sc, y * sc, cells, seed);
+        let ec = (d2 - d1) * 0.5;
+        (ec / sc, d1 / (d1 + ec).max(1e-4), id)
+    }
+}
+
+/// Pflaster: gerundete, unregelmäßig behauene Steine, in manchen Gebieten Moos in den Fugen.
+fn tex_cobble(bp: &BiomePal, seed: u32, p: &[Rgba], cells: i32, moss: bool) -> Canvas {
+    let o = Pave {
+        p: &p[1..],
+        joint: shade(p[0], 0.7),
+        dirt: mix(bp.path[1], p[0], 0.4),
+        jw: 1.0,
+        bevel: 3.2,
+        warp: 2.4,
+        dome: 0.55,
+        rough: 0.16,
+        crack: 0.12,
+        chip: 0.3,
+        var: 0.11,
+        veins: 0.0,
+        moss: if moss { Some([bp.moss[0], bp.moss[1], bp.moss[2.min(bp.moss.len() - 1)]]) } else { None },
+        glow: None,
+        spec: 40,
+        seed,
+    };
+    pave(&o, &cell_worley(cells, seed as i32))
+}
+
+/// Marmor-/Steinplatten im Verband, abgetreten, mit Adern, Rissen und Kantenabplatzern.
+fn tex_marble(bp: &BiomePal, seed: u32) -> Canvas {
+    let st = &bp.stone;
+    let cell = move |x: f32, y: f32| {
+        let row = (y / 32.0).floor() as i32;
+        let off = if row.rem_euclid(2) == 1 { 16.0 } else { 0.0 };
+        let col = ((x + off) / 32.0).floor() as i32;
+        let lx = (x + off).rem_euclid(32.0);
+        let ly = y.rem_euclid(32.0);
+        let e = lx.min(32.0 - lx).min(ly).min(32.0 - ly);
+        let r = ((lx - 16.0).abs().max((ly - 16.0).abs()) / 16.0).min(1.0);
+        (e, r, hash(col.rem_euclid(8), row.rem_euclid(8), seed as i32))
+    };
+    let o = Pave {
+        p: &st[1..],
+        joint: shade(st[0], 0.75),
+        dirt: mix(bp.path[1], st[0], 0.5),
+        jw: 1.1,
+        bevel: 2.5,
+        warp: 0.8,
+        dome: 0.12,
+        rough: 0.1,
+        crack: 0.3,
+        chip: 0.45,
+        var: 0.07,
+        veins: 1.0,
+        moss: None,
+        glow: None,
+        spec: 70,
+        seed,
+    };
+    pave(&o, &cell)
+}
 fn tex_plank(seed: u32) -> Canvas {
     let mut c = Canvas::flat(TEX, TEX);
     let w = pal(&[0x2E1E12, 0x4A3220, 0x664630, 0x825C3E, 0x9C7450, 0xB48C64]);
@@ -550,56 +854,48 @@ fn tex_plank(seed: u32) -> Canvas {
 }
 
 /// Sechseck-Basalt: staubig, dunkle Fugen, einzelne glühende Adern.
+/// Sechseckplatten (Basalt), versetzte Reihen; Glut in manchen Fugen, wo das Gebiet glüht.
 fn tex_hex(bp: &BiomePal, seed: u32) -> Canvas {
-    let mut c = Canvas::flat(TEX, TEX);
-    let nz = Noise::new(seed);
-    let p = &bp.path;
-    field(&mut c, &p[1..5], &nz, 4, 0.6, 0.5, 0.15);
     let w = 16.0f32;
     let h = TEX as f32 / 18.0;
-    let mut r = Rng::new(seed as u64);
-    for y in 0..TEX {
-        for x in 0..TEX {
-            // nächstes Sechseckzentrum (versetzte Reihen), kachelbar über 128
-            let mut best = (99.0f32, 99.0f32, 0i32, 0i32);
-            let ry = (y as f32 / h).floor() as i32;
-            for j in ry - 1..=ry + 1 {
-                let ox = if j.rem_euclid(2) == 1 { w * 0.5 } else { 0.0 };
-                let rx = ((x as f32 - ox) / w).floor() as i32;
-                for i in rx - 1..=rx + 1 {
-                    let cx = i as f32 * w + ox;
-                    let cy = j as f32 * h;
-                    let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
-                    if d < best.0 {
-                        best = (d, best.0, i, j);
-                    } else if d < best.1 {
-                        best.1 = d;
-                    }
+    let cell = move |x: f32, y: f32| {
+        let mut best = (99.0f32, 99.0f32, 0i32, 0i32);
+        let ry = (y / h).floor() as i32;
+        for j in ry - 1..=ry + 1 {
+            let ox = if j.rem_euclid(2) == 1 { w * 0.5 } else { 0.0 };
+            let rx = ((x - ox) / w).floor() as i32;
+            for i in rx - 1..=rx + 1 {
+                let d = ((x - (i as f32 * w + ox)).powi(2) + (y - j as f32 * h).powi(2)).sqrt();
+                if d < best.0 {
+                    best = (d, best.0, i, j);
+                } else if d < best.1 {
+                    best.1 = d;
                 }
-            }
-            let edge = best.1 - best.0;
-            if edge < 1.2 {
-                c.put(x, y, p[0], -0.8);
-                if let Some(gc) = bp.crack_glow {
-                    if hash(best.2.rem_euclid(16), best.3.rem_euclid(18), seed as i32) % 9 == 0 {
-                        c.set(x, y, mix(gc, p[0], 0.2));
-                        c.glow(x, y, gc, 0.55);
-                    }
-                }
-            } else if edge < 2.4 {
-                c.tint(x, y, p[4], 0.35);
-                { let ii = c.idx(x, y); c.rel[ii] = 0.6; }
-            } else {
-                { let ii = c.idx(x, y); c.rel[ii] = 1.0; }
             }
         }
-    }
-    for _ in 0..200 {
-        let x = r.int(0, TEX - 1);
-        let y = r.int(0, TEX - 1);
-        wset(&mut c, x, y, p[5]);
-    }
-    c
+        let e = (best.1 - best.0) * 0.5;
+        (e, (best.0 / (best.0 + e).max(1e-4)).min(1.0), hash(best.2.rem_euclid(16), best.3.rem_euclid(18), seed as i32))
+    };
+    let p = &bp.path;
+    let o = Pave {
+        p: &p[1..],
+        joint: shade(p[0], 0.65),
+        dirt: mix(p[0], p[2], 0.5),
+        jw: 0.9,
+        bevel: 2.2,
+        warp: 1.3,
+        dome: 0.25,
+        rough: 0.14,
+        crack: 0.28,
+        chip: 0.4,
+        var: 0.09,
+        veins: 0.0,
+        moss: None,
+        glow: bp.crack_glow,
+        spec: 30,
+        seed,
+    };
+    pave(&o, &cell)
 }
 
 fn tex_ash(bp: &BiomePal, seed: u32) -> Canvas {
@@ -607,6 +903,10 @@ fn tex_ash(bp: &BiomePal, seed: u32) -> Canvas {
     let nz = Noise::new(seed);
     let p = &bp.path;
     field(&mut c, &p[0..5], &nz, 4, 1.1, 0.45, 0.2);
+    soil(&mut c, seed, 1.2, 0.3);
+    cracks(&mut c, seed, 14, 0.6, shade(p[0], 0.7), bp.crack_glow);
+    let obs = [shade(p[0], 0.6), p[0], p[1], p[3]];
+    pebbles(&mut c, seed, 70, &obs, 0.7, 2.0);
     let mut r = Rng::new(seed as u64);
     for _ in 0..14 {
         let x = r.int(0, TEX - 1);
@@ -635,6 +935,8 @@ fn tex_snow(bp: &BiomePal, seed: u32) -> Canvas {
             c.spec(x, y, 40);
         }
     }
+    soil(&mut c, seed, 1.6, 0.22);
+    pebbles(&mut c, seed, 18, &bp.stone[1..], 0.8, 1.8);
     let mut r = Rng::new(seed as u64);
     for _ in 0..90 {
         let x = r.int(0, TEX - 1);
@@ -670,6 +972,8 @@ fn tex_ice(seed: u32) -> Canvas {
             y += a.sin();
         }
     }
+    soil(&mut c, seed, 0.4, 0.1);
+    cracks(&mut c, seed, 7, 0.45, hex(0xE8F4FF), None);
     c
 }
 
@@ -678,6 +982,8 @@ fn tex_mud(bp: &BiomePal, seed: u32) -> Canvas {
     let nz = Noise::new(seed);
     let p = pal(&[0x141A12, 0x1E261A, 0x2A3422, 0x38442C, 0x4A5838, 0x5E6E46]);
     field(&mut c, &p, &nz, 4, 1.0, 0.45, 0.2);
+    soil(&mut c, seed, 1.0, 0.3);
+    pebbles(&mut c, seed, 40, &bp.stone[..4], 0.7, 1.6);
     let nz2 = Noise::new(seed + 9);
     for y in 0..TEX {
         for x in 0..TEX {
@@ -699,8 +1005,28 @@ fn tex_mud(bp: &BiomePal, seed: u32) -> Canvas {
     c
 }
 
+/// Gewachsener Fels: große, flache, verzerrte Platten mit Rissen, Abbrüchen und rauer Körnung.
 fn tex_rock(bp: &BiomePal, seed: u32) -> Canvas {
-    let mut c = tex_cobble(bp, seed, &bp.stone, 12, false);
+    let st = &bp.stone;
+    let o = Pave {
+        p: &st[1..],
+        joint: shade(st[0], 0.6),
+        dirt: mix(bp.path[0], st[0], 0.5),
+        jw: 1.2,
+        bevel: 6.0,
+        warp: 9.0,
+        dome: 0.35,
+        rough: 0.4,
+        crack: 0.35,
+        chip: 0.55,
+        var: 0.13,
+        veins: 0.0,
+        moss: if bp.moss.len() > 2 && bp.crack_glow.is_none() { Some([bp.moss[0], bp.moss[1], bp.moss[2]]) } else { None },
+        glow: None,
+        spec: 25,
+        seed,
+    };
+    let mut c = pave(&o, &cell_worley(8, seed as i32));
     if let Some(g) = bp.crack_glow {
         let mut r = Rng::new(seed as u64);
         for _ in 0..5 {
@@ -725,10 +1051,11 @@ fn tex_moss(bp: &BiomePal, seed: u32) -> Canvas {
     let nz = Noise::new(seed);
     let m = &bp.moss;
     field(&mut c, m, &nz, 4, 1.0, 0.5, 0.25);
+    soil(&mut c, seed, 1.8, 0.4);
     let mut r = Rng::new(seed as u64);
     // Laub
     let leaf = [hex(0x8A5A2E), hex(0x6E3E22), hex(0xA87A3A)];
-    for _ in 0..70 {
+    for _ in 0..150 {
         let x = r.int(0, TEX - 1);
         let y = r.int(0, TEX - 1);
         let col = *r.pick(&leaf);
@@ -1980,16 +2307,58 @@ fn masonry_pixel(c: &mut Canvas, x: i32, y: i32, px: i32, fy: i32, hgt: i32, bp:
         let bk = (px + off).div_euclid(bw);
         let tint = (hash(bk, row, 41) % 100) as f32 / 100.0 * 0.16 - 0.08;
         let mortar = ry == 8 || bx == 0;
+        static NZ: std::sync::OnceLock<Noise> = std::sync::OnceLock::new();
+        let nz = NZ.get_or_init(|| Noise::new(4711));
+        let (fxv, fyv) = (px as f32, fy as f32);
+        let grain = nz.n2(fxv * 0.31, fyv * 0.31) * 0.07 + nz.n2(fxv * 0.83 + 40.0, fyv * 0.83) * 0.05;
+        // abgeschlagene Ecken und Kanten, Risse quer über manche Quader
+        let hb = hash(bk, row, 57);
+        let corner = (bx <= 2 || bx >= bw - 2) && (ry <= 1 || ry >= 7) && hb % 3 == 0;
+        let chip = !corner && (bx <= 1 || ry == 0) && nz.n2(fxv * 0.5, fyv * 0.5) > 0.42;
+        let crack = hb % 5 == 1 && {
+            let cx = (hb >> 8) as i32 % (bw - 6) + 3;
+            (bx - cx - (ry * ((hb >> 16) as i32 % 3 - 1)) + (nz.n2(fxv * 0.6, fyv * 0.6) * 1.6) as i32).abs() == 0
+        };
         if mortar {
-            v = 0.12;
+            // Fuge zurückgesetzt; unter einem Quader im Schatten
+            v = if ry == 8 { 0.08 } else { 0.12 } + grain * 0.5;
             rel = 0.0;
+        } else if corner {
+            v = 0.16 + grain;
+            rel = 0.6;
         } else {
-            // Quader: oben/links Licht, unten/rechts Schatten, leicht gewölbt
-            v = 0.5 + tint - (ry as f32 / 8.0) * 0.16 + if bx == 1 { 0.12 } else if bx == bw - 1 { -0.12 } else { 0.0 };
-            v += (bayer(px, fy) - 0.5) * 0.06;
-            rel = 2.5 - ((bx as f32 / bw as f32) - 0.5).abs() * 2.0;
+            // Quader mit 2 px Fase: oben/links Licht, unten/rechts Schatten, raue Oberfläche
+            v = 0.5 + tint - (ry as f32 / 8.0) * 0.1 + grain;
+            v += match bx {
+                1 => 0.14,
+                2 => 0.05,
+                _ if bx == bw - 1 => -0.14,
+                _ if bx == bw - 2 => -0.05,
+                _ => 0.0,
+            };
+            v += match ry {
+                0 => 0.12,
+                1 => 0.04,
+                7 => -0.1,
+                _ => 0.0,
+            };
+            v += (bayer(px, fy) - 0.5) * 0.05;
+            rel = 2.5 - ((bx as f32 / bw as f32) - 0.5).abs() * 2.0 + grain * 4.0;
+            if chip {
+                v += 0.07;
+                rel -= 0.8;
+            }
+            if crack {
+                v = 0.14;
+                rel = 0.3;
+            }
             if hash(px, fy / 2, 77) % 53 == 0 {
                 v -= 0.18;
+            }
+            // Wasserläufe: senkrechte dunkle Streifen von oben
+            let streak = nz.n2(fxv * 0.21, 3.7) + nz.n2(fxv * 0.05, fyv * 0.02) * 0.4;
+            if streak > 0.38 {
+                v -= (streak - 0.38) * 0.35;
             }
         }
         // Schießscharten in manchen Feldern
@@ -2053,6 +2422,16 @@ fn masonry_pixel(c: &mut Canvas, x: i32, y: i32, px: i32, fy: i32, hgt: i32, bp:
     }
     let to_bottom = hgt - fy;
     let mut col = pickf(&st, v.clamp(0.0, 1.0));
+    // Moos und Flechten in feuchten, unteren Bereichen (nicht in glühenden Gebieten)
+    if bp.crack_glow.is_none() && fy >= 6 && rel > 0.2 {
+        static NM: std::sync::OnceLock<Noise> = std::sync::OnceLock::new();
+        let nm = NM.get_or_init(|| Noise::new(8123));
+        let m = nm.n2(px as f32 * 0.07, fy as f32 * 0.09) + (fy as f32 / hgt as f32) * 0.5 + nm.n2(px as f32 * 0.4, fy as f32 * 0.4) * 0.2;
+        if m > 0.62 {
+            let k = ((m - 0.62) * 4.0).min(1.0);
+            col = mix(col, bp.moss[if m > 0.75 { 2 } else { 1 }], 0.35 + k * 0.4);
+        }
+    }
     if to_bottom < 12 {
         col = shade(col, 0.6 + to_bottom as f32 * 0.033);
         if water {

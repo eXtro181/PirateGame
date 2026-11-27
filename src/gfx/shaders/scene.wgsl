@@ -401,6 +401,25 @@ fn fs_gbuf(v: VOut) -> GOut {
             n = vec4<f32>(clamp(n.rg + (fq.rg - vec2<f32>(0.5)) * 0.055, vec2<f32>(0.02), vec2<f32>(0.98)), n.b, n.a);
         }
     }
+    // FullHD: Relief aus der Bodentextur (Realismus 27.11.). Fugen, Ritzen und Spalten sind dunkler als ihre
+    // Umgebung: sie werden tiefer, schmutziger und schattiger; Steinoberseiten heben sich ab, und die Neigung
+    // folgt dem Helligkeitsgefälle, so streift Fackel- und Sonnenlicht über jeden Stein.
+    var cav = 0.0;
+    if (chunk && G.hd3.x > 0.5) {
+        let td = 1.0 / vec2<f32>(textureDimensions(t_ccol).xy);
+        let lc = luma(c.rgb);
+        let lx1 = luma(sample_sprite(uv + vec2<f32>(td.x, 0.0), v.ext.x, true).rgb);
+        let lx0 = luma(sample_sprite(uv - vec2<f32>(td.x, 0.0), v.ext.x, true).rgb);
+        let ly1 = luma(sample_sprite(uv + vec2<f32>(0.0, td.y), v.ext.x, true).rgb);
+        let ly0 = luma(sample_sprite(uv - vec2<f32>(0.0, td.y), v.ext.x, true).rgb);
+        let d2 = td * 2.0;
+        let lr = (luma(sample_sprite(uv + d2, v.ext.x, true).rgb) + luma(sample_sprite(uv - d2, v.ext.x, true).rgb)
+            + luma(sample_sprite(uv + vec2<f32>(d2.x, -d2.y), v.ext.x, true).rgb) + luma(sample_sprite(uv + vec2<f32>(-d2.x, d2.y), v.ext.x, true).rgb)) * 0.25;
+        let mean = max((lx0 + lx1 + ly0 + ly1) * 0.125 + lr * 0.5, 0.03);
+        cav = clamp((mean - lc) / mean, -1.0, 1.0);
+        let g = vec2<f32>(lx1 - lx0, ly1 - ly0) / mean;
+        n = vec4<f32>(clamp(n.rg - g * 0.16, vec2<f32>(0.02), vec2<f32>(0.98)), n.b, n.a + smoothstep(0.05, 0.3, -cav) * 0.05);
+    }
     var rgb = c.rgb * v.col.rgb;
     var glow = vec3<f32>(0.0);
     if (c.a < 0.995) {
@@ -433,6 +452,11 @@ fn fs_gbuf(v: VOut) -> GOut {
         let m2 = noise_at(v.world * 0.061 + vec2<f32>(31.0, 17.0)).r;
         rgb *= 0.84 + m1 * 0.3 + (m2 - 0.5) * 0.1;
         rgb *= mix(vec3<f32>(1.05, 1.0, 0.93), vec3<f32>(0.95, 1.0, 1.06), smoothstep(0.3, 0.7, m2));
+        // Fugen dunkel und erdig-schmutzig, Kanten der Steine abgetreten heller
+        let joint = smoothstep(0.04, 0.35, cav);
+        let top = smoothstep(0.04, 0.3, -cav);
+        rgb *= (1.0 - joint * 0.42) * (1.0 + top * 0.1);
+        rgb = mix(rgb, rgb * vec3<f32>(0.8, 0.84, 0.76), joint * 0.5);
     }
     if (chunk) {
         // Wind streicht über Gras und Moos: helle Bänder ziehen in Windrichtung über grüne Flächen,
