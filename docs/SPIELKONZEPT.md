@@ -61,6 +61,12 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
    Dann Gebein – Schädelhaufen, sitzende Tote, Knochen – und der **Spinnenschlund**, eine dunkle Schlucht aus Felsblöcken, Netze auf Pfählen und über dem Boden,
    Kokons, Eier, nur Leuchtpilze geben Licht; im Westen ein Wrackfriedhof mit drei Schiffen im Morast.
    Licht, Nebel und Musik folgen dem Weg: im Dorf ein Shanty, im Dunkeln die Tiefe, zuletzt Stille.
+   **Erweitert (27.11.)**: Im Wasserfass der Kneipe spiegelt sich die Laterne, aber nicht das eigene Gesicht – erste Ahnung, tot zu sein.
+   Verlässt man das Dorf nach Süden, schlägt einmal die Totenglocke, Klaas ruft hinterher: „Nicht nach Süden! Da unten wartet nur die Flut …“
+   Drei schimmernde **Erinnerungen** (Galgenweg, Gebein, Schlund) zeigen das eigene Ertrinken: der Sturm auf der „Seeschwalbe“, das Spiegelbild
+   des Mondes, das vom Meer verschwindet, und die Arme aus Seide mit der Stimme der Weberin; alle drei geben eine Rumflasche mehr.
+   Im Schlund atmet ein **eingesponnener Matrose** im Kokon: aufgeschnitten erzählt er, dass die Spinne niemanden frisst, sondern auf eine Flut wartet.
+   Nach der Überfahrt schwenkt die Kamera hinauf zum Bossplateau der Galgenfeste: Im Blitz steht dort **Kapitän Kielholer** und hebt die Säbel.
    Je näher man der Spinne kommt, desto lauter hört man ihre Schritte – erst ein Rascheln, dann das Klicken vieler Beine auf Fels –,
    und drei Vorahnungen ziehen durch den Kopf: „… ein leises Rascheln …“, „… was bewegt sich da …?“, „… Schritte.
    Viele Beine. Ganz nah …“.

@@ -459,6 +459,9 @@ pub struct Save {
     /// die Riesige Meeresspinne ist erschlagen
     #[serde(default)]
     pub spider: bool,
+    /// Prolog-Fundstellen (Bit 1–3 Erinnerungen, 4 Kokon, 5 Totenglocke; `game/prolog.rs`)
+    #[serde(default)]
+    pub prolog_lore: u8,
     /// Flaschenschiff vom Geisterkapitän am Galgenstrand (noch nicht ins Meer geworfen)
     #[serde(default)]
     pub bottle: bool,
@@ -649,6 +652,7 @@ pub fn new_save(name: &str, look: LookIdx, origin: &str, gift: &str, now: f64) -
         woke: false,
         prolog: true,
         spider: false,
+        prolog_lore: 0,
         bottle: false,
         hostile: vec![],
         ship_raised: false,

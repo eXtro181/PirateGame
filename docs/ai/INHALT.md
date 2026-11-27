@@ -39,6 +39,8 @@ In beiden Fällen schlängeln sich danach zwei riesige Arme aus der schwarzen Ti
 Sieg über die Spinne: Geist der Weberin (`Game.weaver`, `coffin.rs`) erzählt, dann erst Sarg; sie deckt ihn zu und ruft die Arme.
 → `end_prolog` → `Cut::Ferry` (`game/ferry.rs`): Arme legen den Sarg auf See ab (Krakenaugen der Glutwacht), die Strömung treibt ihn an den Kai,
 Skelette werfen ihn auf den Sarghaufen → `Cut::Wake` ohne Abblende; ab dem Auftauchen der Arme im Prolog läuft das Shanty `shanty` (`song_req`).
+Fundstellen (`game/prolog.rs`, `World.prolog_lore`, Bits in `save.prolog_lore`): Wasserfass ohne Spiegelbild, Totenglocke beim Verlassen des Dorfs,
+drei Erinnerungen (alle → `flasks_max` + 1), eingesponnener Matrose (`prolog_cocoon`, +150 Perlen); `ferry.rs` `F_PEEK*`: Kielholer-Vorschau.
 Im Prolog kein Perlenfleck, keine Seekarte.
 
 ## Weiter Ozean

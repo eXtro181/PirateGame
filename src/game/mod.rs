@@ -80,6 +80,8 @@ pub enum Use {
     /// Prolog: nach dem Sieg über die Spinne in den Sarg am Wasserfall steigen (vorher nur ansehen)
     Coffin,
     CoffinEmpty,
+    /// Prolog-Fundstelle (Wasserfass, Erinnerung, Kokon)
+    Lore(usize),
 }
 
 #[derive(Clone)]
@@ -185,6 +187,8 @@ pub struct Game {
     /// Prolog: Bereich (0 Stillwasser, 1 Galgenweg, 2 Spinnenschlund), schon gezeigte
     /// Vorahnungen, Zeit bis zum nächsten Schritt der lauernden Spinne
     pub prolog_area: u8,
+    /// Takt der Seelenfunken über den Prolog-Erinnerungen
+    pub echo_t: f32,
     pub prolog_hint: u8,
     pub skitter_t: f32,
     /// Klänge mit eigener Lautstärke (Schritte der Spinne)
@@ -361,6 +365,7 @@ impl Game {
             slow_t: 0.0,
             hostile_dirty: false,
             prolog_area: 0,
+            echo_t: 0.0,
             prolog_hint: 0,
             skitter_t: 0.0,
             sfx_vol: vec![],
@@ -1732,6 +1737,18 @@ impl Game {
             out.extend(f(st.x, st.y, 36.0, "Perlen zurückholen", Use::Stain, None));
         }
         if s.prolog {
+            // Fundstellen: Wasserfass (beliebig oft), Erinnerungen und Kokon (je einmal)
+            for (k, &(x, y)) in self.world.prolog_lore.iter().enumerate() {
+                if x <= 0.0 || (k > 0 && s.prolog_lore & (1 << k) != 0) {
+                    continue;
+                }
+                let label = match k {
+                    0 => "Ins Wasserfass sehen",
+                    4 => "Den Kokon aufschneiden",
+                    _ => "Sich erinnern",
+                };
+                out.extend(f(x, y - 8.0, 50.0, label, Use::Lore(k), None));
+            }
             // der Sarg am Wasserfall: erst nach dem Sieg über die Spinne steigt man hinein
             if let Some(ci) = self.world.prolog_coffin_prop {
                 let (x, y) = self.world.prolog_coffin;
@@ -1822,6 +1839,7 @@ impl Game {
                 Use::Enter(i) => self.cutscene = Some(Cut::Door { t: 0.0, door: i, enter: true, moved: false }),
                 Use::Leave(i) => self.cutscene = Some(Cut::Door { t: 0.0, door: i, enter: false, moved: false }),
                 Use::Coffin => self.start_coffin(false),
+                Use::Lore(k) => self.prolog_lore(k),
                 Use::CoffinEmpty => self.ui.toast("Ein leerer Sarg am Abgrund, der Deckel lehnt daneben. Noch lauert die Wächterin des Wrackzwingers."),
             }
         }

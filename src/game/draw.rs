@@ -153,6 +153,7 @@ impl Game {
         self.draw_ferry(art, f);
         self.draw_prolog_coffin(art, f);
         self.draw_weaver(art, f);
+        self.draw_prolog_echoes(f);
         // Prolog: der Gehängte am Galgenweg und die stumme Menge
         self.draw_gallows(art, f);
         // Laternen und Feuerschalen der hohen Brücke über dem Hafenbecken
