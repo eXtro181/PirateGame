@@ -20,6 +20,7 @@ Feuer-IDs: `kueste hain asche asche2 frost frost2 raben raben2 mangroven mangrov
 - `&endphase=1..8` (1 Aufstieg (ab 4,6 s: die Masten durchstoßen die Oberfläche), 2 Seeschlacht, 3 roter Kraken, 4 Malakor am Meeresgrund, 5 Mondfresser,
   6 Holländer zerbricht + Meer läuft leer, 7 Sieg-Sequenz „Die Letzte Flut“ (mit `&tide=<s>` ab Sekunde s), 8 danach: Mondfels mit Säbelfeuer)
 - `&tidefront` (mit `endphase=4`: die Wasserkante steht am Spieler – Shader prüfen)
+- Filmaufnahme: `&rec=<fps>` Zeit nur per `window.__recStep` (je Schritt 1/fps s, `__recDone` zählt mit) · `&nohud` ohne Anzeige und Banner
 - `&tscale=<k>` größere Zeitschritte (bis ×12; Swiftshader zeichnet ~1 Bild/s, lange Sequenzen laufen so schneller ab)
 - `&hp=<n>` mit n Lebenspunkten beginnen (`&prolog&hp=1&pos=4100,3880`: die Spinne klettert herauf und tötet mit dem ersten Hieb – echte Niederlage)
 - `&intro` erstes Erwachen im Sarg (`&wake=<sekunde>`)
