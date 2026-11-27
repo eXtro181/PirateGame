@@ -20,7 +20,14 @@ const F_GATE: f32 = 22.8;
 const F_THROW: f32 = 23.4;
 /// Aufschlag auf dem Sarghaufen
 pub const F_LAND: f32 = 24.2;
-const F_END: f32 = 25.4;
+/// Vorschau (27.11.): die Kamera schwenkt hinauf zum Bossplateau, ein Blitz zeigt Kapitän Kielholer,
+/// dann zurück zum Sarghaufen
+const F_PEEK0: f32 = 25.0;
+const F_PEEK1: f32 = 26.4;
+const F_PEEK2: f32 = 28.4;
+const F_END: f32 = 29.6;
+/// die Träger haben die Halle verlassen
+const F_GONE: f32 = 25.6;
 /// Absetzpunkt draußen auf See (px südlich des Kais)
 const SEA: f32 = 1100.0;
 /// so weit vor dem Kai treibt der Sarg an (px)
@@ -127,7 +134,13 @@ impl Game {
             lerp(hold, (cx, cy - 40.0), ease((t - F_DROP - 0.6) / 1.8))
         } else {
             let (gx, gy, ..) = self.ferry_coffin(F_GATE);
-            lerp((gx, gy - 40.0), (pile.0, pile.1 + 30.0), ease((t - F_GATE) / 1.0))
+            let rest = lerp((gx, gy - 40.0), (pile.0, pile.1 + 30.0), ease((t - F_GATE) / 1.0));
+            let peek = self.ferry_peek().map(|(x, y)| (x, y + 110.0)).unwrap_or(rest);
+            if t < F_PEEK2 {
+                lerp(rest, peek, ease((t - F_PEEK0) / (F_PEEK1 - F_PEEK0)))
+            } else {
+                lerp(peek, rest, ease((t - F_PEEK2) / (F_END - F_PEEK2 - 0.2)))
+            }
         };
         self.cam_hold = Some(cam);
         for m in [1.6, 8.5, 14.0] {
@@ -176,6 +189,15 @@ impl Game {
             self.fx.px.play(Px::Land, pile.0, pile.1 + 4.0).scale(1.2);
             self.fx.burst("dust", pile.0, pile.1, 14, BurstOpt { speed: Some(80.0), up: Some(40.0), ..Default::default() });
             self.fx.burst("bone", pile.0, pile.1 - 8.0, 6, BurstOpt { speed: Some(90.0), up: Some(70.0), ..Default::default() });
+        }
+        if crossed(F_PEEK1) {
+            self.lightning = 0.55;
+            self.sfx("roar");
+            self.shake(3.0);
+        }
+        if crossed(F_PEEK1 + 0.5) {
+            self.sfx("swing");
+            self.ui.whisper("… oben, auf seinem Plateau, wartet der, der die Särge stapeln lässt …");
         }
         if t >= F_END {
             self.cam_hold = None;
@@ -278,7 +300,7 @@ impl Game {
             } else if t < F_LAND + 0.4 {
                 (door.0 + off, door.1 + 2.0, "atk", ((t - F_GATE) * 3.0).min(3.0), 1.0)
             } else {
-                let k = (t - F_LAND - 0.4) / (F_END - F_LAND - 0.4);
+                let k = (t - F_LAND - 0.4) / (F_GONE - F_LAND - 0.4);
                 let (x, y) = lerp((door.0 + off, door.1 + 2.0), (gate.0 + off, gate.1 + 30.0), ease(k));
                 (x, y, "walk", t * 8.0, (1.0 - k).clamp(0.0, 1.0))
             };
@@ -290,5 +312,23 @@ impl Game {
             a.face(tx, ty);
             draw::draw_char(f, sh, &a, 0, [255, 255, 255, (al * 255.0) as u8], 0.4);
         }
+        // Kapitän Kielholer oben am Rand seines Plateaus: tritt im Blitz hervor, hebt die Säbel
+        if let (Some((px, py)), Some(kc)) = (self.ferry_peek(), art.chars.get("skelCaptain")) {
+            let al = ease((t - F_PEEK1 + 0.15) / 0.3) * (1.0 - ease((t - F_PEEK2 - 0.4) / 0.6));
+            if al > 0.01 {
+                let mut a = crate::game::actors::Actor::new(px, py);
+                let raise = t > F_PEEK1 + 0.4 && t < F_PEEK1 + 1.4;
+                a.anim = if raise { "atk" } else { "idle" };
+                a.frame = if raise { ((t - F_PEEK1 - 0.4) * 4.0).min(3.0) } else { t * 4.0 };
+                a.face(0.0, 1.0);
+                draw::draw_char(f, kc, &a, 0, [255, 255, 255, (al * 255.0) as u8], 0.5);
+                f.light(LightDef { x: px, y: py - 20.0, z: 50.0, r: 120.0, col: [0.25 * al, 0.6 * al, 0.5 * al], flicker: 0.1 });
+            }
+        }
+    }
+
+    /// Stehplatz Kielholers in der Vorschau: mitten auf seinem Bossplateau, hinter dem Nebeltor
+    fn ferry_peek(&self) -> Option<(f32, f32)> {
+        self.world.arenas.get("kueste").map(|a| (a.x, a.y - a.ry * 0.15))
     }
 }

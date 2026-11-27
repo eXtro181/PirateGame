@@ -297,6 +297,10 @@ impl World {
         self.prop("tvShelf0", x, y);
         let (x, y) = at(w as f32 / 2.0, wall + 0.05);
         self.prop("tvKegs", x, y);
+        // Wasserfass an der rechten Wand: darin spiegelt sich alles – nur man selbst nicht
+        let (x, y) = at(14.1, 5.4);
+        self.prop("barrels", x, y);
+        self.prolog_lore[0] = (x, y);
         let (x, y) = at(9.55, wall);
         self.prop("tvShelf1", x, y);
         let (x, y) = at(10.9, wall + 0.2);
@@ -478,11 +482,20 @@ impl World {
         // Netze, Netzbäume, Kokons (nördlich des Reviers, sonst verbirgt sie der Kampf), Eier
         for (dx, dy, kind, flip) in [
             (-4, 3, "plWeb", false), (9, 5, "plWeb", true), (-8, 9, "plWebTree", false), (13, 9, "plWebTree", true),
-            (-11, 4, "plWebTree", true), (-9, 1, "plCocoon", false), (11, 1, "plCocoon", true), (-7, 6, "plCocoon", true),
+            (-11, 4, "plWebTree", true), (-9, 1, "plCocoon", false), (11, 1, "plCocoon", true),
             (12, 6, "plEggs", false), (-12, 7, "plEggs", true), (6, 10, "plCargoWeb", false), (-5, 12, "plWeb", true),
             (18, 3, "plCocoon", false), (-15, 10, "plWebTree", false),
         ] {
             put(self, kind, dx, dy, flip);
+        }
+        // der eingesponnene Matrose: ein Kokon, in dem noch jemand atmet
+        let (x, y) = tpos(cx - 7, cy + 6);
+        self.prolog_cocoon = Some(self.prop_x("plCocoon", x, y, |p| p.flip = true));
+        self.prolog_lore[4] = (x, y);
+        // drei Erinnerungen an das eigene Ertrinken: Galgenweg, Gebein, Schlund
+        let d = Zone::Prolog.def();
+        for (k, (dx, dy)) in [(-4, -16), (1, -6), (2, 9)].into_iter().enumerate() {
+            self.prolog_lore[k + 1] = tpos(d.cx + dx, d.cy + dy);
         }
         // Netze am Boden, quer über den Weg und zwischen den Felsen
         for (k, (dx, dy)) in [(-2, 1), (5, 6), (-6, 10), (9, 11), (1, 14), (-9, 5), (14, 4), (-4, 16), (11, 15)].into_iter().enumerate() {

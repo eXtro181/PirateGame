@@ -526,6 +526,9 @@ pub struct World {
     /// der Sarg am großen Wasserfall (Fußpunkt) und seine Requisite: Ende des Prologs
     pub prolog_coffin: (f32, f32),
     pub prolog_coffin_prop: Option<usize>,
+    /// Prolog-Fundstellen: 0 Wasserfass, 1–3 Erinnerungen, 4 eingesponnener Matrose; Kokon-Requisite
+    pub prolog_lore: [(f32, f32); 5],
+    pub prolog_cocoon: Option<usize>,
     /// die PixelLab-Insel (Schädelhorn) und der Prolog: Eckterrain für Boden aus fertigen Kacheln
     pub pl: Option<PlIsle>,
     pub plp: Option<PlIsle>,
@@ -624,6 +627,8 @@ impl World {
             prolog_foot: 0.0,
             prolog_coffin: (0.0, 0.0),
             prolog_coffin_prop: None,
+            prolog_lore: [(0.0, 0.0); 5],
+            prolog_cocoon: None,
             pl: None,
             plp: None,
             prolog_lurk: (0.0, 0.0),

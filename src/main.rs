@@ -333,6 +333,13 @@ fn setup(world: &mut bevy::ecs::world::World) {
                     }
                 }
             }
+            if app.params.contains_key("nohud") {
+                // Filmaufnahme: keine Anzeige, keine Banner
+                if let Scene::Play(g) = &mut app.scene {
+                    g.hide_hud = true;
+                    g.ui.mute_banners = true;
+                }
+            }
             if app.params.contains_key("nobanner") {
                 if let Scene::Play(g) = &mut app.scene {
                     g.ui.mute_banners = true;
@@ -551,7 +558,21 @@ fn tick(
     // Testlauf `&tscale=<k>`: größere Zeitschritte erlauben (Swiftshader zeichnet nur ~1 Bild je
     // Sekunde – lange Zwischensequenzen laufen so k-mal schneller ab)
     let tscale = app.params.get("tscale").and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0).clamp(1.0, 12.0);
-    let dt = raw_dt.min(0.05 * tscale);
+    let mut dt = raw_dt.min(0.05 * tscale);
+    // Filmaufnahme `&rec=<fps>`: die Zeit rückt nur vor, wenn das Aufnahmeskript `window.__recStep`
+    // erhöht – je Schritt genau 1/fps s; `window.__recDone` meldet den erledigten Schritt
+    #[cfg(target_arch = "wasm32")]
+    if let Some(fps) = app.params.get("rec").and_then(|v| v.parse::<f32>().ok()) {
+        let w = web_sys::window().unwrap();
+        let get = |k: &str| js_sys::Reflect::get(&w, &wasm_bindgen::JsValue::from_str(k)).ok().and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let (want, done) = (get("__recStep"), get("__recDone"));
+        if want > done {
+            dt = 1.0 / fps.max(1.0);
+            let _ = js_sys::Reflect::set(&w, &wasm_bindgen::JsValue::from_str("__recDone"), &wasm_bindgen::JsValue::from_f64(done + 1.0));
+        } else {
+            dt = 0.0;
+        }
+    }
     let app = &mut *app;
     let f = &mut *f;
     // dynamische Auflösung: dauerhaft langsame Bilder (über 30 ms) schalten FullHD auf die
