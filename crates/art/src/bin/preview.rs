@@ -349,22 +349,20 @@ fn main() {
             save_lit(&bg, &format!("{out}/humans.png"), 1);
         }
         "ground" => {
-            // Bodenmaterialien: oben ohne, unten mit Pixelstil
+            // Bodenmaterialien mit Pixelstil (wie im Spiel), 4×4 Raster
             let list = [
                 (Biome::Coast, Mat::Sand), (Biome::Hub, Mat::Grass), (Biome::Wind, Mat::Meadow), (Biome::Coast, Mat::Dirt),
                 (Biome::Earth, Mat::Mud), (Biome::Earth, Mat::Moss), (Biome::Frost, Mat::Rock), (Biome::Frost, Mat::Snow),
                 (Biome::Frost, Mat::Ice), (Biome::Fire, Mat::Ash), (Biome::Fire, Mat::Hex), (Biome::Hub, Mat::Cobble),
+                (Biome::Hub, Mat::Marble), (Biome::Hub, Mat::Plank), (Biome::Wind, Mat::Cobble), (Biome::Fire, Mat::Rock),
             ];
-            let sz = 104;
-            let mut big = Canvas::new(sz * 6 + 14, sz * 4 + 10);
+            let sz = 160;
+            let mut big = Canvas::new(sz * 4 + 10, sz * 4 + 10);
             for (k, (b, m)) in list.iter().enumerate() {
-                for (row, px) in [(0, false), (1, true)] {
-                    let mut mm = Materials::new();
-                    mm.pixel = px;
-                    let c = bake_chunk(&Flat(*b, *m), &mut mm, &en, 0, 0, sz);
-                    let (ox, oy) = ((k % 6) as i32 * (sz + 2) + 2, ((k / 6) * 2 + row) as i32 * (sz + 2) + 2);
-                    big.blit(&c, ox, oy, false);
-                }
+                let mut mm = Materials::new();
+                let c = bake_chunk(&Flat(*b, *m), &mut mm, &en, 0, 0, sz);
+                let (ox, oy) = ((k % 4) as i32 * (sz + 2) + 2, (k / 4) as i32 * (sz + 2) + 2);
+                big.blit(&c, ox, oy, false);
             }
             save_lit(&big, &format!("{out}/ground.png"), 2);
             let t = std::time::Instant::now();

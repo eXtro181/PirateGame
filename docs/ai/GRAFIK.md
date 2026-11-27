@@ -109,3 +109,12 @@ Nur Shader und Stimmungswerte, keine neue Grafik; alle Formeln in Kapitel 19d de
 - Farbige Schatten (`fs_light`, FullHD): wo die Sonne verdeckt ist, nimmt das Licht den Farbton des Himmels an (bis 40 %).
 - Lichtschächte (`light_rays`, Endbild): 6 Abtastungen der Szene Richtung Sonne – dunkle Kronen/Dächer werfen Schattenbahnen in den Dunst.
 
+
+## Realismus-Stufe (27.11.)
+
+Bodentexturen aus Höhenfeldern (`terrain::pave` für Pflaster/Fels/Waben/Marmor; `soil`, `pebbles`, `cracks` für natürliche Böden), Mauerquader mit Fase,
+Abplatzern, Rissen, Wasserläufen und Moos – Einzelheiten in GRAFIK_ANLEITUNG.md §10. Vorschau: `tools/dev/art ground`.
+`scene.wgsl` `fs_gbuf` (FullHD, nur Boden-Chunks): Relief aus der Albedo (4 Nachbarn + 4 Diagonalen) neigt die Normale (0,16) und dunkelt Fugen ab.
+**WebGL-Falle**: ein modulweites `const` in `scene.wgsl` lässt wgpu-GL „Unable to find entry point 'fs_gbuf'“ melden, obwohl `tools/dev/wgsl` es annimmt –
+Zahlen dort direkt einsetzen.
+Frost-Unterholz gemischt (Schneebusch, trockenes und totes Gras), keine Felshaufen auf Schnee (wirkten wie Schildkröten).

@@ -525,7 +525,7 @@ Andersfarbige Einzelheiten (Sättigung > 0,12 und Farbton > 28° daneben oder vi
 Blumen, Glut, Moos) behalten ihren Farbton (10°-Schritte, Sättigung in Fünfteln) und werden nur in der Helligkeit gestuft.
 Einzelpixel ohne gleiche Stufe im 4er-Nachbarn übernehmen die häufigste Stufe ringsum.
 Kostet etwa 6 ms je Material (einmalig beim ersten Gebrauch).
-Vorschau: `preview <ordner> ground` (oben ohne, unten mit).
+Vorschau: `tools/dev/art ground` (16 Materialien im Pixelstil, 4 × 4).
 
 **Fertige Kacheln (PixelLab-Insel Schädelhorn)**:
 `TerrainMap::art_px(px, py)` liefert für Landpixel eine Farbe aus zwei verbundenen Wang-Sätzen (Kiesstrand ↔ Moosgras, Moosgras ↔ Waldboden,
@@ -559,12 +559,26 @@ Pflaster 9 (1,5), Marmor 10 (1,5), Planken 11 (1,5).
 
 **Texturen**: je Material und Gebiet eine kachelbare **256 × 256**-Textur, erzeugt beim ersten Gebrauch.
 Danach folgt eine **Körnung** (feines fBm ±7 %, Hash ±7 %, warm/kalt ±6 in R/B).
-- **Gras**: drei Palettenstufen mit großen weichen Flecken (fBm /64 + /16), 184 Büschel aus 3–5 Halmen (heller, dunkle Fußlinie), 280 helle Einzelhalme,
+- **Steinböden** (`pave`: Pflaster, Fels, Basaltwaben, Marmor): ein Zellmuster liefert je Pixel Fugenabstand, Mittenabstand und Stein-Kennung
+  (Worley kachelnd; Waben 16 × 18; Platten 32 px im Verband), Eingabe um ±`warp` px verzerrt (unregelmäßig behauene Kanten).
+  Daraus ein Höhenfeld: Fuge (Breite schwankt ×0,5–1,5), Kantenrundung `1 − (1 − t)²` über `bevel` px, Wölbung `(1 − r²)·dome`, Körnung, Abplatzer
+  an den Kanten (−0,35, heller), Risse in einem Teil der Steine (−0,65).
+  Licht aus dem Höhenfeld von oben links, Umgebungsverdeckung = 7×7-Mittel − Höhe; je Stein eigene Helligkeit (±`var`) und ein warmer bzw. kühler Stich,
+  Schmutz an Kanten und in Fugen (großes Rauschen), Kies in Fugen, Moos in Fugen mit Kriechen auf die Kanten, Glut in manchen Fugen (Feuer).
+  Pflaster: Worley 18, Fuge 1,0, Fase 3,2, Verzerrung 2,4 · Fels: Worley 8, Fase 6, Verzerrung 9, rau, viele Risse, Moos außer im Feuer ·
+  Waben: Fuge 0,9, Glutfugen · Marmor: Fuge 1,1, flach, Adern, Glanz 70.
+- **Natürliche Böden** bekommen `soil` (Höhenrauschen aus drei Größen ins Relief und als Licht oben links eingebacken, Mulden dunkler),
+  Erde/Asche/Schnee/Schlamm zusätzlich `pebbles` (gewölbte Steinchen mit Glanz und Schlagschatten unten rechts), Erde/Asche/Eis `cracks`
+  (verzerrtes Zellkanten-Netz unter einer weichen Maske, Schollenränder leicht erhaben, in der Asche einzelne Glutrisse; auf Eis weiß).
+- **Gras**: drei Palettenstufen mit großen weichen Flecken (fBm /64 + /16), Bodenrelief, dichter Rasen (1/14 der Pixel: Halm aus zwei gleichen Pixeln,
+  heller oder dunkler, dunkler Doppelfuß – übersteht die Pixelstil-Glättung), 420 Büschel aus 3–5 Halmen, 280 helle Einzelhalme,
   Blumengruppen (4–9 Blüten aus Kreuz-Pixeln, 40 % mit gelber Mitte F2C84A).
-- **Weg/Erde**: Rauschfeld, 500 Körner, Kiesel (kleine gewölbte Ellipsen aus der Steinpalette mit Licht von oben links und dunklem Schatten darunter), 4 Risse.
-- **Sand**: Rauschfeld, Rippel (Sinus über y mit Rauschverzerrung), Körner, Muscheln.
-- **Pflaster**: Worley-Zellen (Fuge bei d2−d1 < 0,08, optional Moos in den Fugen), jeder Stein zur Mitte gewölbt, Licht über den Zellgradienten.
-- Weitere: Marmor (Glanz 60), Planken, Basaltwaben (mit Glutfugen), Asche, Schnee, Eis, Schlamm, Fels, Moos.
+- **Sand**: Windrippel (18 je Textur, flache Luv- und steile Leeseite, verzerrt, stellenweise verweht) als Relief und Licht, Körner, Muscheln.
+- Weitere: Planken, Asche, Schnee, Eis, Schlamm (Pfützen mit Glanz), Moos (Relief, Laub).
+
+**Mauerwerk** (`masonry_pixel`): Quader mit 2-px-Fase (oben/links Licht, unten/rechts Schatten), raue Oberfläche aus zwei Rauschgrößen,
+abgeschlagene Ecken (jeder dritte Quader), Kantenabplatzer, ein schräger Riss in jedem fünften Quader, senkrechte Wasserläufe,
+Fugen unter Quadern tiefer im Schatten; Moos und Flechten unten und an feuchten Stellen (nicht in glühenden Gebieten).
 
 **Gebietspaletten** (je 6 Töne, dunkel → hell; Moos 4 Töne):
 
