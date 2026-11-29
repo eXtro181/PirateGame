@@ -44,6 +44,13 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
    Anker, Netze und die Piratenflagge.
    An den Tischen sitzen Zecher (einer schläft über seinem Glas, einer würfelt seit hundert Jahren nur Sechsen), einer steht am Tresen.
    „Na, endlich wach?“
+   **Wrackstadt (29.11.)**: Die Kneipe liegt im Bauch einer **gekenterten Galeone** (kieloben, Kiel als First, Ruderblatt in der Luft, Leck mit Spanten,
+   Vorbau mit Laternen und Schild; innen Spanten an den Wänden und Bullaugen). Stillwasser ist aus gestrandeten Schiffen gebaut:
+   **Bootshütten** mit einem kieloben liegenden Boot als Dach, aufgestellte **Heckkastelle** mit Galeriefenstern und Balkon, **Plankengassen**,
+   Wracks am Dorfrand, ein Kielbogen über der Hauptgasse; die **Totenglocke** hängt an einem schiefen Schiffsmast am Platz.
+   Die Galgenmauer ist eine **Palisade aus Rumpfplanken** zwischen zwei Mastpfosten, der Galgenweg ein **Schiffsfriedhof** mit Masten als Galgen
+   (unter einem leeren Strick wartet der Gehenkte), Wrackbugs und einem Kielbogen hinter dem Tor.
+   Westlich des Spinnenreviers steckt ein riesiges **Geisterschiff** mit dem Heck in der Klippe, fahle Segel, die Takelage voller Spinnenseide und Kokons.
    Draußen liegt **Stillwasser**, ein helles Dorf im Morgenlicht voller freundlicher **Ertrunkener** (fahle, meergrüne Haut, nasses Haar, Tang an der Kleidung,
    schwach leuchtende Augen), die nicht wissen, dass sie tot sind:
    ein Dorfplatz mit Brunnen und Marktständen, Fachwerkhäuser, die Ecke der Fischer mit Netzen und Booten, Obstwiesen jenseits einer Brücke über den Bach.

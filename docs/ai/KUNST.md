@@ -51,6 +51,13 @@ Vorderseite fällt zur Traufe, `up` 118 – vorher galt das ganze Dach als senkr
 `hip_w` ≤ ¼ der Breite) mit hellen Gratkanten, Lichtsaum am First, Traufschatten auf der Wand, helle linke und dunkle rechte Gebäudeecke,
 insgesamt etwas heller als das alte Schieferschwarz.
 
+## wrecktown.rs – Wrackstadt des Prologs
+
+Rig-Requisiten (29.11.): `wreckTavern` (gekenterte Galeone, eigene Geometrie: halbes Ellipsoid + Plankengänge, Steven, Ruder, Vorbau; Fuß = Tür),
+`boatHouse0/1`, `sternHouse0/1`, `bellMast`, `wreckWall0/1` (90 px, Kasten 45×10, lückenlos), `mastPost`, `mastGallows0/1` (1 = leerer Strick),
+`bellyRib`, `porthole`, `ghostShip` (`ship_rig("ice")` breitseits geneigt, `water` 0 schneidet das Heck ab, Seide/Kokons; `overhead` 190).
+Vorschau: `tools/dev/art wrecktown`.
+
 ## pixellab.rs – PixelLab-Grafik
 
 `pixellab.rs`: **PixelLab-Grafik** (Schädelhorn, Prolog und natürlicher Bewuchs – `plSnowPine plPine plSnowBush plCharTree` (Glut-Licht)
