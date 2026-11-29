@@ -1,5 +1,7 @@
-//! Prolog neu (Nutzerwunsch 8.11.): Man erwacht am Tresen der Kneipe „Zur Letzten Flut“ in
-//! Stillwasser, einem hellen Dorf voller freundlicher Ertrunkener im Norden der ummauerten
+//! Prolog neu (Nutzerwunsch 8.11.; Wrackstadt 29.11.): Man erwacht am Tresen der Kneipe „Zur
+//! Letzten Flut“ im Bauch einer gekenterten Galeone. Stillwasser ist aus gestrandeten Schiffen
+//! gebaut (Bootshütten, Heckkastelle, Plankengassen, die Glocke am Mast) – ein helles Dorf voller
+//! freundlicher Ertrunkener im Norden der ummauerten
 //! Felsplatte. Nach Süden wird es düster: erst der Galgenweg mit Bannpfählen, Galgen, Käfigen und
 //! Gräbern, dann Gebein und der Spinnenschlund – Felsen, Netze, Kokons und Leuchtpilze – bis an
 //! die Klippe mit dem großen Fall, in deren Wand die Spinne lauert. Der Boden und der natürliche
@@ -174,7 +176,7 @@ impl World {
         let t = |dx: i32, dy: i32| (cx + dx, cy + dy);
         // ---- die Kneipe „Zur Letzten Flut“: Innenraum im Meer, Tür am Dorfplatz
         let (tx, ty) = t(TAVERN.0, TAVERN.1);
-        self.prop_t("tavern", tx, ty);
+        self.prop_t("wreckTavern", tx, ty);
         let (ix0, iy0, rw, rh) = ROOM;
         self.tavern_room(ix0, iy0, rw, rh);
         let (dx, dy) = tpos(tx, ty);
@@ -195,12 +197,12 @@ impl World {
         self.prolog_start = tpos(ix0 + rw / 2, iy0 + 6);
         // ---- Häuser: Nordreihe neben der Kneipe, zwei Häuser südlich des Platzes, eins bei den Fischern
         for (dx, dy, kind, flip) in [
-            (-16, -47, "townhouse0", false),
-            (8, -47, "townhouse2", true),
-            (20, -47, "townhouse1", true),
-            (-30, -47, "townhouse2", false),
-            (-19, -32, "townhouse1", false),
-            (11, -32, "townhouse0", true),
+            (-17, -47, "boatHouse0", false),
+            (9, -47, "sternHouse0", true),
+            (21, -47, "boatHouse1", true),
+            (-30, -47, "sternHouse1", false),
+            (-19, -32, "boatHouse1", false),
+            (11, -32, "sternHouse1", true),
         ] {
             let (x, y) = t(dx, dy);
             self.prop_tf(kind, x, y, flip);
@@ -223,7 +225,7 @@ impl World {
         put(self, "signpost", -7, -31);
         put(self, "logPile", 15, -44);
         put(self, "laundry", -23, -45);
-        put(self, "anchorDeco", -13, -40);
+        put(self, "bellMast", -14, -41);
         put(self, "barrels", -10, -45);
         put(self, "crates", 5, -45);
         put(self, "bench", -18, -43);
@@ -238,6 +240,14 @@ impl World {
         put(self, "anchorDeco", -35, -32);
         put(self, "stall0", -29, -41);
         put(self, "nets", -40, -44);
+        // ---- Wracks am Dorfrand, Kielbogen über der Hauptgasse, Bootsrümpfe
+        put(self, "plWreckBow", -44, -34);
+        put(self, "plWreckB", 44, -31);
+        put(self, "hullArch", -3, -34);
+        put(self, "rowboat", 14, -36);
+        put(self, "plDriftwood", -36, -50);
+        put(self, "plCargo", 17, -50);
+        self.prolog_planks(cx, cy);
         // ---- Bäume und Blumen in den Gärten, Obstwiesen östlich des Bachs
         for (dx, dy, kind) in [
             (-38, -51, "plOak"), (-42, -40, "plLeafTree"), (-22, -29, "plLeafTree"), (18, -29, "plOak"),
@@ -285,6 +295,20 @@ impl World {
         let mx = ix0 + w / 2;
         // Lage in Kacheln ab der linken oberen Ecke des Raums (Bruchteile erlaubt), Fußpunkt in px
         let at = |tx: f32, ty: f32| ((ix0 as f32 + tx) * TS as f32, (iy0 as f32 + ty) * TS as f32);
+        // ---- Schiffsbauch: Spanten an den Seitenwänden, Bullaugen in der Rückwand
+        for sy in [4.6f32, 7.0, 9.4] {
+            for (sx, flip) in [(0.35f32, false), (w as f32 - 0.35, true)] {
+                let (x, y) = at(sx, sy);
+                self.prop_x("bellyRib", x, y, |p| {
+                    p.flip = flip;
+                    p.no_collide = true;
+                });
+            }
+        }
+        for sx in [7.1f32, 11.4, 12.9] {
+            let (x, y) = at(sx, 3.3);
+            self.prop_x("porthole", x, y, |p| p.no_collide = true);
+        }
         let wall = 3.35;
         // ---- Rückwand: Kamin mit Teppich, Aushang, Regale, Fassgestell hinter dem Wirt, Fackel,
         // Kisten und Fässer in der Ecke
@@ -379,6 +403,44 @@ impl World {
         self.prop_x("anchorDeco", x, y, |p| p.no_collide = true);
     }
 
+    /// Plankengassen der Wrackstadt: die Wege im Dorf (nördlich der Galgenmauer) sind mit
+    /// Schiffsplanken belegt
+    fn prolog_planks(&mut self, cx: i32, cy: i32) {
+        let ylim = (cy + VIL_Y - 1) as f32;
+        let roads = self.prolog_roads();
+        for (k, (pts, hw)) in roads.iter().enumerate() {
+            if k > 2 {
+                break;
+            }
+            for w in pts.windows(2) {
+                let ((ax, ay), (bx, by)) = (w[0], w[1]);
+                let n = (((bx - ax).hypot(by - ay)) / 0.3).ceil().max(1.0) as i32;
+                for s in 0..=n {
+                    let t = s as f32 / n as f32;
+                    let (fx, fy) = (ax + (bx - ax) * t, ay + (by - ay) * t);
+                    if fy > ylim {
+                        continue;
+                    }
+                    let r = hw.ceil() as i32;
+                    for oy in -r..=r {
+                        for ox in -r..=r {
+                            let (tx, ty) = ((fx + ox as f32).round() as i32, (fy + oy as f32).round() as i32);
+                            if !inb(tx, ty) || (tx as f32 - fx).hypot(ty as f32 - fy) > *hw {
+                                continue;
+                            }
+                            let i = idx(tx, ty);
+                            if self.level[i] == 4 {
+                                self.ground[i] = Mat::Plank;
+                                self.path[i] = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let _ = cx;
+    }
+
     /// Galgenmauer mit dem Galgentor (29.11.): trennt Stillwasser vom Galgenweg; das Fallgitter
     /// öffnet Matrose Jesko erst, wenn man Lenes Tuch gefunden hat, und lässt es hinter einem fallen.
     /// Dazu das Rastfeuer am Galgenweg, Lenes Tuch an der Bachbrücke, die Glockenhörigen am Bach
@@ -389,19 +451,25 @@ impl World {
         // Mauerstücke von der West- bis zur Ostmauer (lückenlos, 90 px), nur das Tor bleibt frei
         let (xa, xb) = (((cx - WALL_X) * TS) as f32 + 30.0, ((cx + WALL_X) * TS) as f32);
         let mut x = xa + 45.0;
-        while x < gx - 72.0 - 30.0 {
-            self.prop_x("plWallH", x, gy, |_| {});
+        // Palisade aus Rumpfplanken (Wrackstadt), abwechselnd mit geflickten Stücken
+        let mut k = 0u32;
+        let mut wall = |w: &mut World, x: f32| {
+            w.prop_x(if k % 3 == 2 { "wreckWall1" } else { "wreckWall0" }, x, gy, |_| {});
+            k += 1;
+        };
+        while x < gx - 64.0 - 30.0 {
+            wall(self, x);
             x += 90.0;
         }
-        // das letzte Stück vor dem Tor schließt bündig an den Torturm an
-        self.prop_x("plWallH", gx - 72.0 - 45.0 + 8.0, gy, |_| {});
-        let mut x = gx + 72.0 + 45.0 - 8.0;
+        // das letzte Stück vor dem Tor schließt bündig an den Mastpfosten an
+        wall(self, gx - 64.0 - 45.0 + 4.0);
+        let mut x = gx + 64.0 + 45.0 - 4.0;
         while x < xb + 45.0 {
-            self.prop_x("plWallH", x, gy, |_| {});
+            wall(self, x);
             x += 90.0;
         }
-        for dx in [-72.0f32, 72.0] {
-            self.prop("gateTower", gx + dx, gy + 6.0);
+        for dx in [-62.0f32, 62.0] {
+            self.prop("mastPost", gx + dx, gy + 4.0);
         }
         let pi = self.prop_x("galgentor", gx, gy + 2.0, |_| {});
         self.prolog_gate = Some((pi, gx, gy));
@@ -430,9 +498,18 @@ impl World {
         put(self, "wardPost", -9, -17, false);
         put(self, "wardPost", 4, -15, true);
         put(self, "gallows0", -11, -21, false);
-        put(self, "gallows1", 2, -19, true);
-        put(self, "gallows2", -10, -11, false);
-        put(self, "gallows3", 7, -9, true);
+        // Schiffsfriedhof: Masten als Galgen, unter dem leeren Strick wartet der Gehenkte
+        put(self, "mastGallows0", 2, -19, true);
+        put(self, "mastGallows1", -11, -11, false);
+        put(self, "mastGallows0", 7, -9, true);
+        put(self, "mastGallows0", -16, -24, false);
+        put(self, "mastGallows0", 13, -14, true);
+        put(self, "hullArch", -5, -25, false);
+        put(self, "plWreckBow", 4, -22, true);
+        put(self, "plWreckA", 18, -21, false);
+        put(self, "plWreckB", -24, -7, true);
+        put(self, "plMast", 15, -5, false);
+        put(self, "plMast", -20, -11, true);
         put(self, "gibbet0", -15, -16, false);
         put(self, "gibbet1", 9, -15, true);
         put(self, "gibbet0", -5, -5, true);
@@ -555,6 +632,10 @@ impl World {
     /// Prolog: Debug-Plätze der drei Bereiche (`&pos=dorf`, `&pos=galgen`, `&pos=schlund`)
     pub fn prolog_spot(&self, key: &str) -> Option<(f32, f32)> {
         let d = Zone::Prolog.def();
+        if key == "schiff" {
+            // das Geisterschiff in der Klippe (vor ihm auf der Platte)
+            return self.props.iter().find(|p| p.kind == "ghostShip").map(|p| (p.x, p.y - 120.0));
+        }
         let (dx, dy) = match key {
             "dorf" => (-4, -38),
             "tuer" => (-4, -45),

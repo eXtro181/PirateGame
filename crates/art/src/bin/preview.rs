@@ -629,6 +629,31 @@ fn main() {
             bg.place(&f.c, x, 200, f.ax, f.ay);
             save_lit(&bg, &format!("{out}/heads.png"), 2);
         }
+        "wrecktown" => {
+            // Wrackstadt des Prologs (29.11.)
+            use sw_art::wrecktown::*;
+            let mut bg = bake_chunk(&Flat(Biome::Coast, Mat::Mud), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);
+            let items = vec![
+                (wreck_tavern(), 220, 300),
+                (boat_house(0), 500, 260),
+                (boat_house(1), 680, 260),
+                (stern_house(0), 850, 280),
+                (stern_house(1), 1000, 280),
+                (bell_mast(), 1150, 300),
+                (wreck_wall(0), 120, 470),
+                (wreck_wall(1), 210, 470),
+                (mast_post(), 290, 480),
+                (mast_gallows(0), 380, 500),
+                (mast_gallows(1), 470, 500),
+                (belly_rib(), 540, 470),
+                (porthole(), 590, 470),
+                (ghost_ship(), 900, 700),
+            ];
+            for (pa, x, y) in &items {
+                bg.place(&pa.c, *x, *y, pa.ax, pa.ay);
+            }
+            save_lit(&bg, &format!("{out}/wrecktown.png"), 1);
+        }
         "fort" => {
             use sw_art::structures::*;
             let mut bg = bake_chunk(&Flat(Biome::Fire, Mat::Cobble), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);

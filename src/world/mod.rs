@@ -2044,6 +2044,12 @@ impl World {
             self.prolog_lurk = (lx, top + 200.0);
             self.prolog_lurk_top = top;
             self.arenas.insert("prolog", Arena { x: x - 230.0, y: y - 120.0, r: 10.0 * TS as f32, ry: 6.0 * TS as f32 });
+            // Wrackstadt: das Geisterschiff steckt westlich des Reviers mit dem Heck in der Klippe,
+            // der Bug ragt über den Abgrund; in seiner Takelage hängt die Seide der Spinne
+            let want = x - 700.0;
+            if let Some(&(sx, sy)) = self.prolog_edge.iter().min_by(|a, b| (a.0 - want).abs().total_cmp(&(b.0 - want).abs())) {
+                self.prop_x("ghostShip", sx, sy + 30.0, |p| p.no_collide = true);
+            }
         }
     }
 
@@ -3038,7 +3044,8 @@ impl World {
             .collect();
         for pi in 0..self.props.len() {
             let p = &self.props[pi];
-            if p.sea || p.hidden || p.interact.is_some() || p.kind == "coffinEmpty" {
+            // das Geisterschiff steckt absichtlich in der Klippenwand
+            if p.sea || p.hidden || p.interact.is_some() || p.kind == "coffinEmpty" || p.kind == "ghostShip" {
                 continue;
             }
             let (tx, ty) = ((p.x / TS as f32) as i32, (p.y / TS as f32) as i32);

@@ -58,6 +58,12 @@ Schiffe fahren darunter), **Seetor** `seaGate` an der Wasserlinie der äußeren 
 Nutzerwunsch 8.11.), Gedenkstätte am Westkai säumt den Brückenkopf, **Sündenstatue** `World.sin_statue` am Nordkai (`interact` „sin“).
 Siedlungen haben Schlüssel (`settlement_keys` parallel zu `settlements`), `settlement_of(x, y)` (Glutwacht = „hain“).
 
+## Prolog als Wrackstadt (29.11.)
+
+`world/prolog.rs`: Kneipe `wreckTavern`, Häuser `boatHouse*`/`sternHouse*`, `bellMast`, `prolog_planks` (Wege 0–2 nördlich der Galgenmauer → `Mat::Plank`),
+Galgenmauer aus `wreckWall*` + `mastPost`, Mastgalgen am Galgenweg (ein `gallows*` bleibt für die Galgen-Sequenz); Kneipe innen `bellyRib`/`porthole`.
+`prolog_fall`: `ghostShip` an der Kante 700 px westlich des Sargs (außerhalb des Reviers; von der Hang-Prüfung ausgenommen); `&pos=schiff`.
+
 ## world/plisle.rs – PixelLab-Insel und Prolog-Boden
 
 `world/plisle.rs`: **PixelLab-Insel** `PL_ISLE` 25 (Schädelhorn):
