@@ -10,8 +10,8 @@
 
 use super::*;
 
-/// Namen der drei Bereiche (Dorf, Galgenweg, Spinnenschlund)
-pub const AREAS: [&str; 3] = ["Stillwasser", "Galgenweg", "Spinnenschlund"];
+/// Namen der Bereiche (Dorf, Galgenweg, Spinnenschlund, Bucht mit dem Anleger)
+pub const AREAS: [&str; 4] = ["Stillwasser", "Galgenweg", "Spinnenschlund", "Fährmannsbucht"];
 /// Vorahnungen: Abstand zur lauernden Spinne (px) und was man denkt
 const HINTS: [(f32, &str); 3] = [(1500.0, "… ein leises Rascheln …"), (1000.0, "… was bewegt sich da …?"), (640.0, "… Schritte. Viele Beine. Ganz nah …")];
 /// ab diesem Abstand (px) hört man die Spinne überhaupt
@@ -79,6 +79,11 @@ impl Game {
             return 0;
         }
         let y = self.player.a.y;
+        // die Bucht im Südosten (Strand und Anleger auf Meereshöhe)
+        let (cx, cy) = (Zone::Prolog.def().cx, Zone::Prolog.def().cy);
+        if self.player.a.x > ((cx + 20) * TS) as f32 && y > ((cy + 38) * TS) as f32 && sw_art::terrain::TerrainMap::lpx(&self.world, self.player.a.x as i32, y as i32) == 0 {
+            return 3;
+        }
         let n = self.prolog_area_at(y);
         let cur = self.prolog_area;
         if n == cur || (n > cur && self.prolog_area_at(y - 24.0) == n) || (n < cur && self.prolog_area_at(y + 24.0) == n) {
@@ -311,6 +316,9 @@ impl Game {
         if q & Q_GATE != 0 && q & Q_SHUT == 0 && py > gy + 90.0 {
             self.save.prolog_quest |= Q_SHUT;
             self.world.props[pi].hidden = false;
+            for &k in &self.world.prolog_gate_extra {
+                self.world.props[k].hidden = false;
+            }
             self.sfx("heavy");
             self.sfx("chain");
             self.shake(6.0);
@@ -333,6 +341,9 @@ impl Game {
         if let Some(shut) = want {
             if self.world.props[pi].hidden == shut {
                 self.world.props[pi].hidden = !shut;
+                for &k in &self.world.prolog_gate_extra {
+                    self.world.props[k].hidden = !shut;
+                }
                 if (self.player.a.x - gx).hypot(py - gy) < 600.0 {
                     self.sfx(if shut { "thud" } else { "chain" });
                 }

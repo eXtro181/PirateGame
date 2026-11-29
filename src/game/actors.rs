@@ -799,6 +799,11 @@ impl Game {
             PS::Sit => {
                 p.a.anim = "sit";
                 p.a.frame = 0.0;
+                // aufstehen, sobald kein Menü mehr offen ist und man sich bewegen will (das
+                // Prolog-Lagerfeuer hat kein Rastmenü, das den Sitz sonst wieder löst)
+                if moving && self.ui.list.is_none() && self.ui.dialog.is_none() {
+                    p.state = PS::Free;
+                }
             }
             PS::Talk => {
                 p.a.anim = "idle";

@@ -35,7 +35,7 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
 ## 2. Geschichte und Spielablauf
 
 0. **Prolog – Stillwasser und der Spinnenschlund** (neu gestaltet 8.11.):
-   Das Spiel beginnt auf einer abgelegenen, von extrem hohen Mauern umschlossenen Felsinsel in der Nordwest-Ecke, mit PixelLab gestaltet.
+   Das Spiel beginnt auf der **Insel Stillwasser**, einer abgelegenen, in sich geschlossenen Felsinsel in der Nordwest-Ecke, mit PixelLab gestaltet.
    Man erwacht **am Tresen der Kneipe „Zur Letzten Flut“**:
    Gläserklirren im Dunkeln, dann blendet die warme Schankstube auf – eingerichtet wie eine echte Hafenkneipe:
    ein langer Schanktresen mit Messingleiste, Zapfhähnen, Krügen und Kerzen, Barhocker davor, hinter dem kahlen,
@@ -44,13 +44,15 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
    Anker, Netze und die Piratenflagge.
    An den Tischen sitzen Zecher (einer schläft über seinem Glas, einer würfelt seit hundert Jahren nur Sechsen), einer steht am Tresen.
    „Na, endlich wach?“
-   **Wrackstadt (29.11.)**: Die Kneipe liegt im Bauch einer **gekenterten Galeone** (kieloben, Kiel als First, Ruderblatt in der Luft, Leck mit Spanten,
-   Vorbau mit Laternen und Schild; innen Spanten an den Wänden und Bullaugen). Stillwasser ist aus gestrandeten Schiffen gebaut:
-   **Bootshütten** mit einem kieloben liegenden Boot als Dach, aufgestellte **Heckkastelle** mit Galeriefenstern und Balkon, **Plankengassen**,
-   Wracks am Dorfrand, ein Kielbogen über der Hauptgasse; die **Totenglocke** hängt an einem schiefen Schiffsmast am Platz.
-   Die Galgenmauer ist eine **Palisade aus Rumpfplanken** zwischen zwei Mastpfosten, der Galgenweg ein **Schiffsfriedhof** mit Masten als Galgen
-   (unter einem leeren Strick wartet der Gehenkte), Wrackbugs und einem Kielbogen hinter dem Tor.
-   Westlich des Spinnenreviers steckt ein riesiges **Geisterschiff** mit dem Heck in der Klippe, fahle Segel, die Takelage voller Spinnenseide und Kokons.
+   **Neubau der Startinsel (29.11.)**: Die Insel fällt in organisch geschwungenen Terrassen nach Süden ab – ohne Mauerring, nur Klippen:
+   oben der **Kneipenhügel** mit der **gekenterten Galeone** „Zur Letzten Flut“ (kieloben, Vorbau mit Laternen; innen Spanten und Bullaugen),
+   Treppen hinab zum Wrackdorf **Stillwasser** (Bootshütten, Heckkastelle, Plankengassen, Kielbogen, Glockenmast am Platz, Fischer im Westen,
+   Obstwiesen jenseits des Bachs mit der Brücke, an der Lene verschwand). Einziger Abstieg ist die Treppe durch die Klippe am **Galgentor**
+   (Fallgitter zwischen Mastpfosten). Darunter der **Galgenweg** als Schiffsfriedhof (Mastgalgen, Gräberfeld, Rastfeuer, der Gehenkte),
+   eine weitere Klippe tiefer **Gebein** und **Spinnenschlund** mit dem Wrackfriedhof im Westen und dem **Geisterschiff** in der Südklippe.
+   Der Bach stürzt in Kaskaden über jede Terrasse und zuletzt als großer Fall über die Südklippe; nirgends läuft Wasser unter einer Wand.
+   Ein Seitenweg führt über einen Felssims hinab in die **Fährmannsbucht**: Strand, Treibgut und ein **Anleger**, auf dem der **Fährmann**
+   (Kapuzenmantel, Laterne) neben dem Sarg wartet – der Übergang zur Überfahrt.
    Draußen liegt **Stillwasser**, ein helles Dorf im Morgenlicht voller freundlicher **Ertrunkener** (fahle, meergrüne Haut, nasses Haar, Tang an der Kleidung,
    schwach leuchtende Augen), die nicht wissen, dass sie tot sind:
    ein Dorfplatz mit Brunnen und Marktständen, Fachwerkhäuser, die Ecke der Fischer mit Netzen und Booten, Obstwiesen jenseits einer Brücke über den Bach.
@@ -90,12 +92,12 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
    Hier lauert die **Riesige Meeresspinne**, der erste Boss – nicht schwer, besiegbar, aber nicht zwingend; andere Gegner gibt es dort nicht.
    Sie hängt von Anfang an in der Klippenwand westlich des Wasserfalls, nur ihre Augen und Beine ragen über die Kante;
    nähert man sich dem Wasserfall, krabbelt sie die Wand herauf und springt mit einem Aufschlag auf die Platte – der Kampf beginnt.
-   Ist der Kampf entschieden, steigt neben dem großen Wasserfall an der Abbruchkante Nebel auf, und ein offener **Sarg** erscheint, der Deckel lehnt daneben;
-   links und rechts entzündet sich je eine sehr helle Piratenfackel (Eisenkorb auf einem Pfahl mit Schädel).
-   Vorher ist dort nichts als nackter Fels.
+   Ist der Kampf entschieden, steigt am Anleger der Bucht Nebel auf, der offene **Sarg** erscheint, links und rechts eine helle Piratenfackel.
    Wer die Spinne besiegt, sieht aus ihrem Leib einen Geist steigen: die **Weberin**, einst Fährfrau der Letzten Flut. Sie erzählt kurz ihre
-   Geschichte und den Mondraub; erst dann erscheint der Sarg. Man legt sich hinein, sie schiebt den Deckel zu und ruft die Arme der Tiefe.
-   Wer fällt, stirbt nicht einfach: die Spinne wickelt den Leichnam in einen weißen Kokon, zieht ihn an einem Faden hinter sich her bis zum Sarg,
+   Geschichte und den Mondraub, schenkt eine Gabe und verblasst – am Anleger erscheint sie wieder. Der Fährmann bittet in den Sarg;
+   man legt sich hinein, die Weberin schiebt den Deckel zu und ruft die Arme der Tiefe, die den Sarg vom Anleger ins Meer ziehen.
+   Wer gegen sie fällt, stirbt nicht einfach (steht der Sarg weit fort am Anleger, blendet es ab, und man erwacht am Galgenstrand):
+   die Spinne wickelt den Leichnam in einen weißen Kokon, zieht ihn an einem Faden hinter sich her bis zum Sarg,
    hebt ihn mit ihren Beinen hinein, schiebt den Deckel zu und krabbelt dann selbst kopfüber die Klippe hinab, bis die Tiefe sie verschluckt.
    In beiden Fällen schlängeln sich erst dann langsam zwei riesige Arme aus der schwarzen Tiefe die Klippe herauf,
    umschlingen den Sarg und ziehen ihn hinab ins Dunkel – und man erwacht im ursprünglichen Sarg am Galgenstrand; das reguläre Spiel beginnt.

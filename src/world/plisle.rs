@@ -257,7 +257,7 @@ impl World {
         let sq = prolog::SQUARE;
         let wr = (cx + PROLOG_WRECKS.0, cy + PROLOG_WRECKS.1);
         let land = |w: &World, tx: i32, ty: i32| -> bool {
-            inb(tx, ty) && w.zone[idx(tx, ty)] == Some(Zone::Prolog) && w.level[idx(tx, ty)] == 4 && !matches!(w.ground[idx(tx, ty)], Mat::Water | Mat::Abyss | Mat::Plank)
+            inb(tx, ty) && w.zone[idx(tx, ty)] == Some(Zone::Prolog) && w.level[idx(tx, ty)] >= 2 && !matches!(w.ground[idx(tx, ty)], Mat::Water | Mat::Abyss | Mat::Plank)
         };
         let (vw, vh) = (x1 - x0 + 1, y1 - y0 + 1);
         let mut vtx = vec![NONE; (vw * vh) as usize];
@@ -369,7 +369,7 @@ impl World {
         let (tw, th) = (x1 - x0 + 1, y1 - y0 + 1);
         let d = Zone::Prolog.def();
         let cy = d.cy as f32;
-        let plate = |tx: i32, ty: i32| inb(tx, ty) && self.zone[idx(tx, ty)] == Some(Zone::Prolog) && self.level[idx(tx, ty)] == 4;
+        let plate = |tx: i32, ty: i32| inb(tx, ty) && self.zone[idx(tx, ty)] == Some(Zone::Prolog) && self.level[idx(tx, ty)] >= 2;
         let creek = |tx: i32, ty: i32| plate(tx, ty) && self.ground[idx(tx, ty)] == Mat::Water;
         let edge = bfs(x0, y0, tw, th, |tx, ty| !plate(tx, ty) || self.ground[idx(tx, ty)] == Mat::Abyss);
         let creek = bfs(x0, y0, tw, th, creek);
@@ -460,7 +460,7 @@ impl World {
         // Terrain der Kachel (niedrigste Ecke) bzw. None, wenn dort nichts wachsen soll
         let terr = |w: &World, tx: i32, ty: i32| -> Option<u8> {
             let c = w.plp.as_ref()?.corners(tx, ty)?;
-            if w.level[idx(tx, ty)] != 4 || matches!(w.ground[idx(tx, ty)], Mat::Water | Mat::Plank | Mat::Abyss) {
+            if w.level[idx(tx, ty)] < 2 || matches!(w.ground[idx(tx, ty)], Mat::Water | Mat::Plank | Mat::Abyss) {
                 return None;
             }
             if ty <= wy0 + 1 || tx <= wx0 + 1 || tx >= wx1 - 1 || nat.arena(tx, ty) {
@@ -666,7 +666,7 @@ impl World {
         let (fcx, fcy) = nat.coffin;
         for (ox, oy, kind) in [(-20, -7, "plWebTree"), (-23, -2, "plWebTree"), (-21, 1, "plEggs")] {
             let (tx, ty) = (fcx + ox, fcy + oy);
-            if inb(tx, ty) && self.level[idx(tx, ty)] == 4 && !matches!(self.ground[idx(tx, ty)], Mat::Water | Mat::Abyss) {
+            if inb(tx, ty) && self.level[idx(tx, ty)] >= 2 && !matches!(self.ground[idx(tx, ty)], Mat::Water | Mat::Abyss) {
                 let (x, y) = at(tx as f32 + 0.5, ty as f32 + 0.5);
                 if room(&placed, &rects, x, y, 20.0) {
                     put(self, &mut placed, kind, x, y, 20.0, ox % 2 == 0);

@@ -211,6 +211,23 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
             },
             choices: vec![bye],
         },
+        // der Fährmann am Anleger der Startinsel: erst nach dem Sieg über die Spinne legt der Sarg ab
+        "prologFerry" => Script {
+            pages: if !s.spider {
+                pages(&[
+                    "Ich fahre nur Tote, die bereit sind. Und solange die Wächterin im Schlund wacht, legt kein Sarg von dieser Insel ab.",
+                    "Geh durch das Gebein in den Schlund, bis an die Südklippe. Wenn sie schweigt, komm wieder.",
+                ])
+            } else if s.prolog_lore & (1 << 4) != 0 {
+                pages(&[
+                    "Die Weberin hat dich angekündigt. Leg dich in den Sarg, Ertrunkener – ich stoße dich ab, die Tiefe trägt dich zur Galgenfeste.",
+                    "Fährgeld? Behalte deine Perlen. Das Mädchen im Kokon hatte für zwei gespart.",
+                ])
+            } else {
+                pages(&["Die Weberin hat dich angekündigt. Leg dich in den Sarg, Ertrunkener – ich stoße dich ab, die Tiefe trägt dich zur Galgenfeste."])
+            },
+            choices: vec![bye],
+        },
         // Matrose Jesko hält das Galgentor (29.11.): erst mit Lenes Tuch zieht er das Gitter hoch
         "prologWarn" => Script {
             pages: if s.prolog && s.prolog_lore & prolog::BELL == 0 {

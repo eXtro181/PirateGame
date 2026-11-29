@@ -886,9 +886,9 @@ impl World {
     /// (Bäume nach Art, Unterholz, Schilf, Blumen, Felsen) –, um die Verteilung zu prüfen.
     pub fn flora_map(&self, key: &str) -> Option<Vec<u8>> {
         let (x0, y0, x1, y1) = if key == "prolog" {
-            // die ummauerte Platte samt Kneipe (Innenraum im Meer nordwestlich)
+            // die ganze Startinsel samt Bucht und Anleger (der Kneipen-Innenraum liegt fern im Meer)
             let d = Zone::Prolog.def();
-            (PROLOG.0 + 2, d.cy - 72, d.cx + 62, d.cy + 40)
+            (d.cx - 66, d.cy - 72, d.cx + 66, d.cy + 80)
         } else {
             let r = match key.strip_prefix('w') {
                 Some(n) => self.wild.get(n.parse::<usize>().ok()?)?.r,

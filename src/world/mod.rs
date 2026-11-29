@@ -37,7 +37,7 @@ pub const HUB: (i32, i32) = (888, 640);
 /// Prolog-Insel in der Nordwest-Ecke (Kachelrahmen x0, y0, x1, y1): für Schiffe gesperrt
 pub const PROLOG: (i32, i32, i32, i32) = (16, 16, 236, 196);
 /// Wrackfriedhof des Prologs (Kacheln relativ zur Inselmitte)
-pub(super) const PROLOG_WRECKS: (i32, i32) = (-28, 3);
+pub(super) const PROLOG_WRECKS: (i32, i32) = (-28, 24);
 /// Mitte des Titelbilds (offenes Meer nordöstlich der Glutwacht, Kacheln)
 pub const TITLE_T: (i32, i32) = (978, 532);
 /// Ende der Welt: 156 × 120 Kacheln in der Südost-Ecke
@@ -532,6 +532,8 @@ pub struct World {
     /// Prolog-Ablauf (29.11.): Galgentor (Fallgitter-Requisite, Mitte), Rastfeuer am Galgenweg
     /// (Requisite, Ort), Lenes Tuch an der Bachbrücke, Ziel der Gerufenen, Glockenhörige, Gehenkter
     pub prolog_gate: Option<(usize, f32, f32)>,
+    /// weitere Gittersegmente des Galgentors (breite Treppe)
+    pub prolog_gate_extra: Vec<usize>,
     pub prolog_rest: Option<(usize, f32, f32)>,
     pub prolog_cloth: (f32, f32),
     pub prolog_creek: (f32, f32),
@@ -638,6 +640,7 @@ impl World {
             prolog_lore: [(0.0, 0.0); 5],
             prolog_cocoon: None,
             prolog_gate: None,
+            prolog_gate_extra: vec![],
             prolog_rest: None,
             prolog_cloth: (0.0, 0.0),
             prolog_creek: (0.0, 0.0),
@@ -1975,17 +1978,17 @@ impl World {
     fn prolog_fall(&mut self) {
         let d = Zone::Prolog.def();
         let (cx, cy) = (d.cx, d.cy);
-        let (y_from, y_to) = ((cy + 12) * TS, (cy + 44) * TS);
-        // Abbruchkante: je Spalte die letzte begehbare Zeile der Platte (nach den Wänden berechnet,
-        // die Klippenwand liegt auf den letzten Reihen der Platte)
+        let (y_from, y_to) = ((cy + 30) * TS, (cy + 84) * TS);
+        // Südklippe: je Spalte die letzte begehbare Zeile des Schlunds vor dem Sturz ins Meer
+        // (die Bucht mit dem Anleger zählt nicht: dort fällt der Fels nur auf den Strand)
         let mut edge = vec![];
-        let mut x = (cx - 49) * TS + 8;
-        while x <= (cx + 49) * TS {
+        let mut x = (cx - 60) * TS + 8;
+        while x <= (cx + 60) * TS {
             let mut last = None;
             let mut y = y_from;
             while y < y_to {
                 let tile = idx(x.div_euclid(TS), y.div_euclid(TS));
-                if self.lpx(x, y) == 4 && self.px_walk(x, y).1 && self.ground[tile] != Mat::Water {
+                if self.lpx(x, y) >= 2 && self.px_walk(x, y).1 && self.ground[tile] != Mat::Water {
                     last = Some(y);
                 } else if last.is_some() {
                     break;
@@ -1993,64 +1996,54 @@ impl World {
                 y += 4;
             }
             if let Some(ly) = last {
-                // nur, wo es danach wirklich in die Tiefe geht
-                if (1..6).any(|k| self.lpx(x, ly + k * 60) < 3) {
+                // die Bucht im Südosten (Strand auf Meereshöhe) gehört nicht zur Abbruchkante
+                if x < (cx + 18) * TS && (1..6).any(|k| self.lpx(x, ly + k * 60) < 1) {
                     edge.push((x as f32, ly as f32));
                 }
             }
             x += 16;
         }
         self.prolog_edge = edge;
-        // der große Fall: genau dort, wo der Bach über den Klippenkopf tritt
-        let (w, tx0) = (4, cx + 13);
+        // der große Fall: wo der Bach über die Südklippe tritt
+        let (w, tx0) = (3, cx + 10);
         let fx = (tx0 * TS) + w * TS / 2;
         let mut top = None;
-        let mut y = y_from;
+        let mut y = (cy + 50) * TS;
         while y < y_to {
-            if self.lpx(fx, y) == 4 && !self.px_walk(fx, y).1 {
+            if self.lpx(fx, y) >= 2 && !self.px_walk(fx, y).1 {
                 top = Some(y);
                 break;
             }
             y += 2;
         }
-        let top = top.unwrap_or((cy + 26) * TS);
+        let top = top.unwrap_or((cy + 66) * TS);
         let mut bot = top;
         while bot < y_to + 400 && self.lpx(fx, bot) > 0 {
             bot += 2;
         }
-        // Bach bis an den Klippenkopf (die letzten Reihen der Platte sind Wand)
-        for yy in (top.div_euclid(TS) - 4)..=top.div_euclid(TS) {
+        for yy in (top.div_euclid(TS) - 6)..=top.div_euclid(TS) {
             for xx in tx0..tx0 + w {
-                if inb(xx, yy) && self.level[idx(xx, yy)] == 4 {
+                if inb(xx, yy) && self.level[idx(xx, yy)] >= 2 {
                     self.ground[idx(xx, yy)] = Mat::Water;
                 }
             }
         }
         self.waterfalls.push(Waterfall { tx: tx0, ty: top.div_euclid(TS), w, x: (tx0 * TS) as f32, src: (top - 3 * TS) as f32, top: top as f32, bot: bot as f32, deep: 520.0 });
-        // der Sarg: auf dem Klippenkopf gleich westlich des Falls, gut zwei Kacheln vor der Kante
-        // (dazwischen steht man beim Hineinsteigen, darüber greifen die Arme aus der Tiefe)
-        let want = ((tx0 - 4) * TS) as f32 + 16.0;
-        if let Some((ex, ey)) = self.prolog_edge_near(want) {
-            let (x, y) = (ex, ey - 70.0);
-            let i = self.prop_x("coffinEmpty", x, y, |_| {});
-            self.prolog_coffin = (x, y);
-            self.prolog_coffin_prop = Some(i);
-            // die Spinne lauert in der Klippenwand westlich des Sargs; ihr Revier liegt davor auf
-            // der Platte (dort ist frei, siehe `clear_prolog_coffin`)
-            // (Fußpunkt des Kletterbilds: Kopf und Vorderbeine knapp unter der Kante, der Rest
-            // im Dunkel der Tiefe)
-            let lx = x - 260.0;
-            let top = self.prolog_edge_near(lx).map(|e| e.1).unwrap_or(ey);
-            self.prolog_lurk = (lx, top + 200.0);
-            self.prolog_lurk_top = top;
-            self.arenas.insert("prolog", Arena { x: x - 230.0, y: y - 120.0, r: 10.0 * TS as f32, ry: 6.0 * TS as f32 });
-            // Wrackstadt: das Geisterschiff steckt westlich des Reviers mit dem Heck in der Klippe,
-            // der Bug ragt über den Abgrund; in seiner Takelage hängt die Seide der Spinne
-            let want = x - 700.0;
+        // die Spinne lauert in der Klippenwand westlich des Falls; ihr Revier liegt davor auf dem
+        // Schlund (Fußpunkt des Kletterbilds: Kopf und Vorderbeine knapp unter der Kante)
+        let lx = (tx0 * TS) as f32 - 300.0;
+        if let Some(&(ex, ey)) = self.prolog_edge.iter().min_by(|a, b| (a.0 - lx).abs().total_cmp(&(b.0 - lx).abs())) {
+            self.prolog_lurk = (ex, ey + 200.0);
+            self.prolog_lurk_top = ey;
+            self.arenas.insert("prolog", Arena { x: ex + 40.0, y: ey - 190.0, r: 10.0 * TS as f32, ry: 6.0 * TS as f32 });
+            // Wrackstadt: das Geisterschiff steckt westlich des Reviers mit dem Heck in der Klippe
+            let want = ex - 420.0;
             if let Some(&(sx, sy)) = self.prolog_edge.iter().min_by(|a, b| (a.0 - want).abs().total_cmp(&(b.0 - want).abs())) {
                 self.prop_x("ghostShip", sx, sy + 30.0, |p| p.no_collide = true);
             }
         }
+        // Treppen nur an den Wegen, Galgentor, Kaskaden des Bachs
+        self.prolog_finish();
     }
 
     /// Rund um den Prolog-Sarg nichts Hohes oder Störendes (Bewuchs, Kokons, Kram): dort
@@ -2058,19 +2051,24 @@ impl World {
     fn clear_prolog_coffin(&mut self) {
         let Some(ci) = self.prolog_coffin_prop else { return };
         let (x, y) = self.prolog_coffin;
+        let ar = self.arenas.get("prolog").cloned();
         for pi in 0..self.props.len() {
             let p = &self.props[pi];
-            if pi == ci || p.hidden {
+            if pi == ci || p.hidden || matches!(p.kind.as_str(), "bridgePost" | "plRowboat" | "plTorch" | "ghostShip") {
                 continue;
             }
             let (dx, dy) = (p.x - x, p.y - y);
-            // Sarg, Stehplatz davor und der Streifen bis zur Kante, das Revier der Spinne westlich
-            // davon (Kampf und Zwischensequenzen)
-            let arena = dx > -560.0 && dx < 130.0 && dy > -300.0 && dy < 90.0;
-            // Kokons (sehen aus wie ein eingesponnener Leichnam) auch im weiteren Umkreis des
-            // Kampfes nicht, sonst hielte man einen für den eigenen
-            let cocoon = (p.kind == "plCocoon" || p.kind.starts_with("cocoon")) && dx > -800.0 && dx < 300.0 && dy > -520.0 && dy < 140.0;
-            if (dx.abs() < 76.0 && dy > -150.0 && dy < 90.0) || dx.hypot(dy) < 100.0 || arena || cocoon {
+            // Sarg und Stehplatz auf dem Anleger; das Revier der Spinne (Kampf, Weberin) samt Rand
+            let near = dx.abs() < 76.0 && dy > -150.0 && dy < 90.0;
+            let (arena, cocoon) = match &ar {
+                Some(a) => {
+                    let k = ((p.x - a.x) / (a.r + 60.0)).powi(2) + ((p.y - a.y) / (a.ry + 60.0)).powi(2);
+                    // Kokons sähen dort aus wie ein eingesponnener Leichnam
+                    (k < 1.0, (p.kind == "plCocoon" || p.kind.starts_with("cocoon")) && k < 2.2)
+                }
+                None => (false, false),
+            };
+            if near || arena || cocoon {
                 self.props[pi].hidden = true;
             }
         }
@@ -3045,7 +3043,7 @@ impl World {
         for pi in 0..self.props.len() {
             let p = &self.props[pi];
             // das Geisterschiff steckt absichtlich in der Klippenwand
-            if p.sea || p.hidden || p.interact.is_some() || p.kind == "coffinEmpty" || p.kind == "ghostShip" {
+            if p.sea || p.hidden || p.interact.is_some() || matches!(p.kind.as_str(), "coffinEmpty" | "ghostShip" | "galgentor" | "mastPost" | "wreckWall0" | "wreckWall1" | "bridgePost" | "wreckTavern") {
                 continue;
             }
             let (tx, ty) = ((p.x / TS as f32) as i32, (p.y / TS as f32) as i32);
