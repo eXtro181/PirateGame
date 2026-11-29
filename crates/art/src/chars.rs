@@ -1852,6 +1852,8 @@ pub fn preset(name: &str) -> (Look, f32) {
         "drownC" => Look { drowned: true, skin: 0xA4BCB2, hair: 4, hair_col: 0x3A2E26, coat: 0x2E4656, shirt: 0xB8C8C4, hat: 2, band_col: 0x7A3A34, sash: Some(0x6A4A3A), eye_col: 0xCFF6EC, weapon: None, ..d() },
         "drownD" => Look { female: true, drowned: true, skin: 0x98B2A8, hair: 2, hair_col: 0x6A4A2A, coat: 0x5E5068, robe: true, hat: 0, sash: Some(0x8A7A5A), eye_col: 0xCFF6EC, weapon: None, ..d() },
         // der Wirt der Kneipe „Zur Letzten Flut“: stämmig, kahl, mächtiger Bart, Schürze über der Weste
+        // der Fährmann am Anleger der Startinsel: Kapuzenmantel, fahles Totengesicht, Laterne
+        "ferryman" => Look { drowned: true, body: 1, skin: 0x8E9C96, hair: 0, hair_col: 0x5A5E5C, beard: 3, coat: 0x1E2026, robe: true, hat: 3, hood_glow: true, hold_lantern: Some(0x8FF2E8), eye_col: 0x8FF2E8, sash: Some(0x4A3A2A), weapon: None, ..d() },
         "drownKeeper" => Look { drowned: true, body: 1, skin: 0x92AA9E, hair: 0, hair_col: 0x9AA8A4, beard: 3, coat: 0x3E3428, shirt: 0xC0CCC4, apron: true, eye_col: 0xCFF6EC, weapon: None, ..d() },
         // aufgebrachter Mob einer feindlich gewordenen Siedlung (wie die Dorfbewohner gekleidet,
         // aber bewaffnet: Knüppel, Mistgabel, Messer)
@@ -1889,7 +1891,7 @@ pub fn preset(name: &str) -> (Look, f32) {
     (l, s)
 }
 
-pub const PRESET_NAMES: [&str; 51] = [
+pub const PRESET_NAMES: [&str; 52] = [
     "weaver", "skelCaptain", "abyssPirate", "voodoo", "orcCaptain", "stormHarpy", "bellConstruct", "gorgonQueen", "clockStorm",
-    "skeleton", "skelBrute", "skelGunner", "drowned", "drownedIce", "ashSkeleton", "stormSailor", "lanternMaid", "smith", "merchant", "shipmaster", "carver", "crewFire", "crewIce", "crewWind", "crewEarth", "villagerA", "villagerB", "villagerC", "villagerD", "villagerE", "villagerF", "villagerG", "villagerH", "smithIlka", "furWendla", "mapOrrin", "witchMabel", "kingFire", "kingIce", "kingWind", "kingEarth", "malakor", "ghostCaptain", "mobA", "mobB", "mobC", "drownA", "drownB", "drownC", "drownD", "drownKeeper",
+    "skeleton", "skelBrute", "skelGunner", "drowned", "drownedIce", "ashSkeleton", "stormSailor", "lanternMaid", "smith", "merchant", "shipmaster", "carver", "crewFire", "crewIce", "crewWind", "crewEarth", "villagerA", "villagerB", "villagerC", "villagerD", "villagerE", "villagerF", "villagerG", "villagerH", "smithIlka", "furWendla", "mapOrrin", "witchMabel", "kingFire", "kingIce", "kingWind", "kingEarth", "malakor", "ghostCaptain", "mobA", "mobB", "mobC", "drownA", "drownB", "drownC", "drownD", "drownKeeper", "ferryman",
 ];

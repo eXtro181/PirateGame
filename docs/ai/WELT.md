@@ -58,11 +58,15 @@ Schiffe fahren darunter), **Seetor** `seaGate` an der Wasserlinie der äußeren 
 Nutzerwunsch 8.11.), Gedenkstätte am Westkai säumt den Brückenkopf, **Sündenstatue** `World.sin_statue` am Nordkai (`interact` „sin“).
 Siedlungen haben Schlüssel (`settlement_keys` parallel zu `settlements`), `settlement_of(x, y)` (Glutwacht = „hain“).
 
-## Prolog als Wrackstadt (29.11.)
+## Startinsel Stillwasser (Neubau 29.11.)
 
-`world/prolog.rs`: Kneipe `wreckTavern`, Häuser `boatHouse*`/`sternHouse*`, `bellMast`, `prolog_planks` (Wege 0–2 nördlich der Galgenmauer → `Mat::Plank`),
-Galgenmauer aus `wreckWall*` + `mastPost`, Mastgalgen am Galgenweg (ein `gallows*` bleibt für die Galgen-Sequenz); Kneipe innen `bellyRib`/`porthole`.
-`prolog_fall`: `ghostShip` an der Kante 700 px westlich des Sargs (außerhalb des Reviers; von der Hang-Prüfung ausgenommen); `&pos=schiff`.
+`world/prolog.rs`: Umriss = Ellipse 58×66 Kacheln × Winkel-Lappen + fBm; Ebenen: Kneipenhügel 5 (`HILL`), Dorf 4 bis `b1(x)`+Rauschen,
+Galgenweg 3 bis `b2(x)`+Rauschen (läuft im Osten aus), Schlund 2; Bucht `COVE` auf Ebene 0 mit Sims (Ebene 1) zur Insel hin; Anleger `PIER` (Planken, Ebene 0).
+Bach `CREEK_A/B/C` je Terrasse; `prolog_finish` (aus `prolog_fall`): Treppen nur ≤ 4 Kacheln um Weg-Kreuzungen, Galgentor (n Gittersegmente
+`galgentor` über die Treppenbreite, `World.prolog_gate` + `prolog_gate_extra`, Mastpfosten, Palisadenstücke), Kaskaden (`Waterfall`, deep 30).
+`prolog_fall`: Südklippe (`prolog_edge`, ohne Bucht), großer Fall bei `cx+10`, Spinne 300 px westlich, Revier davor, `ghostShip` 420 px weiter westlich.
+Sarg, Fackeln und Fährmann (`prologFerry`, Figur `ferryman`) stehen am Anleger (`prolog_beach`); `clear_prolog_coffin` räumt Sarg und Revier.
+PixelLab-Boden und Bewuchs gelten für alle Prolog-Ebenen ≥ 2 (`plisle.rs`). `&pos=dorf|tuer|tor|galgen|gebein|schlund|schiff|bucht|anleger`.
 
 ## world/plisle.rs – PixelLab-Insel und Prolog-Boden
 

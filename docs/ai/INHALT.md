@@ -29,14 +29,14 @@ Erster Boss: die **Riesige Meeresspinne** (nicht schwer, nicht zwingend; Netzsch
 voller Muscheln, Seepocken, Tang und Moos, zwei Holzbeine).
 Sie lauert von Anfang an in der Klippenwand westlich des Sargs und klettert herauf, sobald man sich dem Wasserfall nähert.
 Außer ihr gibt es dort keine Gegner.
-Das Ende spielt am **Sarg neben dem großen Wasserfall** (`Cut::Coffin`, `coffin.rs`), links und rechts je eine sehr helle Piratenfackel
+Das Ende spielt am **Sarg auf dem Anleger der Fährmannsbucht** beim Fährmann (`Cut::Coffin`, `coffin.rs`), links und rechts je eine sehr helle Piratenfackel
 – Sarg und Fackeln erscheinen erst, wenn der Kampf entschieden ist:
 nach dem Sieg (`save.spider`, Banner „Am Wasserfall wartet ein Sarg“, kein Hinweis auf einen Sprung) „In den Sarg steigen“ (`Use::Coffin`;
 vorher nur „Ein leerer Sarg“) – man steigt hinein, legt sich hin, der Deckel gleitet zu;
 nach einer Niederlage (Tod im Kampf mit der Spinne → `start_coffin(true)` statt des normalen Sterbens) wickelt die Spinne den Leichnam in einen weißen Kokon,
 zieht ihn bis zum Sarg, legt ihn mit den Beinen hinein, schließt ihn und krabbelt selbst über die Klippe in die Tiefe.
 In beiden Fällen schlängeln sich danach zwei riesige Arme aus der schwarzen Tiefe die Klippe herauf, umschlingen den Sarg und ziehen ihn langsam hinab
-Sieg über die Spinne: Geist der Weberin (`Game.weaver`, `coffin.rs`) erzählt, dann erst Sarg; sie deckt ihn zu und ruft die Arme.
+Sieg über die Spinne: Geist der Weberin (`Game.weaver`, `coffin.rs`) erzählt, verblasst und erscheint am Anleger (Abstand > 500 px); Niederlage fern vom Sarg (> 900 px) → Abblende.
 → `end_prolog` → `Cut::Ferry` (`game/ferry.rs`): Arme legen den Sarg auf See ab (Krakenaugen der Glutwacht), die Strömung treibt ihn an den Kai,
 Skelette werfen ihn auf den Sarghaufen → `Cut::Wake` ohne Abblende; ab dem Auftauchen der Arme im Prolog läuft das Shanty `shanty` (`song_req`).
 Fundstellen (`game/prolog.rs`, `World.prolog_lore`, Bits in `save.prolog_lore`): Wasserfass ohne Spiegelbild, drei Erinnerungen (alle → `flasks_max` + 1),

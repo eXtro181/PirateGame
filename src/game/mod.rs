@@ -670,7 +670,7 @@ impl Game {
     pub fn place_name(&self) -> &'static str {
         match (self.zone_key, self.wild_cur) {
             (Zone::Wild, Some(i)) => self.world.wild[i].name,
-            (Zone::Prolog, _) => prolog::AREAS[self.prolog_area.min(2) as usize],
+            (Zone::Prolog, _) => prolog::AREAS[self.prolog_area.min(3) as usize],
             (z, _) => z.def().name,
         }
     }

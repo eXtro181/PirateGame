@@ -21,7 +21,7 @@ const WEAVER_PAGES: [&str; 6] = [
     "Dann fischte Malakor, der Ertrunkene König, das Spiegelbild des Mondes aus der See und kettete es in den Bauch seines Holländers. Seitdem steht das Meer still.",
     "Die Letzte Flut kommt nicht mehr. Die See spuckt ihre Toten wieder aus, und ich wurde, was du erschlagen hast: eine Spinne, die Särge füllt und wartet.",
     "Auch du bist ein Ertrunkener. Hinüber kannst du nicht, solange der Mond gefangen ist – aber du kannst kämpfen. Vier Könige halten Malakors Ketten.",
-    "Leg dich in den Sarg am Abgrund. Ich decke dich zu und rufe die Arme der Tiefe. Sie tragen dich zur Galgenfeste – dort beginnt deine Fahrt.",
+    "Geh hinab in die Bucht zum Anleger. Dort wartet der Fährmann mit deinem Sarg. Ich decke dich zu und rufe die Arme der Tiefe – sie tragen dich zur Galgenfeste.",
 ];
 /// Die drei Gaben der Weberin (Gegenstand, Wahl im Dialog)
 const WEAVER_GIFTS: [(&str, &str); 3] = [
@@ -250,7 +250,10 @@ impl Game {
         let (cx, cy) = self.world.prolog_coffin;
         let si = self.bosses.iter().position(|b| b.key == "spider");
         let spider = si.filter(|&i| !self.bosses[i].dead());
-        if cx == 0.0 || (defeat && spider.is_none()) {
+        // der Sarg steht am Anleger der Bucht: ist er weit fort, holt die See den Leichnam ohne
+        // Umweg (abblenden, im Sarg am Galgenstrand erwachen)
+        let far = (cx - self.player.a.x).hypot(cy - self.player.a.y) > 900.0;
+        if cx == 0.0 || (defeat && (spider.is_none() || far)) {
             // ohne Sarg bzw. ohne Spinne: der alte Weg (abblenden, im Sarg am Galgenstrand erwachen)
             if defeat {
                 self.death_t = Some(0.0);
@@ -772,9 +775,15 @@ impl Game {
             return Some(((side.0 - push * 18.0, side.1), face, anim, 1.0 - smooth(part(t, p.grab, p.pull + 1.0))));
         }
         let go = smooth(part(wt, WEAVER_GO, WEAVER_GO + 2.4));
+        let rise = smooth(part(wt, WEAVER_RISE, WEAVER_RISE + 1.2));
+        if (side.0 - x).hypot(side.1 - y) > 500.0 {
+            // der Sarg steht fern am Anleger: sie verblasst hier und erscheint dort wieder
+            let (pos, al) = if go < 0.5 { ((x, y - 10.0), 1.0 - go * 2.0) } else { (side, go * 2.0 - 1.0) };
+            return Some((pos, (0.0, 1.0), "idle", rise * al));
+        }
         let pos = lerp2((x, y - 10.0), side, go);
         let face = if go > 0.0 && go < 1.0 { (side.0 - x, side.1 - y) } else { (0.0, 1.0) };
-        Some((pos, face, if go > 0.0 && go < 1.0 { "walk" } else { "idle" }, smooth(part(wt, WEAVER_RISE, WEAVER_RISE + 1.2))))
+        Some((pos, face, if go > 0.0 && go < 1.0 { "walk" } else { "idle" }, rise))
     }
     pub(super) fn draw_weaver(&self, art: &Art, f: &mut Frame) {
         let (Some(((x, y), face, anim, al)), Some(sh)) = (self.weaver_pose(), art.chars.get("weaver")) else { return };
