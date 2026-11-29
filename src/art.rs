@@ -1098,6 +1098,7 @@ pub fn build(frame: &mut Frame) -> Art {
             stc::wall_h(0),
             stc::wall_h(1),
             stc::wall_v(),
+            stc::portcullis(),
             stc::slipway(),
             stc::crane(),
             stc::rope_coil(),

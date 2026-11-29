@@ -27,6 +27,7 @@ Feuer-IDs: `kueste hain asche asche2 frost frost2 raben raben2 mangroven mangrov
 - `&prolog` im Prolog (Stillwasser, vor dem Tresen) starten (`&prolog&intro`: mit dem Erwachen am Tresen; `&prolog&spider`: Spinne schon erschlagen;
   `&pos=dorf|tuer|tor|galgen|gebein|schlund`: Plätze im Prolog)
 - `&die` sofort sterben (im Prolog: Niederlagen-Sequenz)
+- `&bell` Totenglocke wie nach dem ersten Gespräch mit Klaas · `&cloth` Lenes Tuch · `&gate` Galgentor offen · `&rest` am Rastfeuer gerastet
 - `&weaver` Geist der Weberin wie nach dem Sieg über die Spinne, `&weaver=1` gleich nach ihren Worten (mit `&prolog&spider&pos=4336,4080`)
 - `&prolog&coffin=<sekunde>` Prolog-Ende am Sarg ab Sekunde n (mit `&defeat` die Niederlage; mit `&pos=4336,3990` steht man gleich am Sarg)
 - `&prolog&gallows=<sekunde>` Galgen-Sequenz ab Sekunde n (Stillwasser feindlich, von den Ertrunkenen erschlagen;

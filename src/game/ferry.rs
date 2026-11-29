@@ -20,12 +20,17 @@ const F_GATE: f32 = 22.8;
 const F_THROW: f32 = 23.4;
 /// Aufschlag auf dem Sarghaufen
 pub const F_LAND: f32 = 24.2;
-/// Vorschau (27.11.): die Kamera schwenkt hinauf zum Bossplateau, ein Blitz zeigt Kapitän Kielholer,
-/// dann zurück zum Sarghaufen
-const F_PEEK0: f32 = 25.0;
-const F_PEEK1: f32 = 26.4;
-const F_PEEK2: f32 = 28.4;
-const F_END: f32 = 29.6;
+/// Ende der Überfahrt (die Vorschau auf Kielholer folgt nach dem Herausklettern, `update_finale`)
+const F_END: f32 = 25.8;
+/// Festungs-Finale (29.11.): Kamera hinauf zum Bossplateau, Blitz zeigt Kielholer, zurück, die
+/// Skelette am Kai erwachen
+const P_UP0: f32 = 0.5;
+const P_UP1: f32 = 1.9;
+const P_FLASH: f32 = 2.0;
+const P_DOWN0: f32 = 4.2;
+const P_DOWN1: f32 = 5.4;
+const P_WAKE: f32 = 4.8;
+const P_END: f32 = 5.8;
 /// die Träger haben die Halle verlassen
 const F_GONE: f32 = 25.6;
 /// Absetzpunkt draußen auf See (px südlich des Kais)
@@ -134,13 +139,7 @@ impl Game {
             lerp(hold, (cx, cy - 40.0), ease((t - F_DROP - 0.6) / 1.8))
         } else {
             let (gx, gy, ..) = self.ferry_coffin(F_GATE);
-            let rest = lerp((gx, gy - 40.0), (pile.0, pile.1 + 30.0), ease((t - F_GATE) / 1.0));
-            let peek = self.ferry_peek().map(|(x, y)| (x, y + 110.0)).unwrap_or(rest);
-            if t < F_PEEK2 {
-                lerp(rest, peek, ease((t - F_PEEK0) / (F_PEEK1 - F_PEEK0)))
-            } else {
-                lerp(peek, rest, ease((t - F_PEEK2) / (F_END - F_PEEK2 - 0.2)))
-            }
+            lerp((gx, gy - 40.0), (pile.0, pile.1 + 30.0), ease((t - F_GATE) / 1.0))
         };
         self.cam_hold = Some(cam);
         for m in [1.6, 8.5, 14.0] {
@@ -189,15 +188,6 @@ impl Game {
             self.fx.px.play(Px::Land, pile.0, pile.1 + 4.0).scale(1.2);
             self.fx.burst("dust", pile.0, pile.1, 14, BurstOpt { speed: Some(80.0), up: Some(40.0), ..Default::default() });
             self.fx.burst("bone", pile.0, pile.1 - 8.0, 6, BurstOpt { speed: Some(90.0), up: Some(70.0), ..Default::default() });
-        }
-        if crossed(F_PEEK1) {
-            self.lightning = 0.55;
-            self.sfx("roar");
-            self.shake(3.0);
-        }
-        if crossed(F_PEEK1 + 0.5) {
-            self.sfx("swing");
-            self.ui.whisper("… oben, auf seinem Plateau, wartet der, der die Särge stapeln lässt …");
         }
         if t >= F_END {
             self.cam_hold = None;
@@ -312,14 +302,54 @@ impl Game {
             a.face(tx, ty);
             draw::draw_char(f, sh, &a, 0, [255, 255, 255, (al * 255.0) as u8], 0.4);
         }
-        // Kapitän Kielholer oben am Rand seines Plateaus: tritt im Blitz hervor, hebt die Säbel
+    }
+
+    /// Festungs-Finale nach dem Herausklettern: hinauf zu Kielholer, Blitz und Brüllen, zurück; die
+    /// Skelette am Kai erwachen, man muss sich zum Säbelfeuer durchschlagen. `true`, wenn vorbei.
+    pub(super) fn update_finale(&mut self, t0: f32, t: f32, art: &Art) -> bool {
+        let crossed = |m: f32| t0 < m && t >= m;
+        let me = (self.player.a.x, self.player.a.y - 20.0);
+        let peek = self.ferry_peek().map(|(x, y)| (x, y + 24.0)).unwrap_or(me);
+        let cam = if t < P_DOWN0 { lerp(me, peek, ease((t - P_UP0) / (P_UP1 - P_UP0))) } else { lerp(peek, me, ease((t - P_DOWN0) / (P_DOWN1 - P_DOWN0))) };
+        self.cam_hold = Some(cam);
+        if crossed(P_FLASH) {
+            self.lightning = 0.6;
+            self.sfx("roar");
+            self.shake(3.0);
+        }
+        if crossed(P_FLASH + 0.5) {
+            self.sfx("swing");
+            self.ui.whisper("… oben, auf seinem Plateau, wartet der, der die Särge stapeln lässt …");
+        }
+        if crossed(P_WAKE) {
+            // drei Träger kehren vom Kai zurück – diesmal mit gezogenen Säbeln
+            let (gate, pile) = (self.world.ferry_pts.1, self.world.wake_coffin);
+            for (dx, dy) in [(-70.0, -10.0), (60.0, 0.0), (0.0, 40.0)] {
+                let (x, y) = (gate.0 + dx, (gate.1 + pile.1) * 0.5 + 60.0 + dy);
+                let e = self.make_enemy(&Spawn { kind: "skeleton", x, y, elite: false, lvl: 0 }, art);
+                self.enemies.push(e);
+                self.fx.burst("dust", x, y, 10, BurstOpt { speed: Some(60.0), up: Some(30.0), ..Default::default() });
+            }
+            self.sfx("bones");
+        }
+        if t >= P_END {
+            self.cam_hold = None;
+            self.ui.banner("ZUM SÄBELFEUER", "Schlag dich durch den Sarghof", "small", 3.0);
+            return true;
+        }
+        false
+    }
+
+    /// Kapitän Kielholer oben auf seinem Plateau im Finale: tritt im Blitz hervor, hebt die Säbel
+    pub(super) fn draw_finale(&self, art: &Art, f: &mut Frame) {
+        let Some(Cut::Finale { t }) = self.cutscene else { return };
         if let (Some((px, py)), Some(kc)) = (self.ferry_peek(), art.chars.get("skelCaptain")) {
-            let al = ease((t - F_PEEK1 + 0.15) / 0.3) * (1.0 - ease((t - F_PEEK2 - 0.4) / 0.6));
+            let al = ease((t - P_FLASH + 0.15) / 0.3) * (1.0 - ease((t - P_DOWN0 - 0.2) / 0.6));
             if al > 0.01 {
                 let mut a = crate::game::actors::Actor::new(px, py);
-                let raise = t > F_PEEK1 + 0.4 && t < F_PEEK1 + 1.4;
+                let raise = t > P_FLASH + 0.4 && t < P_FLASH + 1.4;
                 a.anim = if raise { "atk" } else { "idle" };
-                a.frame = if raise { ((t - F_PEEK1 - 0.4) * 4.0).min(3.0) } else { t * 4.0 };
+                a.frame = if raise { ((t - P_FLASH - 0.4) * 4.0).min(3.0) } else { t * 4.0 };
                 a.face(0.0, 1.0);
                 draw::draw_char(f, kc, &a, 0, [255, 255, 255, (al * 255.0) as u8], 0.5);
                 f.light(LightDef { x: px, y: py - 20.0, z: 50.0, r: 120.0, col: [0.25 * al, 0.6 * al, 0.5 * al], flicker: 0.1 });

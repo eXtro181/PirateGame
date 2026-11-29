@@ -146,6 +146,7 @@ impl World {
         self.prolog_areas = (((cy + VIL_Y) * TS) as f32, ((cy + CAVE_Y - 1) * TS) as f32);
 
         self.prolog_village(cx, cy);
+        self.prolog_gate(cx, cy);
         self.prolog_gallows(cx, cy);
         self.prolog_maw(cx, cy);
 
@@ -318,7 +319,7 @@ impl World {
             self.prop("tvStool", x, y);
         }
         // ein Zecher steht am Tresen
-        let (x, y) = at(8.0, 6.25);
+        let (x, y) = at(9.7, 6.25);
         self.npcs.push(NpcDef { id: "prologDrinker", x, y, preset: "drownA", name: "Ertrunkener am Tresen", dialog: "prologDrinker", sit: false, crew: None });
         // ---- links: runder Tisch mit drei Stühlen, die Zecherin sitzt dahinter
         let (x, y) = at(2.6, 7.9);
@@ -378,6 +379,43 @@ impl World {
         self.prop_x("anchorDeco", x, y, |p| p.no_collide = true);
     }
 
+    /// Galgenmauer mit dem Galgentor (29.11.): trennt Stillwasser vom Galgenweg; das Fallgitter
+    /// öffnet Matrose Jesko erst, wenn man Lenes Tuch gefunden hat, und lässt es hinter einem fallen.
+    /// Dazu das Rastfeuer am Galgenweg, Lenes Tuch an der Bachbrücke, die Glockenhörigen am Bach
+    /// und der Gehenkte unter dem dritten Galgen.
+    fn prolog_gate(&mut self, cx: i32, cy: i32) {
+        let gy = ((cy + VIL_Y) * TS) as f32 + 16.0;
+        let gx = tpos(cx - 4, cy).0 + 16.0;
+        // Mauerstücke von der West- bis zur Ostmauer (lückenlos, 90 px), nur das Tor bleibt frei
+        let (xa, xb) = (((cx - WALL_X) * TS) as f32 + 30.0, ((cx + WALL_X) * TS) as f32);
+        let mut x = xa + 45.0;
+        while x < gx - 72.0 - 30.0 {
+            self.prop_x("plWallH", x, gy, |_| {});
+            x += 90.0;
+        }
+        // das letzte Stück vor dem Tor schließt bündig an den Torturm an
+        self.prop_x("plWallH", gx - 72.0 - 45.0 + 8.0, gy, |_| {});
+        let mut x = gx + 72.0 + 45.0 - 8.0;
+        while x < xb + 45.0 {
+            self.prop_x("plWallH", x, gy, |_| {});
+            x += 90.0;
+        }
+        for dx in [-72.0f32, 72.0] {
+            self.prop("gateTower", gx + dx, gy + 6.0);
+        }
+        let pi = self.prop_x("galgentor", gx, gy + 2.0, |_| {});
+        self.prolog_gate = Some((pi, gx, gy));
+        // Rastfeuer hinter dem Tor, abseits des Weges
+        let (fx, fy) = tpos(cx, cy - 23);
+        let fi = self.prop_x("plFirePit", fx, fy, |_| {});
+        self.prolog_rest = Some((fi, fx, fy));
+        // Bachbrücke im Osten des Dorfes: dort spülte Lene die Krüge
+        self.prolog_cloth = tpos(cx + 23, cy - 38);
+        self.prolog_creek = tpos(cx + 27, cy - 39);
+        self.prolog_bell_spawns = vec![tpos(cx + 24, cy - 35), tpos(cx + 31, cy - 34), tpos(cx + 25, cy - 31)];
+        self.prolog_hanged = tpos(cx - 10, cy - 10);
+    }
+
     /// Galgenweg: Bannpfähle mit Schädeln, Galgen und Käfige am Weg, ein Gräberfeld im Westen, tote
     /// Bäume; zum Spinnenschlund hin Knochen, Schädelhaufen und sitzende Tote.
     fn prolog_gallows(&mut self, cx: i32, cy: i32) {
@@ -386,8 +424,8 @@ impl World {
             let (x, y) = t(dx, dy);
             w.prop_tf(kind, x, y, flip);
         };
-        put(self, "wardPost", -6, -27, false);
-        put(self, "wardPost", 1, -26, true);
+        put(self, "wardPost", -8, -24, false);
+        put(self, "wardPost", 2, -24, true);
         put(self, "plSkullTotem", -10, -24, false);
         put(self, "wardPost", -9, -17, false);
         put(self, "wardPost", 4, -15, true);

@@ -82,6 +82,8 @@ pub enum Use {
     CoffinEmpty,
     /// Prolog-Fundstelle (Wasserfass, Erinnerung, Kokon)
     Lore(usize),
+    /// Prolog-Ablauf: 0 Lenes Tuch aufheben, 1 am Rastfeuer des Galgenwegs rasten
+    Quest(u8),
 }
 
 #[derive(Clone)]
@@ -136,6 +138,8 @@ pub enum Cut {
     /// nach dem Prolog: der Sarg treibt mit anderen Särgen durch die Regennacht zur Galgenfeste,
     /// Skelette werfen ihn auf den Sarghaufen (`ferry.rs`), dann folgt das Erwachen
     Ferry { t: f32 },
+    /// Festungs-Finale nach dem Erwachen: Kielholer im Blitz, die Skelette am Kai erwachen
+    Finale { t: f32 },
 }
 
 /// Zeitplan des Erwachens (s): Dunkel mit Klopfen, Aufblenden, Deckel ruckelt, rutscht weg,
@@ -189,6 +193,13 @@ pub struct Game {
     pub prolog_area: u8,
     /// Takt der Seelenfunken über den Prolog-Erinnerungen
     pub echo_t: f32,
+    /// Prolog-Ablauf: Wirt Klaas fleht nach der Glocke (Verzögerung s), Sturmblitze, fällige
+    /// Gegner (1 Glockenhörige, 2 Gehenkter)
+    pub plea_t: Option<f32>,
+    pub storm_t: f32,
+    pub prolog_spawn: u8,
+    /// im Prolog gestorben, aber nicht durch Spinne oder Dorf: am Rastfeuer/Tresen erwachen
+    pub prolog_revive: bool,
     pub prolog_hint: u8,
     pub skitter_t: f32,
     /// Klänge mit eigener Lautstärke (Schritte der Spinne)
@@ -366,6 +377,10 @@ impl Game {
             hostile_dirty: false,
             prolog_area: 0,
             echo_t: 0.0,
+            plea_t: None,
+            storm_t: 4.0,
+            prolog_spawn: 0,
+            prolog_revive: false,
             prolog_hint: 0,
             skitter_t: 0.0,
             sfx_vol: vec![],
@@ -612,6 +627,7 @@ impl Game {
                     Cut::Gallows { t, .. } => ("Gallows", t),
                     Cut::Tide { t } => ("Tide", t),
                     Cut::Ferry { t } => ("Ferry", t),
+                    Cut::Finale { t } => ("Finale", t),
                 };
                 format!("{n}@{t:.1}")
             }
@@ -878,6 +894,7 @@ impl Game {
         // feindliche Siedlungen: der Mob kehrt mit allen Gegnern zurück
         self.sync_hostile(art);
         self.spawn_sea();
+        self.prolog_spawns(art, 3);
     }
     fn fire_idx(&self, id: &str) -> usize {
         self.world.fires.iter().position(|f| f.id == id).unwrap_or(0)
@@ -1028,6 +1045,10 @@ impl Game {
             } else {
                 self.start_coffin(true);
             }
+        }
+        if self.prolog_spawn != 0 {
+            let w = std::mem::take(&mut self.prolog_spawn);
+            self.prolog_spawns(art, w);
         }
         self.update_coffin_reveal(dt);
         self.update_weaver(dt);
@@ -1347,6 +1368,10 @@ impl Game {
                     }
                 }
             }
+            Cut::Finale { t } => {
+                let t1 = t + dt;
+                self.cutscene = if self.update_finale(t, t1, art) { None } else { Some(Cut::Finale { t: t1 }) };
+            }
             Cut::Ferry { t } => {
                 let t1 = t + dt;
                 self.cutscene = Some(if self.update_ferry(t, t1) { Cut::Wake { t: WAKE_FADE + 0.9 } } else { Cut::Ferry { t: t1 } });
@@ -1389,7 +1414,12 @@ impl Game {
                     self.player.a.x = x;
                     self.player.a.y = y + WAKE_FRONT;
                     self.save.woke = true;
-                    self.ui.banner(Zone::Kueste.def().name, "Die See hat dich zurückgegeben.", "big", 3.5);
+                    if self.save.prolog_quest & prolog::Q_FINALE != 0 {
+                        // nach dem Prolog: hinauf zu Kielholer, dann zum Säbelfeuer durchschlagen
+                        self.cutscene = Some(Cut::Finale { t: 0.0 });
+                    } else {
+                        self.ui.banner(Zone::Kueste.def().name, "Die See hat dich zurückgegeben.", "big", 3.5);
+                    }
                     self.persist(true);
                 } else {
                     self.cutscene = Some(Cut::Wake { t });
@@ -1519,7 +1549,9 @@ impl Game {
         } else if z == Zone::Prolog {
             // vom hellen Dorf durch die Dämmerung des Galgenwegs ins Dunkel des Spinnenschlunds;
             // nach dem Urteil der Ertrunkenen sinkt die Galgennacht über alles
-            let e = env::mix(&env::env("prolog_dorf", false), &env::env("prolog", false), self.prolog_dark());
+            let mut e = env::mix(&env::env("prolog_dorf", false), &env::env("prolog", false), self.prolog_dark());
+            // nach der Totenglocke zieht ein Sturm über den Galgenweg
+            e.rain = e.rain.max(self.prolog_storm());
             let nk = match self.cutscene {
                 Some(Cut::Gallows { t, .. }) => gallows::night_k(t),
                 // die Galgennacht liegt über dem Galgenweg; im Spinnenschlund (am Sarg mit seinen
@@ -1604,7 +1636,7 @@ impl Game {
         }
         self.env_cur = env::mix(&self.env_cur, &target, (dt * 1.5).min(1.0));
         // Kinobalken in erzählten Zwischensequenzen (nicht beim Reisen und an Türen)
-        let story = matches!(self.cutscene, Some(Cut::Wake { .. } | Cut::Washed { .. } | Cut::Coffin { .. } | Cut::Summon { .. } | Cut::Whirl { .. } | Cut::Gallows { .. } | Cut::Tide { .. } | Cut::Ferry { .. }));
+        let story = matches!(self.cutscene, Some(Cut::Wake { .. } | Cut::Washed { .. } | Cut::Coffin { .. } | Cut::Summon { .. } | Cut::Whirl { .. } | Cut::Gallows { .. } | Cut::Tide { .. } | Cut::Ferry { .. } | Cut::Finale { .. }));
         let intro = self.boss_intro_t > 0.0;
         self.look.base_zoom = if self.opt.near && !self.sailing && self.cutscene.is_none() { 1.22 } else { 1.0 };
         self.look.update(self.real_dt, &self.env_cur, inside, story, intro);
@@ -1679,7 +1711,9 @@ impl Game {
             if self.npc_gone(i) || self.npc_mobbed(i) {
                 continue;
             }
-            out.extend(f(n.a.x, n.a.y, 72.0, "Sprechen", Use::Npc(i), None));
+            // den Wirt erreicht man über den Tresen hinweg (Fokus vor der Theke)
+            let fy = if n.def.id == "prologKeeper" { n.a.y + 40.0 } else { n.a.y };
+            out.extend(f(n.a.x, fy, 72.0, "Sprechen", Use::Npc(i), None));
         }
         if let Some(si) = self.world.sin_statue {
             let p = &self.world.props[si];
@@ -1749,13 +1783,21 @@ impl Game {
                 };
                 out.extend(f(x, y - 8.0, 50.0, label, Use::Lore(k), None));
             }
+            // Lenes Tuch (nach der Glocke) und das Rastfeuer am Galgenweg
+            let (cx, cy) = self.world.prolog_cloth;
+            if cx > 0.0 && s.prolog_lore & prolog::BELL != 0 && !s.items.contains_key("lenesCloth") {
+                out.extend(f(cx, cy - 6.0, 40.0, "Ein nasses Tuch aufheben", Use::Quest(0), None));
+            }
+            if let Some((fi, fx, fy)) = self.world.prolog_rest {
+                out.extend(f(fx, fy, 60.0, "Am Feuer rasten", Use::Quest(1), Some(fi)));
+            }
             // der Sarg am Wasserfall: erst nach dem Sieg über die Spinne steigt man hinein
             if let Some(ci) = self.world.prolog_coffin_prop {
                 let (x, y) = self.world.prolog_coffin;
                 if self.world.props[ci].hidden {
                     return out;
                 }
-                let (label, act) = if s.spider { ("In den Sarg steigen", Use::Coffin) } else { ("Ein leerer Sarg", Use::CoffinEmpty) };
+                let (label, act) = if s.spider { ("Sich in den Sarg legen", Use::Coffin) } else { ("Ein leerer Sarg", Use::CoffinEmpty) };
                 // Fokus in der Sargmitte: von vorn, von der Seite und vom Kopfende erreichbar
                 out.extend(f(x, y - 18.0, 58.0, label, act, Some(ci)));
             }
@@ -1840,6 +1882,8 @@ impl Game {
                 Use::Leave(i) => self.cutscene = Some(Cut::Door { t: 0.0, door: i, enter: false, moved: false }),
                 Use::Coffin => self.start_coffin(false),
                 Use::Lore(k) => self.prolog_lore(k),
+                Use::Quest(0) => self.take_cloth(),
+                Use::Quest(_) => self.prolog_rest_at(art),
                 Use::CoffinEmpty => self.ui.toast("Ein leerer Sarg am Abgrund, der Deckel lehnt daneben. Noch lauert die Wächterin des Wrackzwingers."),
             }
         }
@@ -1879,6 +1923,18 @@ impl Game {
         self.sfx("death");
         self.save.deaths += 1;
         if self.save.prolog {
+            // Tod durch Glockenhörige, den Gehenkten oder einen Sturz (29.11.): am Rastfeuer bzw.
+            // am Tresen wieder zu sich kommen; nur im Kampf mit der Spinne und durch die Ertrunkenen
+            // von Stillwasser endet der Prolog im Sarg
+            let spider = self.boss.is_some_and(|i| self.bosses[i].key == "spider" && self.bosses[i].state != BS::Dormant && !self.bosses[i].dead());
+            if !self.folk_kill && !spider && !self.save.spider {
+                let sub = if self.save.prolog_quest & prolog::Q_REST != 0 { "Das Rastfeuer ruft dich zurück" } else { "… und erwachst wieder am Tresen" };
+                self.ui.banner("DU BIST ERTRUNKEN", sub, "death", 3.0);
+                self.lock = None;
+                self.prolog_revive = true;
+                self.death_t = Some(0.0);
+                return;
+            }
             // im Wrackzwinger holt sich die Spinne den Leichnam (kein Perlenfleck); der
             // Schriftzug steht nur kurz, damit man sieht, was sie tut
             if self.folk_kill {
@@ -1913,6 +1969,7 @@ impl Game {
     /// Spiel beginnt.
     pub fn end_prolog(&mut self) {
         self.save.prolog = false;
+        self.save.prolog_quest |= prolog::Q_FINALE;
         self.weaver = None;
         // Stillwasser liegt hinter einem: Feindschaft, Galgen und Galgennacht vergessen
         self.save.hostile.retain(|h| h != gallows::TOWN);
@@ -2010,6 +2067,16 @@ impl Game {
         self.fx.clear();
         self.fx.px.play(Px::Respawn, self.player.a.x, self.player.a.y + 1.0).gain(1.1);
         if self.save.prolog {
+            if std::mem::take(&mut self.prolog_revive) {
+                let (x, y) = self.prolog_revive_at();
+                self.player.a.x = x;
+                self.player.a.y = y;
+                self.player.a.face(0.0, 1.0);
+                self.cam_f = (x, y);
+                self.last_safe = (x, y);
+                self.persist(true);
+                return;
+            }
             // Tod im Wrackzwinger: man erwacht im Sarg am Galgenstrand, das Spiel beginnt
             self.end_prolog();
             return;
@@ -2042,6 +2109,11 @@ impl Game {
             self.fx.px.play(Px::Respawn, f.x, f.y + 2.0).scale(1.2).gain(1.2);
         }
         self.save.last_fire = f.id.clone();
+        if self.save.prolog_quest & prolog::Q_FINALE != 0 {
+            // das erste Feuer nach dem Prolog: die eigentliche Fahrt beginnt
+            self.save.prolog_quest &= !prolog::Q_FINALE;
+            self.timers.push((0.8, Timed::Banner(Zone::Kueste.def().name.to_uppercase(), "Ende des Prologs – deine Fahrt beginnt".into())));
+        }
         self.player.state = PS::Sit;
         let (px, py) = (self.player.a.x, self.player.a.y);
         self.player.a.face(f.x - px, f.y - py);
@@ -2141,6 +2213,10 @@ impl Game {
             }
             Cmd::ShopAt(id) => self.shop_at(id),
             Cmd::TakeBottle => self.take_bottle(),
+            Cmd::Gift(k) => {
+                self.end_talk();
+                self.weaver_gift(k);
+            }
             Cmd::Atone(k) => self.atone(k),
             Cmd::Buy(w, p) => self.buy(w, p),
             Cmd::RestMenu(i) => self.rest_menu(i),
@@ -2429,7 +2505,7 @@ impl Game {
             "bullets" => s.bullets += 6,
             "bombs" => s.bombs += 3,
             "soulflower" | "shard" => s.shards += 1,
-            "glowRum" => {
+            "glowRum" | "weaverThread" => {
                 s.flasks_max += 1;
                 s.items.insert(id.into(), true);
                 self.player.flasks += 1;
