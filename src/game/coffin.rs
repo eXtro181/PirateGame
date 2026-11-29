@@ -23,6 +23,12 @@ const WEAVER_PAGES: [&str; 6] = [
     "Auch du bist ein Ertrunkener. Hinüber kannst du nicht, solange der Mond gefangen ist – aber du kannst kämpfen. Vier Könige halten Malakors Ketten.",
     "Leg dich in den Sarg am Abgrund. Ich decke dich zu und rufe die Arme der Tiefe. Sie tragen dich zur Galgenfeste – dort beginnt deine Fahrt.",
 ];
+/// Die drei Gaben der Weberin (Gegenstand, Wahl im Dialog)
+const WEAVER_GIFTS: [(&str, &str); 3] = [
+    ("weaverThread", "Lebensfaden – eine Rumflasche mehr"),
+    ("weaverSilk", "Seidenhaut – weniger Schaden"),
+    ("weaverFang", "Giftzahn – härtere Hiebe"),
+];
 /// Dauer (s): Aufsteigen der Arme, Umschlingen, Hinabziehen
 pub const RISE_DUR: f32 = 4.6;
 pub const GRAB_DUR: f32 = 1.3;
@@ -717,7 +723,14 @@ impl Game {
             self.fx.px.play(Px::Poof, x, y - 24.0).scale(1.5).tint([190, 220, 255, 255]);
         }
         if t0 < WEAVER_TALK && t >= WEAVER_TALK {
-            self.ui.open_dialog("Die Weberin", WEAVER_PAGES.iter().map(|s| s.to_string()).collect(), vec![]);
+            // ihre Geschichte, Lene (wenn man den Kokon geöffnet hat), dann die Wahl einer Gabe
+            let mut pages: Vec<String> = WEAVER_PAGES.iter().map(|s| s.to_string()).collect();
+            if self.save.prolog_lore & (1 << 4) != 0 {
+                pages.insert(4, "Das Mädchen im Kokon … die Glocke hat sie gerufen, nicht ich. Sie läutet, seit das Meer stillsteht, und ruft die Toten ans Wasser. Doch keine Flut holt sie ab – also kamen sie zu mir.".into());
+            }
+            pages.push("Nimm eine Gabe mit auf die Fahrt. Mehr als einen Faden kann ich dir nicht mitgeben.".into());
+            let choices = WEAVER_GIFTS.iter().enumerate().map(|(k, (_, label))| ch(label, Cmd::Gift(k as u8))).collect();
+            self.ui.open_dialog("Die Weberin", pages, choices);
         }
         if t0 >= WEAVER_TALK && t0 < WEAVER_GO {
             // die Welt läuft weiter, während man liest: warten, bis man ihr zugehört hat
@@ -732,6 +745,18 @@ impl Game {
             self.reveal_prolog_coffin(0.6);
         }
         self.weaver = Some((x, y, t));
+    }
+    /// Gabe der Weberin annehmen: Seelenfunken von ihr zu einem, dann der Gegenstand
+    pub(super) fn weaver_gift(&mut self, k: u8) {
+        let Some(&(id, _)) = WEAVER_GIFTS.get(k as usize) else { return };
+        if WEAVER_GIFTS.iter().any(|(g, _)| self.save.items.contains_key(*g)) {
+            return;
+        }
+        let (px, py) = (self.player.a.x, self.player.a.y);
+        self.fx.rise("soul", px, py - 20.0, 12, 40.0, None);
+        self.fx.px.play(Px::Poof, px, py - 20.0).scale(1.0).tint([190, 220, 255, 255]);
+        self.give_item(id);
+        self.persist(true);
     }
     /// Ort, Blickrichtung, Bewegung, Sichtbarkeit der Weberin
     fn weaver_pose(&self) -> Option<((f32, f32), (f32, f32), &'static str, f32)> {

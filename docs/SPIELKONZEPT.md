@@ -62,11 +62,20 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
    Kokons, Eier, nur Leuchtpilze geben Licht; im Westen ein Wrackfriedhof mit drei Schiffen im Morast.
    Licht, Nebel und Musik folgen dem Weg: im Dorf ein Shanty, im Dunkeln die Tiefe, zuletzt Stille.
    **Erweitert (27.11.)**: Im Wasserfass der Kneipe spiegelt sich die Laterne, aber nicht das eigene Gesicht – erste Ahnung, tot zu sein.
-   Verlässt man das Dorf nach Süden, schlägt einmal die Totenglocke, Klaas ruft hinterher: „Nicht nach Süden! Da unten wartet nur die Flut …“
    Drei schimmernde **Erinnerungen** (Galgenweg, Gebein, Schlund) zeigen das eigene Ertrinken: der Sturm auf der „Seeschwalbe“, das Spiegelbild
    des Mondes, das vom Meer verschwindet, und die Arme aus Seide mit der Stimme der Weberin; alle drei geben eine Rumflasche mehr.
-   Im Schlund atmet ein **eingesponnener Matrose** im Kokon: aufgeschnitten erzählt er, dass die Spinne niemanden frisst, sondern auf eine Flut wartet.
-   Nach der Überfahrt schwenkt die Kamera hinauf zum Bossplateau der Galgenfeste: Im Blitz steht dort **Kapitän Kielholer** und hebt die Säbel.
+   **Ablauf (29.11.)**: Nach dem ersten Gespräch mit Wirt Klaas läutet die **Totenglocke**. Die Gäste stehen wie an Fäden gezogen auf und gehen hinaus,
+   die Ertrunkenen im Dorf wandern zur Bachbrücke und steigen ins Wasser. Klaas fleht: Seine Tochter **Lene** spülte an der Brücke die Krüge – bring sie zurück.
+   An der Brücke warten drei schwache **Glockenhörige** (erster Kampf) und nur Lenes nasses Kopftuch; kleine Fußspuren führen nach Süden.
+   Eine **Galgenmauer** trennt Dorf und Galgenweg; Matrose Jesko öffnet das **Galgentor** erst, wenn man ihm das Tuch zeigt, und lässt das Fallgitter
+   hinter einem fallen (von Süden bleibt es zu). Hinter dem Tor zieht ein **Sturm** auf (Regen, Blitze, fernes Grollen), ein **Rastfeuer** füllt Leben
+   und Rum auf – wer im Prolog nicht durch die Spinne oder das Dorf stirbt, erwacht dort bzw. vorher wieder am Tresen.
+   Unter einem Galgen wartet **Der Gehenkte** (Zwischengegner; sein Strick war Spinnenseide).
+   Im Kokon des Schlunds liegt **Lene**, tot, aber aufbewahrt, mit Perlen als Fährgeld in der Hand.
+   Nach dem Sieg erzählt die Weberin (mit einer Seite über Lene und die Glocke) und bietet eine **Gabe** an: Lebensfaden (eine Rumflasche mehr),
+   Seidenhaut (10 % weniger Schaden) oder Giftzahn (10 % mehr Waffenschaden); dann legt man sich selbst in den Sarg.
+   Nach Überfahrt und Herausklettern zeigt ein Blitz **Kapitän Kielholer** oben auf seinem Plateau; drei Skelette kehren vom Kai zurück,
+   und man schlägt sich zum Säbelfeuer des Sarghofs durch – erst dort endet der Prolog („Ende des Prologs – deine Fahrt beginnt“).
    Je näher man der Spinne kommt, desto lauter hört man ihre Schritte – erst ein Rascheln, dann das Klicken vieler Beine auf Fels –,
    und drei Vorahnungen ziehen durch den Kopf: „… ein leises Rascheln …“, „… was bewegt sich da …?“, „… Schritte.
    Viele Beine. Ganz nah …“.

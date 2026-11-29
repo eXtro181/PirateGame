@@ -151,6 +151,7 @@ impl Game {
         self.draw_hub_life(art, f);
         self.draw_wake(art, f);
         self.draw_ferry(art, f);
+        self.draw_finale(art, f);
         self.draw_prolog_coffin(art, f);
         self.draw_weaver(art, f);
         self.draw_prolog_echoes(f);
@@ -374,7 +375,8 @@ impl Game {
         }
         // NPCs und Dorfbewohner
         for (i, n) in self.npcs.iter().enumerate() {
-            if !vis(n.a.x, n.a.y, 80.0) || self.npc_mobbed(i) {
+            // wer dem Ruf der Totenglocke gefolgt ist (Prolog), ist fort
+            if !vis(n.a.x, n.a.y, 80.0) || self.npc_mobbed(i) || self.prolog_called(n.def.id) {
                 continue;
             }
             // der Geisterkapitän: durchscheinend, nach der Übergabe löst er sich auf

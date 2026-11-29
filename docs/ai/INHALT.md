@@ -33,14 +33,21 @@ Das Ende spielt am **Sarg neben dem großen Wasserfall** (`Cut::Coffin`, `coffin
 – Sarg und Fackeln erscheinen erst, wenn der Kampf entschieden ist:
 nach dem Sieg (`save.spider`, Banner „Am Wasserfall wartet ein Sarg“, kein Hinweis auf einen Sprung) „In den Sarg steigen“ (`Use::Coffin`;
 vorher nur „Ein leerer Sarg“) – man steigt hinein, legt sich hin, der Deckel gleitet zu;
-nach einer Niederlage (Tod im Prolog → `start_coffin(true)` statt des normalen Sterbens) wickelt die Spinne den Leichnam in einen weißen Kokon,
+nach einer Niederlage (Tod im Kampf mit der Spinne → `start_coffin(true)` statt des normalen Sterbens) wickelt die Spinne den Leichnam in einen weißen Kokon,
 zieht ihn bis zum Sarg, legt ihn mit den Beinen hinein, schließt ihn und krabbelt selbst über die Klippe in die Tiefe.
 In beiden Fällen schlängeln sich danach zwei riesige Arme aus der schwarzen Tiefe die Klippe herauf, umschlingen den Sarg und ziehen ihn langsam hinab
 Sieg über die Spinne: Geist der Weberin (`Game.weaver`, `coffin.rs`) erzählt, dann erst Sarg; sie deckt ihn zu und ruft die Arme.
 → `end_prolog` → `Cut::Ferry` (`game/ferry.rs`): Arme legen den Sarg auf See ab (Krakenaugen der Glutwacht), die Strömung treibt ihn an den Kai,
 Skelette werfen ihn auf den Sarghaufen → `Cut::Wake` ohne Abblende; ab dem Auftauchen der Arme im Prolog läuft das Shanty `shanty` (`song_req`).
-Fundstellen (`game/prolog.rs`, `World.prolog_lore`, Bits in `save.prolog_lore`): Wasserfass ohne Spiegelbild, Totenglocke beim Verlassen des Dorfs,
-drei Erinnerungen (alle → `flasks_max` + 1), eingesponnener Matrose (`prolog_cocoon`, +150 Perlen); `ferry.rs` `F_PEEK*`: Kielholer-Vorschau.
+Fundstellen (`game/prolog.rs`, `World.prolog_lore`, Bits in `save.prolog_lore`): Wasserfass ohne Spiegelbild, drei Erinnerungen (alle → `flasks_max` + 1),
+Kokon mit Lene (`prolog_cocoon`, +150 Perlen); `BELL` = Totenglocke.
+Ablauf 29.11. (`save.prolog_quest`, `prolog::Q_*`): Klaas' erstes Gespräch setzt `plea_t` → Glocke (`ring_bell`, spätestens 240 px vor dem Tor) → Flehen;
+Gerufene: `prolog_called` (NPCs fort), Walker gehen zu `World.prolog_creek` und verschwinden, sind nicht angreifbar.
+Gegner `bellDrown` ×3 an `prolog_bell_spawns` (bis `Q_SHUT`), `hanged` (elite, bis `Q_HANGED`) an `prolog_hanged` – `prolog_spawns` in `spawn_all`.
+Gegenstand `lenesCloth` (`Use::Quest(0)`) → Jesko setzt `Q_GATE`; Fallgitter `galgentor` (`World.prolog_gate`, `update_prolog_gate`), `Q_SHUT` 90 px südlich.
+Rastfeuer `plFirePit` (`World.prolog_rest`, `Use::Quest(1)`, `Q_REST`); Tod ohne Spinne/Dorf → `prolog_revive` → `prolog_revive_at`.
+Weberin: `WEAVER_GIFTS` (`Cmd::Gift`, Gegenstände `weaverThread`/`weaverSilk`/`weaverFang`, Wirkung in `derived`).
+`end_prolog` setzt `Q_FINALE` → nach `Cut::Wake` `Cut::Finale` (`ferry.rs` `P_*`: Kielholer, 3 Skelette) → erstes Säbelfeuer löscht `Q_FINALE`, Banner.
 Im Prolog kein Perlenfleck, keine Seekarte.
 
 ## Weiter Ozean

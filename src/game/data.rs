@@ -116,7 +116,7 @@ pub struct Item {
     /// Überlieferung (zwei Zeilen, Erzählweg wie in Soulslikes)
     pub lore: &'static str,
 }
-pub const ITEMS: [Item; 33] = [
+pub const ITEMS: [Item; 37] = [
     Item { key: "pearls", name: "Perlenbeutel", rarity: Rarity::Common, desc: "Ein nasser Beutel voller Perlen.", lore: "Perlen wachsen nur um Kummer. Die Ertrunkenen zahlen mit dem, was die See ihnen ließ." },
     Item { key: "rum", name: "Rumflasche", rarity: Rarity::Rare, desc: "Eine Rumflasche mehr an jedem Feuer.", lore: "Klaas sagt, Rum hält die Kälte draußen. Die Kälte sagt nichts – sie wartet." },
     Item { key: "phial", name: "Seelenphiole", rarity: Rarity::Uncommon, desc: "Füllt den Geist. Eine Phiole mehr an jedem Feuer.", lore: "Meeresleuchten in Glas. Wer daraus trinkt, hört kurz die Brandung seiner Kindheit." },
@@ -128,6 +128,11 @@ pub const ITEMS: [Item; 33] = [
     Item { key: "bolt", name: "Sturmglas", rarity: Rarity::Rare, desc: "Dein Geist wächst um 20.", lore: "Ein Glas voll Gewitter. Wer genau hinhört, hört darin ein Schiff um Hilfe rufen." },
     Item { key: "ring", name: "Ring der Ertrunkenen", rarity: Rarity::Rare, desc: "Du nimmst 12 % weniger Schaden.", lore: "Getragen von denen, die zu lange unten waren. Die Haut darunter ist weiß und gefurcht." },
     Item { key: "coat", name: "Mantel des Lotsen", rarity: Rarity::Rare, desc: "Ausdauer erholt sich schneller.", lore: "Der Lotse kannte jede Untiefe – bis auf die eine, an der er starb." },
+    // Prolog: Lenes Tuch (Auftrag des Wirts) und die drei Gaben der Weberin
+    Item { key: "lenesCloth", name: "Lenes Kopftuch", rarity: Rarity::Unique, desc: "Nass, mit einem L bestickt. Die Spur führt nach Süden.", lore: "Klaas schenkte es ihr zum Namenstag. Es riecht nach Salz und Bier – nach Zuhause." },
+    Item { key: "weaverThread", name: "Lebensfaden der Weberin", rarity: Rarity::Unique, desc: "Eine Rumflasche mehr an jedem Feuer.", lore: "Ein silberner Faden, dünner als ein Haar. Solange er hält, reißt auch dein Leben nicht." },
+    Item { key: "weaverSilk", name: "Seidenhaut der Weberin", rarity: Rarity::Unique, desc: "Du nimmst 10 % weniger Schaden.", lore: "Gesponnen für die, die sie hinübertrug. Kein Wasser dringt hindurch, kaum eine Klinge." },
+    Item { key: "weaverFang", name: "Giftzahn der Weberin", rarity: Rarity::Unique, desc: "Deine Waffe trifft 10 % härter.", lore: "Der Zahn, mit dem sie die Särge versiegelte. Er sticht noch immer, wenn man ihn zu fest hält." },
     Item { key: "figurehead_fire", name: "Galionsfigur der Glut", rarity: Rarity::Unique, desc: "Die Seele des Glutkönigs.", lore: "Brandvogt gab seine Flotte, um nicht zu ertrinken. Nun brennt er mit ihr, für immer." },
     Item { key: "figurehead_ice", name: "Galionsfigur des Frostes", rarity: Rarity::Unique, desc: "Die Seele der Frostkönigin.", lore: "Ysra Frostweh tauschte ihr Herz gegen das Nicht-Ertrinken. Im Eis schlägt es noch." },
     Item { key: "figurehead_wind", name: "Galionsfigur des Sturms", rarity: Rarity::Unique, desc: "Die Seele des Sturmkönigs.", lore: "Rabensturm verkaufte seinen Namen. Die Raben rufen ihn noch, doch niemand antwortet." },
@@ -209,6 +214,10 @@ pub fn enemies() -> Vec<EnemyDef> {
         EnemyDef { ranged: true, ..en("skelGunner", "Musketen-Gerippe", 45.0, 20.0, 30.0, 150.0, 130.0, 0.9, 1.2, 80.0, Sheet("skelGunner"), 10.0) },
         EnemyDef { burn: true, ..en("ashSkeleton", "Aschegänger", 80.0, 20.0, 42.0, 120.0, 22.0, 0.45, 0.5, 110.0, Sheet("ashSkeleton"), 25.0) },
         en("drowned", "Tangertrunkener", 95.0, 22.0, 34.0, 110.0, 30.0, 0.6, 0.7, 120.0, Sheet("drowned"), 30.0),
+        // Prolog: von der Totenglocke gerufene Ertrunkene am Bach (schwach, zum Lernen) und der
+        // Gehenkte am Galgenweg (Zwischengegner)
+        en("bellDrown", "Glockenhöriger", 46.0, 9.0, 28.0, 120.0, 26.0, 0.75, 0.85, 20.0, Sheet("drowned"), 10.0),
+        EnemyDef { aoe: 44.0, ..en("hanged", "Der Gehenkte", 300.0, 22.0, 34.0, 150.0, 30.0, 0.8, 0.9, 350.0, Sheet("skelBrute"), 70.0) },
         EnemyDef { chill: true, ..en("drownedIce", "Frostertrunkener", 95.0, 22.0, 34.0, 110.0, 30.0, 0.6, 0.7, 120.0, Sheet("drownedIce"), 30.0) },
         en("stormSailor", "Sturmmatrose", 85.0, 19.0, 46.0, 120.0, 26.0, 0.4, 0.5, 120.0, Sheet("stormSailor"), 20.0),
         en("crab", "Strandkrabbe", 35.0, 10.0, 52.0, 80.0, 16.0, 0.35, 0.5, 30.0, Beast("crab"), 5.0),
@@ -462,6 +471,9 @@ pub struct Save {
     /// Prolog-Fundstellen (Bit 1–3 Erinnerungen, 4 Kokon, 5 Totenglocke; `game/prolog.rs`)
     #[serde(default)]
     pub prolog_lore: u8,
+    /// Prolog-Ablauf (29.11.): Galgentor offen/zu, Rastfeuer, Gehenkter, Festungs-Finale (`prolog::Q_*`)
+    #[serde(default)]
+    pub prolog_quest: u8,
     /// Flaschenschiff vom Geisterkapitän am Galgenstrand (noch nicht ins Meer geworfen)
     #[serde(default)]
     pub bottle: bool,
@@ -540,12 +552,12 @@ pub fn derived(s: &Save) -> Derived {
         max_st: (55.0 + s.stats.end as f32 * 7.0 + if has("shellHorn") { 20.0 } else { 0.0 }).round(),
         max_mp: (40.0 + s.stats.fai as f32 * 6.0 + if has("bolt") { 20.0 } else { 0.0 } + if has("iceGlass") { 15.0 } else { 0.0 } + if has("voodooDoll") { 10.0 } else { 0.0 }).round(),
         spell_dmg: ((18.0 + s.stats.fai as f32 * 4.5) * if has("iceGlass") { 1.1 } else { 1.0 } * if has("voodooDoll") { 1.1 } else { 1.0 }).round(),
-        dmg: (w.dmg * (0.7 + sc * 0.06) * (1.0 + lvl * 0.12) * if has("emberHeart") { 1.1 } else { 1.0 }).round(),
+        dmg: (w.dmg * (0.7 + sc * 0.06) * (1.0 + lvl * 0.12) * if has("emberHeart") { 1.1 } else { 1.0 } * if has("weaverFang") { 1.1 } else { 1.0 }).round(),
         off_dmg: match offhand(&s.off) {
             Some(o) => (o.dmg * (0.75 + if s.off == "tide" { s.stats.fai } else { s.stats.dex } as f32 * 0.05)).round(),
             None => 0.0,
         },
-        armor: if s.items.contains_key("ring") { 0.88 } else { 1.0 } * if s.items.contains_key("bogTonic") { 0.92 } else { 1.0 },
+        armor: if s.items.contains_key("ring") { 0.88 } else { 1.0 } * if s.items.contains_key("bogTonic") { 0.92 } else { 1.0 } * if has("weaverSilk") { 0.9 } else { 1.0 },
         st_regen: if s.items.contains_key("coat") { 1.3 } else { 1.0 } * if s.items.contains_key("ravenFeather") { 1.2 } else { 1.0 },
     }
 }
@@ -653,6 +665,7 @@ pub fn new_save(name: &str, look: LookIdx, origin: &str, gift: &str, now: f64) -
         prolog: true,
         spider: false,
         prolog_lore: 0,
+        prolog_quest: 0,
         bottle: false,
         hostile: vec![],
         ship_raised: false,

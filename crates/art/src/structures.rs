@@ -166,6 +166,36 @@ pub fn wall_h(seed: i32) -> PropArt {
     prop(&format!("fortWall{seed}"), &r, 150, 150, 8).shadow(66.0, 8.0).boxc(64.0, 24.0).light(0.0, -50.0, 50.0, 140.0, [1.1, 0.5, 0.2], 0.3)
 }
 
+/// Fallgitter des Galgentors im Prolog (29.11.): schwerer Holzsturz mit Eisenbändern und Schädel,
+/// eiserne Gitterstäbe mit Querriegeln in der 100 px breiten Lücke zwischen zwei Tortürmen.
+pub fn portcullis() -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    let hgt = 76.0;
+    r.part();
+    r.cube(v(0.0, -2.0, hgt + 5.0), v(56.0, 6.0, 6.0), m.wood);
+    for bx in [-42.0f32, -14.0, 14.0, 42.0] {
+        r.cube(v(bx, 4.2, hgt + 5.0), v(2.2, 0.6, 6.4), m.iron);
+    }
+    r.ball(v(0.0, 5.0, hgt + 4.0), 4.0, m.trim);
+    r.part();
+    let mut x = -45.0;
+    while x <= 45.5 {
+        r.cube(v(x, 0.0, hgt * 0.5), v(1.5, 1.5, hgt * 0.5), m.iron);
+        x += 9.0;
+    }
+    for z in [12.0f32, 34.0, 56.0] {
+        r.cube(v(0.0, 1.2, z), v(48.0, 1.3, 1.9), m.iron);
+    }
+    // Rost und Tang an den unteren Stäben
+    for i in 0..18 {
+        let x = -44.0 + ((i * 29) % 88) as f32;
+        let z = 2.0 + ((i * 17) % 20) as f32;
+        r.dot(v(x, 1.8, z), if i % 2 == 0 { 0x5A3A22 } else { 0x2E3A26 }, 0.0, 1);
+    }
+    prop("galgentor", &r, 130, 110, 8).shadow(52.0, 6.0).boxc(50.0, 10.0)
+}
+
 /// Mauerstück Nord-Süd, 128 px lang (Fußpunkt = Südende).
 pub fn wall_v() -> PropArt {
     let mut r = Rig::new();

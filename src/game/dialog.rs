@@ -3,6 +3,7 @@
 
 use super::data::*;
 use super::Game;
+use super::prolog;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cmd {
@@ -45,6 +46,8 @@ pub enum Cmd {
     TakeBottle,
     /// an der Sündenstatue Frieden mit einer Siedlung erkaufen
     Atone(&'static str),
+    /// Prolog: eine der drei Gaben der Weberin wählen
+    Gift(u8),
 }
 
 #[derive(Clone)]
@@ -109,15 +112,25 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
             },
             choices: vec![bye],
         },
-        // Stillwasser: das helle Dorf der Ertrunkenen im Prolog
+        // Stillwasser: das helle Dorf der Ertrunkenen im Prolog; nach dem ersten Gespräch läutet die
+        // Totenglocke (`prolog.rs`), danach bittet Klaas um seine Tochter Lene
         "prologKeeper" => Script {
             pages: if first {
+                if s.prolog && s.prolog_lore & prolog::BELL == 0 {
+                    g.plea_t = Some(-1.0);
+                }
                 pages(&[
                     "Na, endlich wach? Drei Nächte hast du an meinem Tresen geschlafen. Keine Sorge – hier wacht jeder einmal am Tresen auf.",
                     "Willkommen in Stillwasser, Ertrunkener. Hier ist immer Morgen, und das Bier schmeckt nach Salz. Beschwert hat sich noch keiner.",
-                    "Einen Rat gebe ich dir umsonst: Geh nicht nach Süden. Hinter dem Dorf wird es dunkel. Da stehen die Galgen, und dahinter liegt das Gebein.",
-                    "Und ganz unten am großen Fall … da raschelt es. Manche gehen trotzdem hin. Sie sagen, dort stehe ein Sarg, und wer darin einschläft, wacht dort auf, wo das Meer noch Wellen schlägt.",
                     "Weißt du, warum die Kneipe »Zur Letzten Flut« heißt? Einmal kommt eine Flut, die uns alle heimträgt. Seit der Mond nicht mehr ins Wasser schaut, kommt sie nicht. Also schenke ich aus und warte.",
+                    "Nur eins macht mir Angst: die alte Glocke draußen. Wenn sie läutet, gehen die Leute ans Wasser und kommen nicht wieder …",
+                ])
+            } else if s.prolog && s.prolog_lore & prolog::BELL != 0 && !s.items.contains_key("lenesCloth") {
+                pages(&["Lene! Die Brücke über den Bach, im Osten des Dorfes. Bitte, Fremder – beeil dich!"])
+            } else if s.prolog && s.items.contains_key("lenesCloth") && !s.spider {
+                pages(&[
+                    "Ihr Tuch … nass und voller Schlamm. Und die Spur führt nach Süden, zu den Galgen?",
+                    "Jesko hält das Galgentor. Zeig ihm das Tuch, er lässt dich durch. Bring sie heim, Fremder. Die Runde geht auf mich – für immer.",
                 ])
             } else {
                 pages(&["Noch einen? Geht aufs Haus. Hier geht alles aufs Haus.", "Du willst also doch nach Süden. Dann geh leise. Sie hört jeden Schritt.", "Und falls du je den Mond findest, Fremder … bring ihn zurück. Die Runde zur Letzten Flut geht auf mich."])
@@ -198,15 +211,27 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
             },
             choices: vec![bye],
         },
+        // Matrose Jesko hält das Galgentor (29.11.): erst mit Lenes Tuch zieht er das Gitter hoch
         "prologWarn" => Script {
-            pages: if first {
+            pages: if s.prolog && s.prolog_lore & prolog::BELL == 0 {
                 pages(&[
-                    "Halt, Ertrunkener. Hier endet Stillwasser. Weiter unten hängen sie an den Galgen, und hinter den Galgen fängt das Gebein an.",
-                    "Dann kommen die Netze. Und wer in die Netze gerät … nun ja. Du hast gesehen, wie leer die Kneipe ist.",
-                    "Wenn du trotzdem gehst: Bleib vom Rand der Klippe weg. Dort unten wartet sie.",
+                    "Halt, Ertrunkener. Hinter dem Galgentor beginnt der Galgenweg, dahinter das Gebein und die Netze.",
+                    "Das Gitter bleibt unten. Geh zurück in die Kneipe – Klaas schenkt jedem Neuen einen ein, und er weiß mehr als ich.",
+                ])
+            } else if s.prolog && !s.items.contains_key("lenesCloth") {
+                pages(&[
+                    "Die Totenglocke … sie hat alle ans Wasser gerufen. Klaas sucht seine Lene, sie war unten am Bach, bei der Brücke im Osten.",
+                    "Sieh nach ihr. Solange keiner weiß, wohin sie ist, bleibt das Gitter unten.",
+                ])
+            } else if s.prolog && s.prolog_quest & prolog::Q_GATE == 0 {
+                s.prolog_quest |= prolog::Q_GATE;
+                pages(&[
+                    "Lenes Tuch? … Und die Spur geht dem Bach nach, nach Süden. Zu den Galgen.",
+                    "Gut. Ich ziehe das Gitter hoch. Aber hinter dir lasse ich es fallen – was dort unten umgeht, darf nicht herauf.",
+                    "Wenn du sie findest … sag ihr, Jesko hat am Tor gewartet. Und bleib vom Rand der Klippe weg. Dort unten wartet die Spinne.",
                 ])
             } else {
-                pages(&["Ich würde nicht gehen. Aber ich bin ja auch schon tot."])
+                pages(&["Geh. Ich halte das Tor. Ich würde selbst gehen – aber ich bin ja auch schon tot."])
             },
             choices: vec![bye],
         },

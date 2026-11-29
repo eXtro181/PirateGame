@@ -107,8 +107,10 @@ impl Game {
                 out.push(Target::Npc(i));
             }
         }
+        // wer dem Ruf der Totenglocke folgt, ist entrückt (nicht zu treffen)
+        let trance = self.save.prolog && self.save.prolog_lore & super::prolog::BELL != 0;
         for (i, w) in self.walkers.iter().enumerate() {
-            if near(w.a.x, w.a.y) && !self.walker_mobbed(i) {
+            if !trance && near(w.a.x, w.a.y) && !self.walker_mobbed(i) {
                 out.push(Target::Walker(i));
             }
         }

@@ -1657,8 +1657,29 @@ impl Game {
             n.a.frame = if n.def.sit { 0.0 } else { n.a.at * 2.0 };
             n.a.anim = if n.def.sit { "sit" } else { "idle" };
         }
+        // Prolog nach der Totenglocke: die Ertrunkenen folgen dem Ruf zur Bachbrücke und gehen ins Wasser
+        let trance = self.save.prolog && self.save.prolog_lore & super::prolog::BELL != 0;
+        let creek = self.world.prolog_creek;
+        let mut gone: Vec<(f32, f32)> = vec![];
         for w in self.walkers.iter_mut() {
             w.a.flash = (w.a.flash - dt).max(0.0);
+            if trance && w.a.x > -9000.0 && creek.0 > 0.0 {
+                let (dx, dy) = (creek.0 - w.a.x, creek.1 - w.a.y);
+                let l = dx.hypot(dy);
+                if l < 30.0 {
+                    gone.push((w.a.x, w.a.y));
+                    w.a.x = -99_999.0;
+                    continue;
+                }
+                w.a.at += dt;
+                let v = w.speed * 1.5 * dt;
+                w.a.x += dx / l * v;
+                w.a.y += dy / l * v;
+                w.a.face(dx, dy);
+                w.a.anim = "walk";
+                w.a.frame = w.a.at * 6.0;
+                continue;
+            }
             if !near(w.a.x, w.a.y) {
                 continue;
             }
@@ -1687,6 +1708,10 @@ impl Game {
             w.a.face(dx, dy);
             w.a.anim = "walk";
             w.a.frame = w.a.at * 8.0;
+        }
+        for (x, y) in gone {
+            self.fx.px.play(super::fx::Px::Splash, x, y).scale(0.7);
+            self.fx.rise("soul", x, y - 14.0, 5, 26.0, None);
         }
         for it in self.items.iter_mut() {
             it.t += dt;

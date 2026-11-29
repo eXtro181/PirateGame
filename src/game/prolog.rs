@@ -2,7 +2,11 @@
 //! Ertrunkenen hell, der Galgenweg in der Dämmerung, der Spinnenschlund dunkel –, die Schritte der
 //! lauernden Spinne (je näher, desto lauter und häufiger) und drei Vorahnungen. Erweitert (27.11.):
 //! das Wasserfass ohne Spiegelbild, die Totenglocke am Dorfrand, drei Erinnerungen an das eigene
-//! Ertrinken (alle drei: eine Rumflasche mehr) und der eingesponnene Matrose im Spinnenschlund.
+//! Ertrinken (alle drei: eine Rumflasche mehr) und der Kokon im Spinnenschlund. Ablauf (29.11.):
+//! Nach dem ersten Gespräch mit Wirt Klaas läutet die Glocke, die Gäste folgen dem Ruf ans Wasser,
+//! Klaas bittet, seine Tochter Lene von der Bachbrücke zu holen; dort warten Glockenhörige und nur
+//! ihr Tuch. Mit dem Tuch öffnet Jesko das Galgentor und lässt es hinter einem fallen; Sturm über
+//! dem Galgenweg, ein Rastfeuer (Wiederkehr nach dem Tod), der Gehenkte; im Kokon liegt Lene.
 
 use super::*;
 
@@ -13,7 +17,21 @@ const HINTS: [(f32, &str); 3] = [(1500.0, "… ein leises Rascheln …"), (1000.
 /// ab diesem Abstand (px) hört man die Spinne überhaupt
 const HEAR: f32 = 1700.0;
 /// Bit der Totenglocke in `Save.prolog_lore`
-const BELL: u8 = 1 << 5;
+pub const BELL: u8 = 1 << 5;
+/// Bits in `Save.prolog_quest`: Jesko hat das Galgentor geöffnet, es ist hinter einem gefallen,
+/// am Rastfeuer gerastet, der Gehenkte erschlagen bzw. gesehen, Festungs-Finale läuft
+pub const Q_GATE: u8 = 1;
+pub const Q_SHUT: u8 = 2;
+pub const Q_REST: u8 = 4;
+pub const Q_HANGED: u8 = 8;
+pub const Q_HANG_SEEN: u8 = 16;
+pub const Q_FINALE: u8 = 32;
+/// Klaas nach der Glocke
+const PLEA: [&str; 3] = [
+    "Die Totenglocke … sie läutet wieder. Hörst du sie? Sie ruft uns ans Wasser, und keiner kann sich wehren.",
+    "Meine Lene! Sie spült unten am Bach die Krüge, bei der Brücke im Osten. Wenn die Glocke sie holt …",
+    "Bitte, Fremder. Bring sie mir zurück. Und halt dich fern von denen, die ins Wasser starren.",
+];
 /// die drei Erinnerungen an das eigene Ertrinken (Galgenweg, Gebein, Spinnenschlund)
 const ECHOES: [[&str; 2]; 3] = [
     [
@@ -113,12 +131,12 @@ impl Game {
                 self.fx.rise("soul", x, y - 16.0, 10, 40.0, None);
                 self.gain_pearls(150, Some((x, y)));
                 self.ui.open_dialog(
-                    "Eingesponnener Matrose",
+                    "Im Kokon",
                     [
-                        "Luft … endlich. Du hast mich herausgeschnitten?",
-                        "Sie hat mich nicht gefressen. Sie frisst keinen von uns. Sie wickelt uns ein und legt uns an den Abgrund … als warte sie auf etwas.",
-                        "Auf eine Flut, glaub ich. Die alte Flut, die uns heimträgt. Sie wartet schon so lange …",
-                        "Geh nur. Ich bleib bei den anderen. Wenn die Flut kommt, will ich bereit sein.",
+                        "Ein Mädchen, eingesponnen in weiße Seide. Um den Hals ein Band mit einem gestickten L. Lene.",
+                        "Sie ist kalt, aber ihr Gesicht ist ruhig, als schliefe sie. Die Spinne hat sie nicht gefressen – sie hat sie aufbewahrt.",
+                        "In ihrer Hand ein Beutel Perlen. Fährgeld. Sie wollte hinüber, wenn die Flut kommt.",
+                        "Klaas wird an seinem Tresen warten. Bis die Letzte Flut sie beide holt.",
                     ]
                     .iter()
                     .map(|s| s.to_string())
@@ -134,6 +152,23 @@ impl Game {
     pub(super) fn draw_prolog_echoes(&self, f: &mut Frame) {
         if !self.save.prolog || self.zone_key != Zone::Prolog {
             return;
+        }
+        // Lenes Tuch an der Bachbrücke (nach der Glocke): ein nasses rotes Kopftuch im Schlamm
+        let (cx, cy) = self.world.prolog_cloth;
+        if cx > 0.0 && self.save.prolog_lore & BELL != 0 && !self.save.items.contains_key("lenesCloth") {
+            for (dx, dy, w, h, col) in [
+                (-9.0, -4.0, 17.0, 7.0, [118, 32, 32, 255]),
+                (-7.0, -5.0, 10.0, 3.0, [172, 58, 48, 255]),
+                (5.0, 1.0, 7.0, 3.0, [88, 24, 26, 255]),
+                (-11.0, 1.0, 5.0, 2.0, [96, 26, 28, 255]),
+                (-2.0, -3.0, 3.0, 2.0, [230, 204, 150, 255]),
+            ] {
+                f.world_q(cy - 30.0, Frame::quad_rect(cx + dx, cy + dy, w, h, col, modes::SOLID, 0));
+            }
+            // ein Glanz, der die Stelle von Weitem verrät
+            let p = 0.5 + 0.5 * (self.t * 2.3).sin();
+            f.glow(cx, cy - 3.0, 22.0, [255, 210, 180, (95.0 * p) as u8]);
+            f.glow(cx - 2.0, cy - 4.0, 5.0, [255, 245, 225, (200.0 * p) as u8]);
         }
         for k in 1..=3usize {
             let (x, y) = self.world.prolog_lore[k];
@@ -155,12 +190,10 @@ impl Game {
 
     /// Totenglocke am Dorfrand und aufsteigende Seelenfunken über den Erinnerungen
     fn update_prolog_lore(&mut self, dt: f32) {
-        if self.prolog_area >= 1 && self.save.prolog_lore & BELL == 0 {
-            self.save.prolog_lore |= BELL;
-            self.sfx("bell");
-            self.shake(1.5);
-            self.ui.whisper("Klaas, von fern: »Nicht nach Süden! Da unten wartet nur die Flut …«");
-        }
+        self.update_bell(dt);
+        self.update_prolog_gate();
+        self.update_storm(dt);
+        self.update_hanged();
         self.echo_t -= dt;
         if self.echo_t <= 0.0 {
             self.echo_t = 1.4;
@@ -214,6 +247,207 @@ impl Game {
                 self.sfx_vol.push((name, vol));
             }
             self.skitter_t = (5.5 - 4.6 * c) * (0.7 + rnd() * 0.6);
+        }
+    }
+}
+
+impl Game {
+    /// Nach der Glocke dem Ruf ans Wasser gefolgt (Gäste der Kneipe, Fischersfrau, Fischer)
+    pub fn prolog_called(&self, id: &str) -> bool {
+        self.save.prolog && self.save.prolog_lore & BELL != 0 && matches!(id, "prologGuest" | "prologGuest2" | "prologDicer" | "prologDrunk" | "prologDrinker" | "prologWife" | "prologFisher")
+    }
+
+    /// Die Totenglocke läutet: die Gäste stehen auf und gehen, die Glockenhörigen steigen aus dem
+    /// Bach; mit `plea` fleht Klaas danach um seine Tochter
+    fn ring_bell(&mut self, plea: bool) {
+        self.save.prolog_lore |= BELL;
+        self.sfx("bell");
+        self.shake(2.0);
+        let spots: Vec<(f32, f32)> = self.npcs.iter().filter(|n| self.prolog_called(n.def.id)).map(|n| (n.a.x, n.a.y)).collect();
+        for (x, y) in spots {
+            self.fx.rise("soul", x, y - 16.0, 6, 30.0, None);
+        }
+        self.ui.whisper("Dong … dong … Wer die Glocke hört, steht auf wie an Fäden gezogen und geht hinaus zum Wasser.");
+        self.plea_t = plea.then_some(2.4);
+        self.prolog_spawn |= 1;
+        self.persist(true);
+    }
+
+    /// Glocke nach dem ersten Gespräch mit Klaas (`plea_t` < 0: wartet, bis es vorbei ist), dann
+    /// sein Flehen; spätestens am Galgentor läutet sie von selbst
+    fn update_bell(&mut self, dt: f32) {
+        match self.plea_t {
+            Some(t) if t < 0.0 => {
+                if self.ui.dialog.is_none() {
+                    self.ring_bell(true);
+                }
+            }
+            Some(t) => {
+                let t = t - dt;
+                if t <= 0.0 && self.ui.dialog.is_none() {
+                    self.plea_t = None;
+                    self.ui.open_dialog("Wirt Klaas", PLEA.iter().map(|s| s.to_string()).collect(), vec![]);
+                } else {
+                    self.plea_t = Some(t.max(0.0));
+                }
+            }
+            None => {}
+        }
+        if self.save.prolog_lore & BELL == 0 && self.plea_t.is_none() {
+            if let Some((_, gx, gy)) = self.world.prolog_gate {
+                if (self.player.a.x - gx).hypot(self.player.a.y - gy) < 240.0 {
+                    self.ring_bell(false);
+                }
+            }
+        }
+    }
+
+    /// Galgentor: zu, bis Jesko es öffnet; fällt hinter einem zu, sobald man auf dem Galgenweg
+    /// steht, und bleibt von Süden her zu (von Norden – nach dem Erwachen am Tresen – öffnet er wieder)
+    fn update_prolog_gate(&mut self) {
+        let Some((pi, gx, gy)) = self.world.prolog_gate else { return };
+        let q = self.save.prolog_quest;
+        let py = self.player.a.y;
+        if q & Q_GATE != 0 && q & Q_SHUT == 0 && py > gy + 90.0 {
+            self.save.prolog_quest |= Q_SHUT;
+            self.world.props[pi].hidden = false;
+            self.sfx("heavy");
+            self.sfx("chain");
+            self.shake(6.0);
+            self.fx.burst("dust", gx, gy + 6.0, 18, BurstOpt { speed: Some(90.0), up: Some(30.0), ..Default::default() });
+            self.ui.whisper("Hinter dir rasselt das Gitter herab. Jesko, durch die Stäbe: »Bring sie heim …«");
+            self.persist(true);
+            return;
+        }
+        let want = if q & Q_GATE == 0 {
+            Some(true)
+        } else if q & Q_SHUT == 0 {
+            Some(false)
+        } else if py > gy + 36.0 {
+            Some(true)
+        } else if py < gy - 30.0 {
+            Some(false)
+        } else {
+            None
+        };
+        if let Some(shut) = want {
+            if self.world.props[pi].hidden == shut {
+                self.world.props[pi].hidden = !shut;
+                if (self.player.a.x - gx).hypot(py - gy) < 600.0 {
+                    self.sfx(if shut { "thud" } else { "chain" });
+                }
+            }
+        }
+    }
+
+    /// Sturm nach der Glocke: Regen nimmt nach Süden zu (`env`), Blitze und fernes Grollen über dem
+    /// Galgenweg
+    fn update_storm(&mut self, dt: f32) {
+        if self.save.prolog_lore & BELL == 0 || self.prolog_dark() < 0.12 || self.world.interior_at(self.player.a.x, self.player.a.y).is_some() {
+            return;
+        }
+        self.storm_t -= dt;
+        if self.storm_t <= 0.0 {
+            self.storm_t = 6.0 + rnd() * 9.0;
+            self.lightning = 0.3 + rnd() * 0.3;
+            if self.sfx_vol.len() < 8 {
+                self.sfx_vol.push(("cannon", 0.18 + rnd() * 0.15));
+            }
+        }
+    }
+
+    /// Regen im Prolog nach der Glocke (0 im Dorf, kräftig im Süden)
+    pub fn prolog_storm(&self) -> f32 {
+        if self.save.prolog && self.save.prolog_lore & BELL != 0 {
+            0.25 + 0.5 * self.prolog_dark()
+        } else {
+            0.0
+        }
+    }
+
+    /// Der Gehenkte: tritt unter seinem Galgen hervor, wenn man naht; erschlagen bleibt er tot
+    fn update_hanged(&mut self) {
+        let q = self.save.prolog_quest;
+        if q & Q_HANGED != 0 {
+            return;
+        }
+        let Some(i) = self.enemies.iter().position(|e| e.valid && self.edefs[e.def].key == "hanged") else { return };
+        let (ex, ey) = (self.enemies[i].a.x, self.enemies[i].a.y);
+        if self.enemies[i].hp <= 0.0 {
+            self.save.prolog_quest |= Q_HANGED;
+            self.ui.whisper("Der Strick um seinen Hals war keine Hanfschnur. Es war Spinnenseide.");
+            self.persist(true);
+            return;
+        }
+        if q & Q_HANG_SEEN == 0 && (self.player.a.x - ex).hypot(self.player.a.y - ey) < 230.0 {
+            self.save.prolog_quest |= Q_HANG_SEEN;
+            self.ui.banner("DER GEHENKTE", "Der Strick reißt", "big", 2.6);
+            self.sfx("chain");
+            self.sfx("heavy");
+            self.shake(4.0);
+            self.fx.burst("dust", ex, ey, 16, BurstOpt { speed: Some(80.0), up: Some(40.0), ..Default::default() });
+        }
+    }
+
+    /// Gegner des Prolog-Ablaufs (1 Glockenhörige am Bach, 2 der Gehenkte)
+    pub(super) fn prolog_spawns(&mut self, art: &Art, which: u8) {
+        if !self.save.prolog {
+            return;
+        }
+        let q = self.save.prolog_quest;
+        let mut list: Vec<(&'static str, f32, f32, bool)> = vec![];
+        if which & 1 != 0 && self.save.prolog_lore & BELL != 0 && q & Q_SHUT == 0 {
+            list.extend(self.world.prolog_bell_spawns.iter().map(|&(x, y)| ("bellDrown", x, y, false)));
+        }
+        if which & 2 != 0 && q & Q_HANGED == 0 && self.world.prolog_hanged.0 > 0.0 {
+            let (x, y) = self.world.prolog_hanged;
+            list.push(("hanged", x, y, true));
+        }
+        for (kind, x, y, elite) in list {
+            let e = self.make_enemy(&Spawn { kind, x, y, elite, lvl: 0 }, art);
+            self.enemies.push(e);
+        }
+    }
+
+    /// Lenes Tuch an der Bachbrücke aufheben
+    pub(super) fn take_cloth(&mut self) {
+        let (x, y) = self.world.prolog_cloth;
+        self.fx.rise("soul", x, y - 6.0, 6, 24.0, None);
+        self.give_item("lenesCloth");
+        self.timers.push((5.4, Timed::Whisper("Kleine Fußspuren im Schlamm, dem Bach nach Süden – zum Galgentor.".into())));
+        self.persist(true);
+    }
+
+    /// Am Rastfeuer des Galgenwegs: Leben, Flaschen, Gegner kehren zurück; nach dem Tod erwacht man hier
+    pub(super) fn prolog_rest_at(&mut self, art: &Art) {
+        let Some((_, fx, fy)) = self.world.prolog_rest else { return };
+        let first = self.save.prolog_quest & Q_REST == 0;
+        self.save.prolog_quest |= Q_REST;
+        self.player.state = PS::Sit;
+        let (px, py) = (self.player.a.x, self.player.a.y);
+        self.player.a.face(fx - px, fy - py);
+        let d = derived(&self.save);
+        self.player.hp = d.max_hp;
+        self.player.st = d.max_st;
+        self.player.mp = d.max_mp;
+        self.player.flasks = self.save.flasks_max;
+        self.player.phials = self.save.phials_max;
+        self.sfx("kindle");
+        self.fx.burst("ember", fx, fy - 10.0, 14, BurstOpt { speed: Some(70.0), up: Some(60.0), ..Default::default() });
+        self.spawn_all(art);
+        if first {
+            self.ui.banner("RASTFEUER", "Stirbst du, erwachst du hier", "big", 3.4);
+        } else {
+            self.ui.toast("Die Glut wärmt. Leben und Rum sind aufgefüllt.");
+        }
+        self.persist(true);
+    }
+
+    /// Wo man im Prolog nach dem Tod wieder zu sich kommt: am Rastfeuer, sonst am Tresen
+    pub(super) fn prolog_revive_at(&self) -> (f32, f32) {
+        match self.world.prolog_rest {
+            Some((_, x, y)) if self.save.prolog_quest & Q_REST != 0 => (x + 30.0, y + 22.0),
+            _ => self.world.prolog_start,
         }
     }
 }

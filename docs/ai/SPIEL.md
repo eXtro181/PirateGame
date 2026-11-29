@@ -125,7 +125,7 @@ die zwei Fackeln am Sarg geben sehr helles Licht (seit Runde 14 etwas gedämpft,
 **Sarg, Deckel und Fackeln** (`prolog_coffin_prop`, `prolog_torch_props`) sind verborgen, solange der Kampf nicht entschieden ist (`prolog_coffin_props`);
 beim Sieg (1,4 s nach dem Tod der Spinne) bzw. zu Beginn der Niederlage erscheinen sie (`reveal_prolog_coffin`/`coffin_reveal`:
 Nebel, Einblenden 1,7 s, die Fackeln entzünden sich bei 0,6 und 0,95 s).
-Tod im Prolog setzt nur `coffin_due`; die Sequenz beginnt zu Beginn des nächsten Bilds – stirbt man durch einen Hieb der Spinne,
+Tod im Prolog durch Spinne oder Dorf setzt nur `coffin_due` (sonst `prolog_revive`); die Sequenz beginnt zu Beginn des nächsten Bilds – stirbt man durch einen Hieb der Spinne,
 ist sie während ihres Zugs per `mem::replace` aus `bosses` genommen (`update_boss`),
 `start_coffin` fände sie dort nicht und fiel früher auf den normalen Tod zurück)
 

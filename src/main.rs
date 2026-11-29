@@ -415,6 +415,23 @@ fn setup(world: &mut bevy::ecs::world::World) {
                     g.debug_webs();
                 }
             }
+            if let Scene::Play(g) = &mut app.scene {
+                // Prolog-Ablauf testen: &bell (Glocke läutet, Klaas fleht), &cloth (Lenes Tuch),
+                // &gate (Jesko hat das Galgentor geöffnet), &rest (am Rastfeuer gerastet)
+                if app.params.contains_key("bell") {
+                    g.plea_t = Some(-1.0);
+                }
+                if app.params.contains_key("cloth") {
+                    g.save.prolog_lore |= game::prolog::BELL;
+                    g.save.items.insert("lenesCloth".into(), true);
+                }
+                if app.params.contains_key("gate") {
+                    g.save.prolog_quest |= game::prolog::Q_GATE;
+                }
+                if app.params.contains_key("rest") {
+                    g.save.prolog_quest |= game::prolog::Q_REST;
+                }
+            }
             if app.params.contains_key("weaver") {
                 // Testlauf: der Geist der Weberin erscheint wie nach dem Sieg über die Spinne
                 if let Scene::Play(g) = &mut app.scene {
