@@ -426,6 +426,9 @@ pub struct Waterfall {
     pub bot: f32,
     /// tiefer Fall: so viele px stürzt das Wasser unter dem Klippenfuß weiter ins Dunkel
     pub deep: f32,
+    /// Biegung: so viele px liegt der Fuß seitlich neben der Kante (das Wasser folgt einer S-Kurve
+    /// den Fels hinab; 0 = gerade)
+    pub bend: f32,
 }
 #[derive(Clone, Debug)]
 pub struct Deco {
@@ -1464,7 +1467,7 @@ impl World {
     /// Wunschort eines Wasserfalls; `place_waterfalls` setzt ihn nach dem Hochland an die nächste
     /// passende Hangkante (Bach oben, Fall über den Hang, Becken unten).
     fn waterfall(&mut self, tx: i32, ty: i32, w: i32) {
-        self.waterfalls.push(Waterfall { tx, ty, w, x: 0.0, src: 0.0, top: 0.0, bot: 0.0, deep: 0.0 });
+        self.waterfalls.push(Waterfall { tx, ty, w, x: 0.0, src: 0.0, top: 0.0, bot: 0.0, deep: 0.0, bend: 0.0 });
     }
     fn place_waterfalls(&mut self) {
         let mut wfs = std::mem::take(&mut self.waterfalls);

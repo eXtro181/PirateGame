@@ -68,7 +68,9 @@ Gezeitendamm `DAM` (Ebene 1, Wasser beiderseits) führt von der Dorfinsel zur Ga
 Galgentor: zwei `galgentor`-Segmente am Dammanfang (`World.prolog_gate` + `prolog_gate_extra`), Mastpfosten ohne Kollision, Brückenpfosten.
 Echte Brücken: `prolog_bridges` sucht Wasserläufe auf Wegen → `World.bridges` (`FootBridge`: Deckhöhe `z_at`, `on`, Sortierung `sort_y`).
 Auf einer Brücke ist `blocked` falsch und `level_mask` umfasst Brücken- und Uferebene; Kunst `footBridge80` (O–W) bzw. `footBridgeNS80` (N–S).
-Bäche `CREEK_A/B/C` (Dorf, je Terrasse) und `CREEK_E1/E2` (Spinneninsel): Wasser nur auf ihrer Ebene, Kaskaden an den Stufen (`prolog_cascade`).
+Bäche `CREEK_A/B/C` (Dorf, je Terrasse, mäandernd) und `CREEK_E1/E2` (Spinneninsel): Wasser nur auf ihrer Ebene, Kaskaden an den Stufen (`prolog_cascade`).
+Jeder Fall setzt am Ende des oberen Laufs an und biegt sich zum Anfang des unteren (`Waterfall.bend` px); die Kaskade sucht die Felskante, nicht den Bach,
+und füllt je Spalte nur von der Kante aufwärts bis zum Bachwasser; Brücken entstehen erst danach über dem endgültigen Wasser (`prolog_bridges` in `prolog_finish`).
 Stege `GI_PIER`/`SI_PIER` aus Planken (Ebene 1); Fährmann-Plätze `World.prolog_ferry[0/1]`, Barken `World.prolog_boats` (`plRowboat`, je Ufer eine).
 Abgrund `HOLE` (`Mat::Abyss`, Radius 12 Kacheln) auf der Spinneninsel; Laufsteg `WALK` und Plattform `PLAT` aus Planken schweben darüber (`World.prolog_walkway`, `prolog_plat`).
 Sarg `coffinEmpty` auf der Plattform (`prolog_coffin`); die Arme steigen `prolog_arm_depth` (260 px) unter ihm auf; E1/E2 stürzen östlich der Plattform in den Abgrund (deep 520/220).

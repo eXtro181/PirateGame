@@ -930,6 +930,9 @@ Punktlichter: Farbe × Lichtfaktor × 1.5
   jede dritte hell 200/236/248, sonst 92/164/188), je Bahn zwei abwärts ziehende Lichter (`(t·(1,05 + (k mod 4)·0,13) + k·0,37 + j·0,5) mod 1`),
   Schaumstufen alle ~30 px (3 px hell + 2 px Nachschaum, leicht wackelnd, wechselnd eingerückt), Schaumkante 5 px am Hangrand, Spritzer an den Seiten,
   Gischt am Fuß; am Quellteich sanfte Ringe.
+  **Gebogene Fälle** (`Waterfall.bend`): der Fuß liegt `bend` px seitlich; Versatz je Höhe `bend · v²(3 − 2v)` (`fall_bend`), jede Bahn als Kette aus
+  8 gescherten Stücken (`fall_strip`, ohne Treppenstufen), Lichter, Schaumstufen, Spritzer, Gischt, Regenbogen und Licht folgen der Kurve;
+  beim tiefen Fall biegt sich nur der Teil an der Felswand, darunter stürzt er senkrecht weiter.
 - **Brüstung der runden Ringmauer**: 72 Segmente à 5° auf dem Radius `OUT − 0,8`;
   jedes Segment ist ein Rig (Mauerkappe, Zinnen alle ~22 px, Moos) und wird mit `render_oblique` im Winkel der Kreistangente gerendert (18 Winkel 2,5° + k·5°,
   Tangenten über 90° gespiegelt), Länge = Sehne `2R·sin 2,5°` ≈ 151 px.

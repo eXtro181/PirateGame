@@ -41,9 +41,10 @@ const HOLE: (i32, i32, f32) = (26, 68, 12.0);
 const WALK: (i32, i32) = (24, 27);
 const PLAT: (i32, i32, i32, i32) = (21, 30, 64, 72);
 /// Bach der Dorfinsel (drei Läufe, je Terrasse) und die Bäche in den Abgrund
-const CREEK_A: [(i32, i32); 4] = [(-20, -66), (-20, -60), (-19, -54), (-19, -40)];
-const CREEK_B: [(i32, i32); 3] = [(-19, -46), (-19, -38), (-18, -26)];
-const CREEK_C: [(i32, i32); 3] = [(-18, -34), (-17, -24), (-17, -12)];
+/// Dorfbach je Terrasse (Kacheln; ein Punkt deckt drei Spalten): er mäandert, die Fälle sind versetzt
+const CREEK_A: [(i32, i32); 6] = [(-20, -67), (-19, -63), (-18, -58), (-18, -55), (-21, -51), (-21, -46)];
+const CREEK_B: [(i32, i32); 4] = [(-19, -43), (-19, -35), (-21, -32), (-21, -27)];
+const CREEK_C: [(i32, i32); 5] = [(-19, -28), (-17, -25), (-17, -21), (-19, -17), (-19, -12)];
 const CREEK_E1: [(i32, i32); 2] = [(31, 46), (33, 55)];
 const CREEK_E2: [(i32, i32); 2] = [(38, 49), (37, 60)];
 
@@ -197,7 +198,6 @@ impl World {
 
         self.prolog_village(cx, cy);
         self.prolog_planks(cy);
-        self.prolog_bridges();
         self.prolog_dam(cx, cy);
         self.prolog_gallows_isle(cx, cy);
         self.prolog_spider_isle(cx, cy);
@@ -625,16 +625,20 @@ impl World {
                 }
             }
         }
-        // ---- Kaskaden: Dorf oben → unten → Hafen → Meer; Bäche → Abgrund
-        for (tx0, lvl, ya, yb, deep) in [
-            (cx - 20, 3u8, cy - 54, cy - 30, 30.0),
-            (cx - 20, 2, cy - 40, cy - 20, 30.0),
-            (cx - 18, 1, cy - 30, cy - 8, 60.0),
-            (cx + CREEK_E1[1].0 - 1, 1, cy + 44, cy + 64, 520.0),
-            (cx + CREEK_E2[1].0 - 1, 1, cy + 46, cy + 68, 220.0),
+        // ---- Kaskaden: Dorf oben → unten → Hafen → Meer; Bäche → Abgrund. Jeder Fall setzt an der
+        // Kante des oberen Laufs an und biegt sich (Kacheln) zum Anfang des unteren Laufs hin
+        let lip = |run: &[(i32, i32)]| run[run.len() - 1].0;
+        for (tx0, lvl, ya, yb, deep, bend) in [
+            (cx + lip(&CREEK_A) - 1, 3u8, cy - 54, cy - 30, 30.0, CREEK_B[0].0 - lip(&CREEK_A)),
+            (cx + lip(&CREEK_B) - 1, 2, cy - 40, cy - 20, 30.0, CREEK_C[0].0 - lip(&CREEK_B)),
+            (cx + lip(&CREEK_C) - 1, 1, cy - 30, cy - 8, 60.0, -1),
+            (cx + lip(&CREEK_E1) - 1, 1, cy + 44, cy + 64, 520.0, 1),
+            (cx + lip(&CREEK_E2) - 1, 1, cy + 46, cy + 68, 220.0, 0),
         ] {
-            self.prolog_cascade(tx0, 3, lvl, ya, yb, deep);
+            self.prolog_cascade(tx0, 3, lvl, ya, yb, deep, (bend * TS) as f32);
         }
+        // ---- Brücken erst jetzt: über das endgültige Wasser (Bäche samt Kaskaden, Priel)
+        self.prolog_bridges();
         // ---- Abbruchkante des Abgrunds (und der Plattform): je Spalte die letzte begehbare Zeile
         let mut edge = vec![];
         let mut x = (cx + HOLE.0 - HOLE.2 as i32 - 1) * TS + 8;
@@ -685,13 +689,15 @@ impl World {
     }
 
     /// Wasserfall eines Bachs über eine Kante: in den Spalten `tx0..tx0+w` die oberste Wandreihe der
-    /// Ebene `lvl` suchen, den Bach bis dorthin füllen, den Fall eintragen (`deep` px ins Dunkel)
-    fn prolog_cascade(&mut self, tx0: i32, w: i32, lvl: u8, ya: i32, yb: i32, deep: f32) {
+    /// Ebene `lvl` suchen, den Bach bis dorthin füllen, den Fall eintragen (`deep` px ins Dunkel,
+    /// `bend` px seitlicher Versatz des Fußes – der Fall folgt dann einer S-Kurve)
+    fn prolog_cascade(&mut self, tx0: i32, w: i32, lvl: u8, ya: i32, yb: i32, deep: f32, bend: f32) {
         let fx = tx0 * TS + w * TS / 2;
         let mut top = None;
         let mut y = ya * TS;
         while y < yb * TS {
-            if self.lpx(fx, y) == lvl && !self.px_walk(fx, y).1 {
+            // die Felskante, nicht der Bach selbst (auch Wasser ist nicht begehbar)
+            if self.lpx(fx, y) == lvl && !self.px_walk(fx, y).1 && self.g(fx.div_euclid(TS), y.div_euclid(TS)) != Mat::Water {
                 top = Some(y);
                 break;
             }
@@ -702,14 +708,21 @@ impl World {
         while bot < yb * TS + 300 && self.lpx(fx, bot) >= lvl {
             bot += 2;
         }
-        for yy in (top.div_euclid(TS) - 7)..=top.div_euclid(TS) {
-            for xx in tx0..tx0 + w {
-                if inb(xx, yy) && self.level[idx(xx, yy)] == lvl && !self.stairs[idx(xx, yy)] && self.ground[idx(xx, yy)] != Mat::Plank {
-                    self.ground[idx(xx, yy)] = Mat::Water;
+        // den Bach bis an die Kante führen: je Spalte von der Kante aufwärts, bis sein Wasser erreicht
+        // ist (höchstens sieben Reihen) – so entsteht kein zweiter Wasserstreifen neben einem
+        // gebogenen Lauf
+        for xx in tx0..tx0 + w {
+            for yy in ((top.div_euclid(TS) - 7)..=top.div_euclid(TS)).rev() {
+                if !inb(xx, yy) || self.level[idx(xx, yy)] != lvl || self.stairs[idx(xx, yy)] || self.ground[idx(xx, yy)] == Mat::Plank {
+                    continue;
                 }
+                if self.ground[idx(xx, yy)] == Mat::Water && yy < top.div_euclid(TS) {
+                    break;
+                }
+                self.ground[idx(xx, yy)] = Mat::Water;
             }
         }
-        self.waterfalls.push(Waterfall { tx: tx0, ty: top.div_euclid(TS), w, x: (tx0 * TS) as f32, src: (top - 3 * TS) as f32, top: top as f32, bot: bot as f32, deep });
+        self.waterfalls.push(Waterfall { tx: tx0, ty: top.div_euclid(TS), w, x: (tx0 * TS) as f32, src: (top - 3 * TS) as f32, top: top as f32, bot: bot as f32, deep, bend });
     }
 
     /// Innenraum der Kneipe: Dielen, Steinwand hinten, langer Tresen mit dem Wirt dahinter, Regale,
