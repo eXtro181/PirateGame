@@ -751,6 +751,7 @@ Effekte, UI → Packen (Welt nach y sortiert, Lichter nach Nähe) → GPU.
 
 ### 9.4 Spielstände
 Profile nur mit Namen (kein Passwort), gespeichert im Browser (localStorage) als JSON.
+Im Hauptmenü löscht „Spielstände löschen“ einzelne oder alle Spielstände (jeweils erst nach einem zweiten Klick zur Bestätigung).
 Alte, noch verschlüsselte Profile (PBKDF2-SHA256 + AES-256-GCM) öffnet man ein einziges Mal mit dem früheren Passwort;
 danach werden sie unverschlüsselt gespeichert.
 Automatisches Speichern an Feuern.

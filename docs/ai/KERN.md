@@ -52,7 +52,8 @@ UI-Modi: 7 = Seekarte, 8 = Zierschrift/weiche Bilder (eigene bilineare Mischung 
 links ein weicher Verlauf auf ganzen UI-Pixeln, Schriftzug links oben mit wanderndem Lichtschimmer, goldener Linie und Unterzeile,
 Menüpunkte ohne Kästen als Zierschrift – `menu_item`: gewählt golden mit Marke und Lichtstreif –, Fußzeile mit Bedienhinweis und Fassung; schmale Bildschirme:
 alles links, Verlauf über die ganze Breite; Editor mit Geschlecht Frau/Mann, Knopf „Zufall“ für Aussehen und Namen und zufälligem Namen beim ersten Öffnen
-– `LookIdx::random`/`random_name`: Vorname nach Geschlecht und zusammengesetzter Nachname –, Anmeldung ohne Passwort, Optionen, Credits, Pause, Debug-Menü),
+– `LookIdx::random`/`random_name`: Vorname nach Geschlecht und zusammengesetzter Nachname –, Anmeldung ohne Passwort, Optionen, Credits, Pause, Debug-Menü;
+„Spielstände löschen“ (`Screen::Saves`, nur mit Spielständen): je Eintrag und „Alle löschen“, erster Klick merkt vor (`kill`/`kill_all`), zweiter löscht per `save::remove`),
 `title.rs` (nur noch `TITLE_SEA`, der Weltpunkt der Titel-Kamera – die Szene malt der Shader, siehe Grafik:
 **Titelbild**), `text.rs` (Pixelschrift `draw`, Zierschrift `display`/`display_width`, `smooth_spr`),
 `textinput.rs` (DOM-Eingabefelder für die iPhone-Tastatur), `touch.rs`.
