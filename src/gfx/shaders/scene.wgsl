@@ -213,14 +213,22 @@ fn water_x(p_in: vec2<f32>, shore_in: f32, depth_in: f32) -> GOut {
         let cl = textureSampleLevel(t_noise, s_lin, fract(wq), 0.0).r * 0.72 + textureSampleLevel(t_noise, s_lin, fract(wq * 2.7), 0.0).b * 0.34;
         let cov = G.fx6.x;
         sky = mix(sky, G.fog.rgb * 1.4 + G.ambient.rgb * 0.7 + G.sun_col.rgb * 0.1, smoothstep(0.58 - cov * 0.25, 0.85 - cov * 0.25, cl) * 0.55);
+        // Startinsel: der helle, graue Morgenhimmel spiegelt sich blau und schwächer (`sea_dark.w`)
+        sky = mix(sky, sky * vec3<f32>(0.42, 0.62, 1.0), G.sea_dark.w);
         let fres = 0.05 + 0.95 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
-        em += sky * clamp(fres * 1.85 + 0.05, 0.0, 0.52) * (1.0 - foam * 0.85);
+        em += sky * clamp(fres * 1.85 + 0.05, 0.0, 0.52 - 0.2 * G.sea_dark.w) * (1.0 - foam * 0.85);
         spec = mix(0.98, 0.22, foam);
     } else {
         // Glitzern (Pixelstil)
         let gl = noise_at(p * 1.3 + vec2<f32>(t * 9.0, t * 6.0)).a;
         let glint = step(0.985, gl) * (0.5 + 0.5 * sin(t * 6.0 + p.x));
         em += G.water_c.rgb * glint * 0.8;
+    }
+    // Startinsel: nach Süden (zur Spinneninsel) wird das Meer fast schwarz
+    if (G.sea_dark.z > 0.0) {
+        let kd = smoothstep(G.sea_dark.x, G.sea_dark.y, p.y) * G.sea_dark.z;
+        c = mix(c, c * vec3<f32>(0.09, 0.1, 0.13), kd);
+        em = em * (1.0 - kd * 0.85);
     }
     o.alb = vec4<f32>(c, 1.0);
     o.nrm = vec4<f32>(nxy * 0.5 + 0.5, 0.0, spec);

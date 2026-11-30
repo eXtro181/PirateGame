@@ -69,18 +69,27 @@ Wer in Stillwasser (Dorf nördlich von `prolog_areas.0` samt Kneipe, `TOWN` „s
 bringt das Dorf gegen sich auf (Banner „STILLWASSER ERHEBT SICH“, nicht gespeichert, `end_prolog` vergisst es):
 die Ertrunkenen werden zu `drownMobA/B/C` (Leben 440–520, Schaden 40–54, meergrün getönte Mob-Bögen).
 Tötet einen die Meute (`Game.folk_kill`, gesetzt über `cur_folk` in `update_enemy`), beginnt statt der Sarg-Niederlage `Cut::Gallows` (`start_gallows`;
-Zeitplan `DRAG_T` … `END`): schwarz, man hängt am nördlichsten Galgen des Galgenwegs (`gallows_prop`; dessen mittlerer Gehängter fehlt über `World.hang_free`;
+Zeitplan `DRAG_T` … `END`): schwarz, man hängt am Galgen auf der Kuppe der Galgeninsel (`gallows_prop`; dessen mittlerer Gehängter fehlt über `World.hang_free`;
 gezeichnet wird das Leichen-Bild der Spielfigur um 90° aufgerichtet, ohne Waffe, pendelnd), darunter acht Ertrunkene mit Fackeln (`draw_gallows`),
-Nacht (Lichtstimmung „galgen“, `night_k`; danach `Game.gallows_night`), die Menge geht, die Spinne kommt von Süden, bleibt hinter dem Galgen stehen,
-beißt den Strick durch, der Leichnam fällt → `start_coffin(true)`.
-Lange Schleifwege (über `HOP_LEN` 1000 px) blenden in `coffin.rs` kurz nach Beginn des Schleifens ab und springen auf `HOP_NEAR` 460 px an den Sarg heran
-(`coffin_hop_at`, `Game.coffin_hop`).
+Nacht (Lichtstimmung „galgen“, `night_k`; danach `Game.gallows_night`), die Menge geht, der Fährmann kommt den Weg `World.prolog_gallows_walk` herauf
+(über die Kuppentreppe), schneidet den Strick durch, der Leichnam fällt, er hebt ihn auf (Abblende) → `Step::Coffin`:
+Ablegen vor dem Laufsteg (`World.prolog_walkway[0]`, `Q_ACROSS` gesetzt) → `start_coffin(true)`.
+Der Schleifweg (`Drag`) führt über den Laufsteg (Kopf → Fuß), nie quer über den Abgrund; die Spinne steigt über die Westkante der Plattform hinab (`World.prolog_plat`).
+Lange Schleifwege (über `HOP_LEN` 1300 px) und Leichen jenseits des Abgrunds (`drag_cut_off`) blenden kurz nach Beginn des Schleifens ab und springen
+auf dem Weg auf `HOP_NEAR` 460 px an den Sarg heran bzw. an den Stegkopf (`coffin_hop_at`, `Game.coffin_hop`); wer in den Abgrund stürzt, wird von `last_safe` geholt.
 Ohne lebende Spinne endet die Sequenz mit Abblenden (`Step::End` → `end_prolog`).
 Während Galgen- und Sarg-Sequenz kein Ortsname.
 
+## game/crossing.rs – Überfahrt im Prolog
+
+`game/crossing.rs` (Entwurf 4): Fährmann-Dialog → `Cmd::Ferry` → `start_crossing` → `Cut::Crossing { t, to_si }` (`CROSS_T` 8,5 s).
+Die Barke gleitet von `World.prolog_boats[0]` zu `[1]` bzw. zurück (sanft an- und ablegen), Kamera über `cam_hold`, Ruderschläge, ein Flüstern.
+Danach steht man am anderen Steg (`World.prolog_ferry`); `Q_ACROSS` merkt das Ufer, an dem Fährmann und Barke warten (`ferry_away`, `sync_ferry`).
+Wiederbeleben im Prolog löscht `Q_ACROSS` (man erwacht diesseits).
+
 ## game/prolog.rs – Prolog-Stimmung
 
-`game/prolog.rs` (**Prolog-Stimmung**, 8.11.): `prolog_dark` (0 im Dorf und in der Kneipe, 1 im Spinnenschlund,
+`game/prolog.rs` (**Prolog-Stimmung**, 8.11.): `prolog_dark` (0 im Dorf und in der Kneipe, 1 auf der Spinneninsel,
 weich über `World.prolog_dusk`) mischt die Lichtstimmung `prolog_dorf` → `prolog` (in der Kneipe `kneipe`) und den Nebel (`draw.rs`);
 Ortsnamen der Bereiche `AREAS` mit etwas Spiel an den Grenzen (`prolog_area_now`, `Game.prolog_area`, `place_name`);
 Musik `prolog_music` (Dorf „leine“, Dunkel „tiefe“, nach der zweiten Vorahnung Stille); `update_prolog`:
@@ -126,8 +135,8 @@ die zwei Fackeln am Sarg geben sehr helles Licht (seit Runde 14 etwas gedämpft,
 beim Sieg (1,4 s nach dem Tod der Spinne) bzw. zu Beginn der Niederlage erscheinen sie (`reveal_prolog_coffin`/`coffin_reveal`:
 Nebel, Einblenden 1,7 s, die Fackeln entzünden sich bei 0,6 und 0,95 s).
 Tod im Prolog durch Spinne oder Dorf setzt nur `coffin_due` (sonst `prolog_revive`); die Sequenz beginnt zu Beginn des nächsten Bilds – stirbt man durch einen Hieb der Spinne,
-ist sie während ihres Zugs per `mem::replace` aus `bosses` genommen (`update_boss`),
-`start_coffin` fände sie dort nicht und fiel früher auf den normalen Tod zurück)
+ist sie während ihres Zugs per `mem::replace` aus `bosses` genommen (`update_boss`), `start_coffin` fände sie dort nicht.
+Ob die Spinne kämpft, fragt `player_died` daher über `spider_fighting` ab: während `update_boss` merkt `Game.boss_busy` Schlüssel und Kampfzustand des echten Bosses.
 
 ## game/actors.rs – Spieler, Gegner, NPCs, Geschosse
 

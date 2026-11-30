@@ -7,19 +7,20 @@ Erwachen auf dem Sarghaufen `Cut::Wake`; oben Boss Kapitän Kielholer (Skelett, 
 keine Siedlung), Glutwacht `hain` (Festung/Hub), Aschebucht `asche` (Glut, Siedlung Glutgrund), Frostgrotte `frost` (Siedlung Reifstein),
 Hafen Rabenwacht `raben` (Stadt), Fluchmangroven `mangroven` (Pfahldorf Moorhain), Ende der Welt `ende` (Meer in der Südost-Ecke,
 nur per Schiff durch den Strudel), **Wrackzwinger** `prolog` (Zone `Prolog`, Nordwest-Ecke, nur zu Beginn; Ortsnamen nach Bereich:
-Stillwasser, Galgenweg, Spinnenschlund).
+Stillwasser, Galgeninsel, Spinneninsel, Der Abgrund).
 
 ## Prolog
 
-**Prolog** (`save.prolog`, neue Spielstände beginnen hier; neu gestaltet 8.11.): ummauerte Felsinsel aus PixelLab-Grafik, von Norden nach Süden immer düsterer.
+**Prolog** (`save.prolog`, neue Spielstände beginnen hier; Entwurf 4 vom 29.11.): drei Inseln aus PixelLab-Grafik, von Norden nach Süden immer düsterer.
 Man erwacht am Tresen der Kneipe **„Zur Letzten Flut“** (`Cut::Washed`:
 Gläserklirren im Dunkeln, die Kneipe blendet auf, man sitzt zusammengesunken vor der Theke und steht auf, „Wirt Klaas:
 Na, endlich wach?“) in **Stillwasser**, einem hellen Dorf voller freundlicher Ertrunkener (Lichtstimmung `prolog_dorf`: heller Morgen, Lichtstrahlen;
 in der Kneipe `kneipe`; Musik „leine“), die nicht wissen, dass sie tot sind (Dialoge:
-Wirt, zwei Zecher, Fischersfrau Ebba, der alte Hinnerk, Matrose Jesko am Dorfrand, der vor dem Süden warnt).
-Nach Süden wird es düster: der **Galgenweg** mit Schädeln, Galgen, Käfigen und Gräbern in der Dämmerung, dann Gebein und der **Spinnenschlund**
-– eine dunkle Schlucht aus Felsen, Netzen, Kokons und Eiern, nur Leuchtpilze geben Licht – bis zur Klippe mit dem extrem tiefen Wasserfall,
-das Meer an seinem Fuß tiefschwarz.
+Wirt, zwei Zecher, Fischersfrau Ebba, der alte Hinnerk, Matrose Jesko am Gezeitendamm, der vor dem Süden warnt).
+Die Kneipe ist eine Galeone am Fuß eines Leuchtturms mit Totenglocke auf dem Hügel; das Dorf fällt in Terrassen zum Hafen ab, der Bach in Kaskaden.
+Vom Hafen führt der **Gezeitendamm** (Galgentor am Anfang, Holzbrücke über den Priel) zur **Galgeninsel** (Galgen auf der Kuppe, Gräber, Rastfeuer, der Gehenkte).
+Vom Steg der Galgeninsel rudert der **Fährmann** hinüber (`Cut::Crossing`, `crossing.rs`), das Meer wird tintenschwarz, zur **Spinneninsel**:
+Gebein, Netze und Lenes Kokon im Hochland, ein Wrackfriedhof und der **Abgrund**, ein riesiges Loch, in das zwei Bäche stürzen; über ihm schwebt ein Steg.
 Licht, Nebel und Musik folgen dem Weg (`game/prolog.rs`).
 Je näher man der lauernden Spinne kommt, desto lauter und häufiger hört man ihre Schritte (fern „rustle“, nah „skitter“, Lautstärke über `Game.sfx_vol`),
 die Musik verstummt, und drei Vorahnungen erscheinen als leise Zeile (`Ui::whisper`): „… ein leises Rascheln …“ (1500 px), „… was bewegt sich da …?“
@@ -27,16 +28,16 @@ die Musik verstummt, und drei Vorahnungen erscheinen als leise Zeile (`Ui::whisp
 Viele Beine. Ganz nah …“ (640 px).
 Erster Boss: die **Riesige Meeresspinne** (nicht schwer, nicht zwingend; Netzschüsse, Säure-Einschläge;
 voller Muscheln, Seepocken, Tang und Moos, zwei Holzbeine).
-Sie lauert von Anfang an in der Klippenwand westlich des Sargs und klettert herauf, sobald man sich dem Wasserfall nähert.
+Sie lauert von Anfang an in der Wand des Abgrunds westlich des Stegs und klettert herauf, sobald man ihr Revier vor dem Steg betritt (`arenas["prolog"]`).
 Außer ihr gibt es dort keine Gegner.
-Das Ende spielt am **Sarg auf dem Anleger der Fährmannsbucht** beim Fährmann (`Cut::Coffin`, `coffin.rs`), links und rechts je eine sehr helle Piratenfackel
+Das Ende spielt am **Sarg auf der Plattform über dem Abgrund** (`Cut::Coffin`, `coffin.rs`), links und rechts je eine sehr helle Piratenfackel
 – Sarg und Fackeln erscheinen erst, wenn der Kampf entschieden ist:
-nach dem Sieg (`save.spider`, Banner „Am Wasserfall wartet ein Sarg“, kein Hinweis auf einen Sprung) „In den Sarg steigen“ (`Use::Coffin`;
+nach dem Sieg (`save.spider`, Banner „Die Meeresspinne ist erschlagen“) und den Worten der Weberin „Sich in den Sarg legen“ (`Use::Coffin`;
 vorher nur „Ein leerer Sarg“) – man steigt hinein, legt sich hin, der Deckel gleitet zu;
 nach einer Niederlage (Tod im Kampf mit der Spinne → `start_coffin(true)` statt des normalen Sterbens) wickelt die Spinne den Leichnam in einen weißen Kokon,
-zieht ihn bis zum Sarg, legt ihn mit den Beinen hinein, schließt ihn und krabbelt selbst über die Klippe in die Tiefe.
-In beiden Fällen schlängeln sich danach zwei riesige Arme aus der schwarzen Tiefe die Klippe herauf, umschlingen den Sarg und ziehen ihn langsam hinab
-Sieg über die Spinne: Geist der Weberin (`Game.weaver`, `coffin.rs`) erzählt, verblasst und erscheint am Anleger (Abstand > 500 px); Niederlage fern vom Sarg (> 900 px) → Abblende.
+zieht ihn bis zum Sarg, legt ihn mit den Beinen hinein, schließt ihn und krabbelt selbst in den Abgrund.
+Sieg über die Spinne: Geist der Weberin (`Game.weaver`, `coffin.rs`) erzählt, verblasst und erscheint auf der Plattform (Abstand > 500 px).
+In beiden Fällen schlängeln sich danach zwei riesige Arme aus dem Abgrund herauf, umschlingen den Sarg und ziehen ihn langsam hinab
 → `end_prolog` → `Cut::Ferry` (`game/ferry.rs`): Arme legen den Sarg auf See ab (Krakenaugen der Glutwacht), die Strömung treibt ihn an den Kai,
 Skelette werfen ihn auf den Sarghaufen → `Cut::Wake` ohne Abblende; ab dem Auftauchen der Arme im Prolog läuft das Shanty `shanty` (`song_req`).
 Fundstellen (`game/prolog.rs`, `World.prolog_lore`, Bits in `save.prolog_lore`): Wasserfass ohne Spiegelbild, drei Erinnerungen (alle → `flasks_max` + 1),
@@ -46,6 +47,7 @@ Gerufene: `prolog_called` (NPCs fort), Walker gehen zu `World.prolog_creek` und 
 Gegner `bellDrown` ×3 an `prolog_bell_spawns` (bis `Q_SHUT`), `hanged` (elite, bis `Q_HANGED`) an `prolog_hanged` – `prolog_spawns` in `spawn_all`.
 Gegenstand `lenesCloth` (`Use::Quest(0)`) → Jesko setzt `Q_GATE`; Fallgitter `galgentor` (`World.prolog_gate`, `update_prolog_gate`), `Q_SHUT` 90 px südlich.
 Rastfeuer `plFirePit` (`World.prolog_rest`, `Use::Quest(1)`, `Q_REST`); Tod ohne Spinne/Dorf → `prolog_revive` → `prolog_revive_at`.
+Fährmann `prologFerry` (Steg der Galgeninsel) bzw. `prologFerry2` (Anleger der Spinneninsel): `Cmd::Ferry` → `Cut::Crossing` (8,5 s), setzt bzw. löscht `Q_ACROSS`.
 Weberin: `WEAVER_GIFTS` (`Cmd::Gift`, Gegenstände `weaverThread`/`weaverSilk`/`weaverFang`, Wirkung in `derived`).
 `end_prolog` setzt `Q_FINALE` → nach `Cut::Wake` `Cut::Finale` (`ferry.rs` `P_*`: Kielholer, 3 Skelette) → erstes Säbelfeuer löscht `Q_FINALE`, Banner.
 Im Prolog kein Perlenfleck, keine Seekarte.

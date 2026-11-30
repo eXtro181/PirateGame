@@ -10,8 +10,8 @@
 
 use super::*;
 
-/// Namen der Bereiche (Dorf, Galgenweg, Spinnenschlund, Bucht mit dem Anleger)
-pub const AREAS: [&str; 4] = ["Stillwasser", "Galgenweg", "Spinnenschlund", "Fährmannsbucht"];
+/// Namen der Bereiche (Dorfinsel, Galgeninsel, Spinneninsel, Steg über dem Abgrund)
+pub const AREAS: [&str; 4] = ["Stillwasser", "Galgeninsel", "Spinneninsel", "Der Abgrund"];
 /// Vorahnungen: Abstand zur lauernden Spinne (px) und was man denkt
 const HINTS: [(f32, &str); 3] = [(1500.0, "… ein leises Rascheln …"), (1000.0, "… was bewegt sich da …?"), (640.0, "… Schritte. Viele Beine. Ganz nah …")];
 /// ab diesem Abstand (px) hört man die Spinne überhaupt
@@ -26,10 +26,12 @@ pub const Q_REST: u8 = 4;
 pub const Q_HANGED: u8 = 8;
 pub const Q_HANG_SEEN: u8 = 16;
 pub const Q_FINALE: u8 = 32;
+/// man ist mit dem Fährmann zur Spinneninsel übergesetzt (dort warten Fährmann und Barke)
+pub const Q_ACROSS: u8 = 64;
 /// Klaas nach der Glocke
 const PLEA: [&str; 3] = [
     "Die Totenglocke … sie läutet wieder. Hörst du sie? Sie ruft uns ans Wasser, und keiner kann sich wehren.",
-    "Meine Lene! Sie spült unten am Bach die Krüge, bei der Brücke im Osten. Wenn die Glocke sie holt …",
+    "Meine Lene! Sie spült unten am Bach die Krüge, an der Brücke im unteren Dorf. Wenn die Glocke sie holt …",
     "Bitte, Fremder. Bring sie mir zurück. Und halt dich fern von denen, die ins Wasser starren.",
 ];
 /// die drei Erinnerungen an das eigene Ertrinken (Galgenweg, Gebein, Spinnenschlund)
@@ -79,9 +81,9 @@ impl Game {
             return 0;
         }
         let y = self.player.a.y;
-        // die Bucht im Südosten (Strand und Anleger auf Meereshöhe)
-        let (cx, cy) = (Zone::Prolog.def().cx, Zone::Prolog.def().cy);
-        if self.player.a.x > ((cx + 20) * TS) as f32 && y > ((cy + 38) * TS) as f32 && sw_art::terrain::TerrainMap::lpx(&self.world, self.player.a.x as i32, y as i32) == 0 {
+        // auf dem Steg und der Plattform über dem Abgrund
+        let (sx, sy) = self.world.prolog_coffin;
+        if sx > 0.0 && (self.player.a.x - sx).hypot(y - (sy - 120.0)) < 260.0 {
             return 3;
         }
         let n = self.prolog_area_at(y);
@@ -195,6 +197,7 @@ impl Game {
 
     /// Totenglocke am Dorfrand und aufsteigende Seelenfunken über den Erinnerungen
     fn update_prolog_lore(&mut self, dt: f32) {
+        self.sync_ferry();
         self.update_bell(dt);
         self.update_prolog_gate();
         self.update_storm(dt);
@@ -425,7 +428,7 @@ impl Game {
         let (x, y) = self.world.prolog_cloth;
         self.fx.rise("soul", x, y - 6.0, 6, 24.0, None);
         self.give_item("lenesCloth");
-        self.timers.push((5.4, Timed::Whisper("Kleine Fußspuren im Schlamm, dem Bach nach Süden – zum Galgentor.".into())));
+        self.timers.push((5.4, Timed::Whisper("Kleine Fußspuren im Schlamm, hinunter zum Hafen – zum Galgentor am Damm.".into())));
         self.persist(true);
     }
 
@@ -460,5 +463,165 @@ impl Game {
             Some((_, x, y)) if self.save.prolog_quest & Q_REST != 0 => (x + 30.0, y + 22.0),
             _ => self.world.prolog_start,
         }
+    }
+}
+
+impl Game {
+    /// Prüfung der Startinsel (`&reach`): Flutfüllung über die echte Spielkollision (8-px-Raster,
+    /// Radius 9, Ebenenmaske des Ausgangspunkts wie bei `World::mv`) ab der Kneipentür bzw. dem
+    /// Anleger der Spinneninsel, mit geschlossenem und offenem Galgentor. Jede Zeile meldet einen Ort,
+    /// ob er erreichbar ist und ob das stimmt. `true`, wenn alles stimmt.
+    pub fn reach_test(&mut self) -> bool {
+        let (x0, y0, x1, y1) = crate::world::PROLOG;
+        let ts = TS as f32;
+        let (ax, ay) = (x0 as f32 * ts, y0 as f32 * ts);
+        let (nx, ny) = (((x1 - x0) * TS / 8) as usize, ((y1 - y0) * TS / 8) as usize);
+        let flood = |w: &crate::world::World, start: (f32, f32)| -> Vec<bool> {
+            let mut seen = vec![false; nx * ny];
+            let cell = |x: f32, y: f32| -> Option<(usize, usize)> {
+                let (i, j) = (((x - ax) / 8.0).floor(), ((y - ay) / 8.0).floor());
+                (i >= 0.0 && j >= 0.0 && (i as usize) < nx && (j as usize) < ny).then_some((i as usize, j as usize))
+            };
+            let Some((si, sj)) = cell(start.0, start.1) else { return seen };
+            let mut q = std::collections::VecDeque::new();
+            seen[sj * nx + si] = true;
+            q.push_back((si, sj));
+            while let Some((i, j)) = q.pop_front() {
+                let (px, py) = (ax + i as f32 * 8.0 + 4.0, ay + j as f32 * 8.0 + 4.0);
+                let mask = w.level_mask(px, py);
+                for (di, dj) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                    let (ni, nj) = (i as i32 + di, j as i32 + dj);
+                    if ni < 0 || nj < 0 || ni as usize >= nx || nj as usize >= ny {
+                        continue;
+                    }
+                    let k = nj as usize * nx + ni as usize;
+                    if seen[k] {
+                        continue;
+                    }
+                    let (qx, qy) = (ax + ni as f32 * 8.0 + 4.0, ay + nj as f32 * 8.0 + 4.0);
+                    if !w.blocked(qx, qy, 9.0, false, Some(mask)) {
+                        seen[k] = true;
+                        q.push_back((ni as usize, nj as usize));
+                    }
+                }
+            }
+            seen
+        };
+        let hit = |seen: &[bool], p: (f32, f32)| -> bool {
+            for dj in -3i32..=3 {
+                for di in -3i32..=3 {
+                    let (i, j) = (((p.0 - ax) / 8.0).floor() as i32 + di, ((p.1 - ay) / 8.0).floor() as i32 + dj);
+                    if i >= 0 && j >= 0 && (i as usize) < nx && (j as usize) < ny && seen[j as usize * nx + i as usize] {
+                        return true;
+                    }
+                }
+            }
+            false
+        };
+        let d = Zone::Prolog.def();
+        let t = |dx: f32, dy: f32| ((d.cx as f32 + dx) * ts + 16.0, (d.cy as f32 + dy) * ts + 16.0);
+        let w = &self.world;
+        let rest = w.prolog_rest.map(|r| (r.1 + 30.0, r.2 + 24.0)).unwrap_or((0.0, 0.0));
+        let ar = w.arenas.get("prolog").map(|a| (a.x, a.y)).unwrap_or((0.0, 0.0));
+        let (cfx, cfy) = w.prolog_coffin;
+        let gate_props: Vec<usize> = w.prolog_gate.map(|g| g.0).into_iter().chain(w.prolog_gate_extra.iter().copied()).collect();
+        let village: Vec<(&str, (f32, f32))> = vec![
+            ("Dorfplatz", t(-36.0, -56.0)),
+            ("Bachbrücke", w.prolog_creek),
+            ("Lenes Tuch", w.prolog_cloth),
+            ("Brücke zu den Obstwiesen", t(-14.0, -58.0)),
+            ("Fischer", t(-56.0, -38.0)),
+            ("Hafen bei Jesko", t(-14.0, -24.0)),
+        ];
+        let gate_at = w.prolog_gate.map(|g| (g.1, g.2)).unwrap_or((0.0, 0.0));
+        let gallows = w.props.iter().find(|p| p.kind == "gallows0" && w.zone_at(p.x, p.y) == Zone::Prolog);
+        let gallows_ok = gallows.is_some_and(|p| !p.hidden);
+        let gal = gallows.map(|p| (p.x, p.y + 40.0)).unwrap_or((0.0, 0.0));
+        let mut beyond: Vec<(&str, (f32, f32))> = vec![
+            ("Damm hinter dem Tor", (gate_at.0, gate_at.1 + 3.0 * ts)),
+            ("Priel-Brücke", t(-12.0, -11.0)),
+            ("Galgeninsel", t(-12.0, 6.0)),
+            ("vor dem Galgen auf der Kuppe", gal),
+            ("Rastfeuer", rest),
+            ("Steg des Fährmanns", w.prolog_ferry[0]),
+        ];
+        for &p in &w.prolog_gallows_walk {
+            beyond.push(("Weg des Fährmanns zum Galgen", p));
+        }
+        let isle: Vec<(&str, (f32, f32))> = vec![
+            ("Revier der Spinne", ar),
+            ("Steg über dem Abgrund", (cfx, cfy - 150.0)),
+            ("Stehplatz vor dem Sarg", (cfx, cfy + 24.0)),
+            ("Lenes Kokon", (w.prolog_lore[4].0, w.prolog_lore[4].1 + 30.0)),
+            ("Erinnerung im Gebein", w.prolog_lore[2]),
+            ("Erinnerung im Hochland", w.prolog_lore[3]),
+            ("Wrackfriedhof", t(crate::world::PROLOG_WRECKS.0 as f32, crate::world::PROLOG_WRECKS.1 as f32 + 4.0)),
+        ];
+        let door = w.prolog_door;
+        let landing = w.prolog_ferry[1];
+        let mut ok = true;
+        let mut report = |name: &str, test: &str, got: bool, want: bool| {
+            let good = got == want;
+            ok &= good;
+            bevy::log::info!("REACH {} {test}: {name} erreichbar={got} erwartet={want}", if good { "ok" } else { "FEHLER" });
+        };
+        // A: Tor zu
+        for &pi in &gate_props {
+            self.world.props[pi].hidden = false;
+        }
+        let a = flood(&self.world, door);
+        for (n, p) in &village {
+            report(n, "Tor zu", hit(&a, *p), true);
+        }
+        for (n, p) in &beyond {
+            report(n, "Tor zu", hit(&a, *p), false);
+        }
+        report("Galgen auf der Kuppe (sichtbar)", "Requisit", gallows_ok, true);
+        // B: Tor offen
+        for &pi in &gate_props {
+            self.world.props[pi].hidden = true;
+        }
+        let b = flood(&self.world, door);
+        for (n, p) in &beyond {
+            report(n, "Tor offen", hit(&b, *p), true);
+        }
+        for &pi in &gate_props {
+            self.world.props[pi].hidden = false;
+        }
+        // C: Spinneninsel ab dem Anleger (dorthin nur mit dem Fährmann)
+        let c = flood(&self.world, landing);
+        for (name, p, seen) in [("Kneipentür", door, &a), ("Anleger", landing, &c)] {
+            let w = &self.world;
+            let (tx, ty) = ((p.0 / ts) as i32, (p.1 / ts) as i32);
+            let i = (ty * crate::world::MW + tx) as usize;
+            bevy::log::info!(
+                "REACH info Start {name} bei {:.0},{:.0}: blockiert={} Ebene={} Maske={} Boden={:?} Felder={}",
+                p.0,
+                p.1,
+                w.blocked(p.0, p.1, 9.0, false, None),
+                w.level[i],
+                w.level_mask(p.0, p.1),
+                w.ground[i],
+                seen.iter().filter(|v| **v).count()
+            );
+        }
+        for (n, p) in &isle {
+            report(n, "Spinneninsel", hit(&c, *p), true);
+        }
+        report("Dorf (zu Fuß von der Spinneninsel)", "Spinneninsel", hit(&c, door), false);
+        // Treppen außerhalb der Wege (sollte keine geben)
+        let roads = self.world.prolog_road_mask();
+        let mut stray = 0;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let i = (y * crate::world::MW + x) as usize;
+                if self.world.stairs[i] && !roads[i] {
+                    stray += 1;
+                }
+            }
+        }
+        report("Treppen abseits der Wege", &format!("{stray} Stück"), stray > 0, false);
+        bevy::log::info!("REACH ENDE {}", if ok { "alles ok" } else { "FEHLER" });
+        ok
     }
 }

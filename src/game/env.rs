@@ -311,9 +311,11 @@ pub fn env(zone: &str, sailing_open_sea: bool) -> Env {
             sat: 1.08,
             bloom: 0.7,
             vignette: 0.6,
-            water_a: l(0x5AAAB0, 1.0),
-            water_b: l(0x22667E, 1.0),
-            water_c: l(0xE8F6F2, 1.0),
+            // ein klares, blaues Meer um die Dorfinsel (nach Süden schwärzt `sea_dark` es ein)
+            // dunkler als anderswo: das helle Morgenlicht (Umgebung ×1,8) hebt es auf ein klares Blau
+            water_a: l(0x163E66, 1.0),
+            water_b: l(0x081E3C, 1.0),
+            water_c: l(0xD4E6EE, 1.0),
             // Laternen brennen am Tag nur schwach
             light_k: 0.4,
             tone_lo: [0.98, 1.0, 1.03],
@@ -751,6 +753,7 @@ pub fn apply(e: &Env, g: &mut Globals, dark: bool, exposure: f32, fx_high: bool)
     g.counts[1] = 0.0;
     g.tone_lo = [e.tone_lo[0], e.tone_lo[1], e.tone_lo[2], 0.0];
     g.tone_hi = [e.tone_hi[0], e.tone_hi[1], e.tone_hi[2], 0.0];
+    g.sea_dark = [0.0; 4];
     // Rückstrahlung, leuchtende Flächen, Randlicht der Laternen, Lesbarkeit der Spielfigur
     g.fx4 = [0.22 * hk, 0.55 * hk, 0.85, 1.0];
 }

@@ -431,6 +431,10 @@ fn setup(world: &mut bevy::ecs::world::World) {
                 if app.params.contains_key("rest") {
                     g.save.prolog_quest |= game::prolog::Q_REST;
                 }
+                // &reach: Erreichbarkeitstest der Startinsel (Konsole: REACH …)
+                if app.params.contains_key("reach") {
+                    g.reach_test();
+                }
             }
             if app.params.contains_key("weaver") {
                 // Testlauf: der Geist der Weberin erscheint wie nach dem Sieg über die Spinne

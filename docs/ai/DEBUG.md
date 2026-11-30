@@ -22,16 +22,17 @@ Feuer-IDs: `kueste hain asche asche2 frost frost2 raben raben2 mangroven mangrov
 - `&tidefront` (mit `endphase=4`: die Wasserkante steht am Spieler – Shader prüfen)
 - Filmaufnahme: `&rec=<fps>` Zeit nur per `window.__recStep` (je Schritt 1/fps s, `__recDone` zählt mit) · `&nohud` ohne Anzeige und Banner
 - `&tscale=<k>` größere Zeitschritte (bis ×12; Swiftshader zeichnet ~1 Bild/s, lange Sequenzen laufen so schneller ab)
-- `&hp=<n>` mit n Lebenspunkten beginnen (`&prolog&hp=1&pos=4100,3880`: die Spinne klettert herauf und tötet mit dem ersten Hieb – echte Niederlage)
+- `&hp=<n>` mit n Lebenspunkten beginnen (`&prolog&hp=1&pos=abgrund`: die Spinne klettert herauf und tötet mit dem ersten Hieb – echte Niederlage)
 - `&intro` erstes Erwachen im Sarg (`&wake=<sekunde>`)
 - `&prolog` im Prolog (Stillwasser, vor dem Tresen) starten (`&prolog&intro`: mit dem Erwachen am Tresen; `&prolog&spider`: Spinne schon erschlagen;
-  `&pos=dorf|tuer|tor|galgen|gebein|schlund|schiff|bucht|anleger`: Plätze im Prolog)
+  `&pos=tuer|dorf|bruecke|hafen|tor|damm|galgen|steg|anleger|schlund|abgrund|schiff`: Plätze im Prolog)
 - `&die` sofort sterben (im Prolog: Niederlagen-Sequenz)
 - `&bell` Totenglocke wie nach dem ersten Gespräch mit Klaas · `&cloth` Lenes Tuch · `&gate` Galgentor offen · `&rest` am Rastfeuer gerastet
-- `&weaver` Geist der Weberin wie nach dem Sieg über die Spinne, `&weaver=1` gleich nach ihren Worten (mit `&prolog&spider&pos=4336,4080`)
-- `&prolog&coffin=<sekunde>` Prolog-Ende am Sarg ab Sekunde n (mit `&defeat` die Niederlage; mit `&pos=4336,3990` steht man gleich am Sarg)
+- `&reach` Erreichbarkeitstest der Startinsel (Flutfüllung mit der echten Kollision; Konsole `REACH ok|FEHLER …`, zuletzt `REACH ENDE …`)
+- `&weaver` Geist der Weberin wie nach dem Sieg über die Spinne, `&weaver=1` gleich nach ihren Worten (mit `&prolog&spider&pos=abgrund`)
+- `&prolog&coffin=<sekunde>` Prolog-Ende am Sarg ab Sekunde n (mit `&defeat` die Niederlage; mit `&pos=abgrund` steht man gleich vor dem Sarg)
 - `&prolog&gallows=<sekunde>` Galgen-Sequenz ab Sekunde n (Stillwasser feindlich, von den Ertrunkenen erschlagen;
-  2,4 s hängt man, 7,2 s Nacht, 10,6 s Spinne, 15,6 s Strick durch, ab 16,9 s die Sarg-Niederlage mit Sprung nah an den Sarg;
+  2,4 s hängt man, 7,2 s Nacht, 10,6 s Fährmann, 15,6 s Strick durch, 17 s Abblende, ab 18,6 s die Sarg-Niederlage auf der Spinneninsel;
   mit `&spider` blendet die Nacht nur ab)
 - `&eyes` die Krakenaugen im Becken der Glutwacht sofort zeigen (z. B. `start=hain&pos=28350,20496&eyes`: auf der Brücke, mit der verschonten Spinne darunter;
   `&spider` = Spinne im Prolog erschlagen, dann fehlt sie)

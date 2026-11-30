@@ -888,7 +888,7 @@ impl World {
         let (x0, y0, x1, y1) = if key == "prolog" {
             // die ganze Startinsel samt Bucht und Anleger (der Kneipen-Innenraum liegt fern im Meer)
             let d = Zone::Prolog.def();
-            (d.cx - 66, d.cy - 72, d.cx + 66, d.cy + 80)
+            (d.cx - 80, d.cy - 80, d.cx + 62, d.cy + 90)
         } else {
             let r = match key.strip_prefix('w') {
                 Some(n) => self.wild.get(n.parse::<usize>().ok()?)?.r,

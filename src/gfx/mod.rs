@@ -79,6 +79,8 @@ pub struct Globals {
     /// Farbtrennung: Faktoren für Schatten und Lichter (1 = neutral)
     pub tone_lo: [f32; 4],
     pub tone_hi: [f32; 4],
+    /// Startinsel: das Meer dunkelt nach Süden ab (Welt-y Beginn, Ende, Stärke 0..1, frei)
+    pub sea_dark: [f32; 4],
     pub lights: [GLight; MAX_LIGHTS],
 }
 impl Default for Globals {
@@ -112,6 +114,7 @@ impl Default for Globals {
             fx8: [0.0; 4],
             tone_lo: [1.0, 1.0, 1.0, 0.0],
             tone_hi: [1.0, 1.0, 1.0, 0.0],
+            sea_dark: [0.0; 4],
             lights: [GLight::default(); MAX_LIGHTS],
         }
     }
