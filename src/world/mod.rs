@@ -591,6 +591,8 @@ pub struct World {
     /// Fährmann: Stehplatz am Steg der Galgeninsel und am Anleger der Spinneninsel; die Barke an beiden
     pub prolog_ferry: [(f32, f32); 2],
     pub prolog_boats: Vec<usize>,
+    /// Kurs des Fährfloßes (Weltpixel) über offenes Wasser vom Steg der Galgeninsel zum Anleger
+    pub prolog_ferry_path: Vec<(f32, f32)>,
     pub prolog_rest: Option<(usize, f32, f32)>,
     pub prolog_cloth: (f32, f32),
     pub prolog_creek: (f32, f32),
@@ -714,6 +716,7 @@ impl World {
             prolog_bell_spawns: vec![],
             prolog_hanged: (0.0, 0.0),
             prolog_gallows_walk: vec![],
+            prolog_ferry_path: vec![],
             prolog_walkway: vec![],
             prolog_plat: None,
             pl: None,
@@ -2058,7 +2061,7 @@ impl World {
         let ar = self.arenas.get("prolog").cloned();
         for pi in 0..self.props.len() {
             let p = &self.props[pi];
-            if pi == ci || p.hidden || matches!(p.kind.as_str(), "bridgePost" | "plRowboat" | "plTorch" | "ghostShip") {
+            if pi == ci || p.hidden || p.kind.starts_with("ferryRaft") || matches!(p.kind.as_str(), "bridgePost" | "plRowboat" | "plTorch" | "ghostShip") {
                 continue;
             }
             let (dx, dy) = (p.x - x, p.y - y);
@@ -3147,7 +3150,9 @@ impl World {
     /// brennende Wracks, versunkene Masten und Bojen an den Anlegern.
     fn sea_props(&mut self, rng: &mut Rng) {
         let docks: Vec<(f32, f32)> = self.docks.iter().map(|d| (d.x, d.y)).collect();
-        let near_dock = |x: f32, y: f32| docks.iter().any(|d| (d.0 - x).hypot(d.1 - y) < 12.0 * TS as f32);
+        // auch der Kurs des Fährfloßes im Prolog bleibt frei (kein Fels mitten in der Fahrt)
+        let ferry = self.prolog_ferry_path.clone();
+        let near_dock = |x: f32, y: f32| docks.iter().any(|d| (d.0 - x).hypot(d.1 - y) < 12.0 * TS as f32) || ferry.iter().any(|p| (p.0 - x).hypot(p.1 - y) < 5.0 * TS as f32);
         let open = |w: &World, tx: i32, ty: i32, m: f32| -> bool { inb(tx, ty) && w.g(tx, ty) == Mat::Water && w.shore[idx(tx, ty)] as f32 >= m };
         let place = |w: &mut World, kind: &str, x: f32, y: f32, collide: bool, flip: bool| {
             w.prop_x(kind, x, y, |p| {
@@ -3957,7 +3962,7 @@ impl TerrainMap for World {
         inb(tx, ty) && self.zone[idx(tx, ty)] == Some(Zone::Prolog) && self.biome[idx(tx, ty)] != Biome::Hub
     }
     fn town(&self, tx: i32, ty: i32) -> bool {
-        self.in_settlement((tx * TS + TS / 2) as f32, (ty * TS + TS / 2) as f32)
+        self.in_settlement((tx * TS + TS / 2) as f32, (ty * TS + TS / 2) as f32) || self.prolog_village_at(tx, ty)
     }
     fn art_px(&self, px: i32, py: i32) -> Option<sw_art::color::Rgba> {
         let (tx, ty) = (px.div_euclid(TS), py.div_euclid(TS));

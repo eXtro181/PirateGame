@@ -1575,7 +1575,9 @@ impl ChunkBake {
                 let pi = (y * sz + x) as usize;
                 let (dd_i16, lb) = down[pi];
                 let dd = dd_i16 as i32;
-                let deep = m.deep_cliff(tx, ty);
+                // Basaltwand nur an echten Klippen (zum Meer bzw. Abgrund, über mehrere Ebenen);
+                // eine einfache Geländestufe ist ein Hang, im Dorf eine Trockenmauer, am Kai die Kaimauer
+                let deep = m.deep_cliff(tx, ty) && (lb == 0 || l as i32 - lb as i32 > 1) && !(lb == 0 && l == 1 && m.town(tx, ty));
                 let fpx = if deep { FACE_PX * (l as i32 - lb as i32).max(1) } else { face_span(m.biome(tx, ty), l, lb) };
                 if l > 0 && dd <= fpx {
                     // Hang (Natur) bzw. Mauer (Festung) bzw. Felsklippe: vom Rand der Ebene nach unten
@@ -2117,13 +2119,19 @@ fn face_pixel<M: TerrainMap>(m: &M, mats: &mut Materials, en: &EdgeNoise, c: &mu
         if lx == 1 || lx == 2 {
             v += 0.14;
         }
-        // leuchtende Algen in den Fugen und nasse Rinnsale: Lichtinseln an der dunklen Wand
-        if lx <= 1 && hash(col_k, fy / 3, 51) % 23 == 0 {
-            let gc = hex(0x3AE0B0);
-            c.put(x, y, gc, 0.5);
-            c.glow(x, y, gc, 0.85);
+        // wie an echten Seeklippen (Hirta, Färöer): helle Kotstreifen der Seevögel unter den
+        // Säulenköpfen, rostgelbe Flechten im oberen Drittel – kein Leuchten
+        if hash(col_k, 3, 77) % 5 == 0 && (lx - wcol / 2).abs() <= (hash(col_k, 4, 78) % 2) as i32 && fy > cap + 4 && fy < cap + 10 + (hash(col_k, 5, 79) % 40) as i32 {
             let i = c.idx(x, y);
-            c.up[i] = 255;
+            let base = pickf(cl, v.clamp(0.0, 1.0));
+            c.put(x, y, mix(base, hex(0xC8C4B4), 0.5), 0.6);
+            c.ev[i] = ev;
+            return;
+        }
+        if fy < hgt / 3 && hash(px, py / 2, 83) % 41 == 0 {
+            let i = c.idx(x, y);
+            let base = pickf(cl, v.clamp(0.0, 1.0));
+            c.put(x, y, mix(base, hex(0xA87A34), 0.55), 0.8);
             c.ev[i] = ev;
             return;
         }

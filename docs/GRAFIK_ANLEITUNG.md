@@ -539,6 +539,10 @@ etwas 203848) und dunkle Umrisslinie wie überall; das Wasser selbst bleibt das 
 Die Insel ist flach (keine Hochland-Ebenen, keine Wege, kein prozeduraler Bewuchs, keine Boden-Deko).
 **Prolog**: dieselbe Technik mit einer Kette aus drei Sätzen (Schlamm ↔ Schieferfels ↔ totes Moos ↔ dunkles Gras,
 alle um 20 % aufgehellt) auf allen drei Prolog-Inseln (Ebene ≥ 1, ohne Wasser, Abgrund und Planken).
+Wände im Prolog (natürlich, Vorbild Hirta): Säulenbasalt nur an echten Klippen (zum Meer bzw. Abgrund, über mehrere Ebenen), mit hellen Kotstreifen der Seevögel
+unter den Säulenköpfen und rostgelben Flechten im oberen Drittel (kein Leuchten); einfache Geländestufen als Hang (`hill_pixel`), im Dorf als Trockenmauer
+und an der Bucht als Kaimauer (`masonry_pixel`, `TerrainMap::town` = `prolog_village_at`). Bäche und Teiche auf Terrassen bekommen in der Wassermaske
+Uferabstand ≥ 150 und Tiefe ≥ 110 (`build_mask`): klares, dunkleres Wasser ohne Brandungsringe.
 Auch auf diesem Boden zeichnet der Bäcker die Stufen: Nordkante (`RIM_PX` + 5 px: dunkle Abbruchkante 20 %, helle Lippe ×1,36 bis 48 %, dann Lichtsaum ×1,18 → 1)
 und Seitenböschungen (`BANK_PX`, links hell, rechts dunkel).
 Abstandsfelder (Breitensuche, Kacheln): Rand der Platte, Bach, Pfade (Polylinien, seitlich geschlängelt `sin(0,31s)·1 + sin(0,83s)·0,5`,

@@ -575,3 +575,43 @@ pub fn foot_bridge_ns(half: f32, h: f32, hw: f32) -> PropArt {
     prop(&format!("footBridgeNS{}", half as i32), &r, w, hh, foot)
 }
 
+/// Fährfloß des Fährmanns (Nutzerwunsch 30.11.): sieben Stämme mit zwei Querbalken und Tauwerk,
+/// eine Bohlenfläche in der Mitte, am Heck ein Stakenhalter mit Laterne. Neun Kurse wie die
+/// Schiffe (0 = Bug nach Norden, je 22,5° im Uhrzeigersinn; die übrigen gespiegelt), in der
+/// Schrägprojektion der Spielwelt (Boden 1:1). Fußpunkt = Mitte auf der Wasserlinie.
+pub fn ferry_raft() -> Vec<PropArt> {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    let log = r.mat(mat(0x4A3622).pat(Pat::Grain).spec(25));
+    let cut = r.mat(mat(0x8A6A44).pat(Pat::Spots(2.0)));
+    let rope = r.mat(mat(0x8A7650).pat(Pat::Stripes(3.0)));
+    // Stämme in Fahrtrichtung (+y = Bug), unterschiedlich lang, mit hellen Schnittflächen
+    for k in 0..7 {
+        let x = (k as f32 - 3.0) * 7.0;
+        let len = 33.0 + ((k * 5) % 3) as f32 * 2.0;
+        r.tube(&[v(x, -len, 2.0), v(x, len, 2.0)], 3.6, 3.6, log);
+        r.ell(v(x, len, 2.0), v(3.2, 0.6, 3.2), cut);
+        r.ell(v(x, -len, 2.0), v(3.2, 0.6, 3.2), cut);
+    }
+    // Querbalken, festgezurrt
+    for y in [-22.0, 22.0] {
+        r.cube(v(0.0, y, 5.8), v(25.0, 2.6, 1.4), m.plank);
+        for k in 0..7 {
+            r.cube(v((k as f32 - 3.0) * 7.0, y, 5.2), v(1.3, 3.1, 1.8), rope);
+        }
+    }
+    // Bohlen zum Stehen
+    r.cube(v(0.0, 2.0, 6.4), v(15.0, 13.0, 0.8), m.plank);
+    // Stakenhalter am Heck mit Laterne
+    r.tube(&[v(0.0, -29.0, 4.0), v(0.0, -29.0, 40.0)], 1.1, 0.9, m.wood);
+    r.tube(&[v(0.0, -29.0, 38.0), v(6.0, -29.0, 38.0)], 0.6, 0.6, m.wood);
+    lantern(&mut r, &m, v(6.0, -29.0, 37.0));
+    r.water = Some(-0.5);
+    (0..=8)
+        .map(|k| {
+            let h = k as f32 * PI / 8.0;
+            let c = render_oblique(&r, h + PI, 150, 150, 50);
+            PropArt::new(&format!("ferryRaft{k}"), c, 75, 100)
+        })
+        .collect()
+}

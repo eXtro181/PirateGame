@@ -648,6 +648,7 @@ fn main() {
                 (belly_rib(), 540, 470),
                 (porthole(), 590, 470),
                 (ghost_ship(), 900, 700),
+                (ferry_raft().swap_remove(2), 1150, 620),
                 (lighthouse_tavern(), 420, 700),
                 (foot_bridge(80.0, 16.0, 26.0), 640, 690),
                 (foot_bridge_ns(80.0, 16.0, 26.0), 1180, 420),

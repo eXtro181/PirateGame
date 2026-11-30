@@ -476,37 +476,6 @@ impl Game {
         let ts = TS as f32;
         let (ax, ay) = (x0 as f32 * ts, y0 as f32 * ts);
         let (nx, ny) = (((x1 - x0) * TS / 8) as usize, ((y1 - y0) * TS / 8) as usize);
-        let flood = |w: &crate::world::World, start: (f32, f32)| -> Vec<bool> {
-            let mut seen = vec![false; nx * ny];
-            let cell = |x: f32, y: f32| -> Option<(usize, usize)> {
-                let (i, j) = (((x - ax) / 8.0).floor(), ((y - ay) / 8.0).floor());
-                (i >= 0.0 && j >= 0.0 && (i as usize) < nx && (j as usize) < ny).then_some((i as usize, j as usize))
-            };
-            let Some((si, sj)) = cell(start.0, start.1) else { return seen };
-            let mut q = std::collections::VecDeque::new();
-            seen[sj * nx + si] = true;
-            q.push_back((si, sj));
-            while let Some((i, j)) = q.pop_front() {
-                let (px, py) = (ax + i as f32 * 8.0 + 4.0, ay + j as f32 * 8.0 + 4.0);
-                let mask = w.level_mask(px, py);
-                for (di, dj) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
-                    let (ni, nj) = (i as i32 + di, j as i32 + dj);
-                    if ni < 0 || nj < 0 || ni as usize >= nx || nj as usize >= ny {
-                        continue;
-                    }
-                    let k = nj as usize * nx + ni as usize;
-                    if seen[k] {
-                        continue;
-                    }
-                    let (qx, qy) = (ax + ni as f32 * 8.0 + 4.0, ay + nj as f32 * 8.0 + 4.0);
-                    if !w.blocked(qx, qy, 9.0, false, Some(mask)) {
-                        seen[k] = true;
-                        q.push_back((ni as usize, nj as usize));
-                    }
-                }
-            }
-            seen
-        };
         let hit = |seen: &[bool], p: (f32, f32)| -> bool {
             for dj in -3i32..=3 {
                 for di in -3i32..=3 {
@@ -526,11 +495,12 @@ impl Game {
         let (cfx, cfy) = w.prolog_coffin;
         let gate_props: Vec<usize> = w.prolog_gate.map(|g| g.0).into_iter().chain(w.prolog_gate_extra.iter().copied()).collect();
         let village: Vec<(&str, (f32, f32))> = vec![
-            ("Dorfplatz", t(-36.0, -56.0)),
+            ("Dorfplatz", t(-34.0, -52.0)),
             ("Bachbrücke", w.prolog_creek),
             ("Lenes Tuch", w.prolog_cloth),
-            ("Brücke zu den Obstwiesen", t(-14.0, -58.0)),
-            ("Fischer", t(-56.0, -38.0)),
+            ("Obstwiese am Osthang", t(-7.0, -46.0)),
+            ("Fischer am Westufer", t(-42.0, -27.0)),
+            ("Kai an der Bucht", t(-30.0, -29.0)),
             ("Hafen bei Jesko", t(-14.0, -24.0)),
         ];
         let gate_at = w.prolog_gate.map(|g| (g.1, g.2)).unwrap_or((0.0, 0.0));
@@ -569,7 +539,7 @@ impl Game {
         for &pi in &gate_props {
             self.world.props[pi].hidden = false;
         }
-        let a = flood(&self.world, door);
+        let (a, ja) = self.reach_flood(door);
         for (n, p) in &village {
             report(n, "Tor zu", hit(&a, *p), true);
         }
@@ -581,7 +551,7 @@ impl Game {
         for &pi in &gate_props {
             self.world.props[pi].hidden = true;
         }
-        let b = flood(&self.world, door);
+        let (b, _) = self.reach_flood(door);
         for (n, p) in &beyond {
             report(n, "Tor offen", hit(&b, *p), true);
         }
@@ -589,7 +559,7 @@ impl Game {
             self.world.props[pi].hidden = false;
         }
         // C: Spinneninsel ab dem Anleger (dorthin nur mit dem Fährmann)
-        let c = flood(&self.world, landing);
+        let (c, jc) = self.reach_flood(landing);
         for (name, p, seen) in [("Kneipentür", door, &a), ("Anleger", landing, &c)] {
             let w = &self.world;
             let (tx, ty) = ((p.0 / ts) as i32, (p.1 / ts) as i32);
@@ -609,19 +579,155 @@ impl Game {
             report(n, "Spinneninsel", hit(&c, *p), true);
         }
         report("Dorf (zu Fuß von der Spinneninsel)", "Spinneninsel", hit(&c, door), false);
-        // Treppen außerhalb der Wege (sollte keine geben)
-        let roads = self.world.prolog_road_mask();
-        let mut stray = 0;
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let i = (y * crate::world::MW + x) as usize;
-                if self.world.stairs[i] && !roads[i] {
-                    stray += 1;
+
+        // Sackgassen: von jedem erreichten Feld muss der Weg zurück zum Start führen (umgekehrte
+        // Flutfüllung mit denselben Zugregeln); was erreichbar ist, aber nicht zurück, ist eine Falle
+        let d0 = Zone::Prolog.def();
+        for (name, seen, jumps, start) in [("Dorf", &a, &ja, door), ("Spinneninsel", &c, &jc, landing)] {
+            let r = self.reach_back(seen, jumps, start);
+            let mut trap: Vec<bool> = (0..nx * ny).map(|k| seen[k] && !r[k]).collect();
+            let mut found = 0;
+            for k0 in 0..nx * ny {
+                if !trap[k0] {
+                    continue;
+                }
+                // zusammenhängende Falle: Größe und Mitte (Kacheln relativ zur Inselmitte)
+                let (mut n, mut sx, mut sy) = (0usize, 0.0f32, 0.0f32);
+                let mut q = vec![k0];
+                trap[k0] = false;
+                while let Some(k) = q.pop() {
+                    n += 1;
+                    let (i, j) = ((k % nx) as i32, (k / nx) as i32);
+                    sx += ax + i as f32 * 8.0;
+                    sy += ay + j as f32 * 8.0;
+                    for (di, dj) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)] {
+                        let (ni, nj) = (i + di, j + dj);
+                        if ni >= 0 && nj >= 0 && (ni as usize) < nx && (nj as usize) < ny {
+                            let kk = nj as usize * nx + ni as usize;
+                            if trap[kk] {
+                                trap[kk] = false;
+                                q.push(kk);
+                            }
+                        }
+                    }
+                }
+                if n >= 4 {
+                    found += 1;
+                    let (mx, my) = (sx / n as f32 / ts - d0.cx as f32, sy / n as f32 / ts - d0.cy as f32);
+                    if found <= 12 {
+                        bevy::log::info!("REACH FEHLER Falle ({name}): {n} Felder um Kachel {mx:.0},{my:.0} (kein Rückweg)");
+                    }
+                }
+            }
+            report(&format!("Sackgassen ohne Rückweg ({name})"), &format!("{found} Stück"), found > 0, false);
+        }
+        bevy::log::info!("REACH ENDE {}", if ok { "alles ok" } else { "FEHLER" });
+        ok
+    }
+
+    /// Raster der Prüfung: Ursprung (px) und Größe in Feldern à 8 px
+    fn reach_grid() -> (f32, f32, usize, usize) {
+        let (x0, y0, x1, y1) = crate::world::PROLOG;
+        ((x0 * TS) as f32, (y0 * TS) as f32, ((x1 - x0) * TS / 8) as usize, ((y1 - y0) * TS / 8) as usize)
+    }
+
+    /// Flutfüllung mit der echten Kollision (Radius 9, Ebenenmaske wie bei `World::mv`) samt den
+    /// Sprüngen eine Ebene hinab (`jump_target`, acht Richtungen). Liefert die erreichten Felder und
+    /// die Sprünge (von, nach) für den Rückweg-Test.
+    fn reach_flood(&self, start: (f32, f32)) -> (Vec<bool>, Vec<(usize, usize)>) {
+        let (ax, ay, nx, ny) = Self::reach_grid();
+        let w = &self.world;
+        let mut seen = vec![false; nx * ny];
+        let mut jumps = vec![];
+        let cell = |x: f32, y: f32| -> Option<usize> {
+            let (i, j) = (((x - ax) / 8.0).floor(), ((y - ay) / 8.0).floor());
+            (i >= 0.0 && j >= 0.0 && (i as usize) < nx && (j as usize) < ny).then(|| j as usize * nx + i as usize)
+        };
+        let Some(s0) = cell(start.0, start.1) else { return (seen, jumps) };
+        let mut q = std::collections::VecDeque::new();
+        seen[s0] = true;
+        q.push_back(s0);
+        let dirs = [(-1i32, 0i32), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)];
+        while let Some(k) = q.pop_front() {
+            let (i, j) = ((k % nx) as i32, (k / nx) as i32);
+            let (px, py) = (ax + i as f32 * 8.0 + 4.0, ay + j as f32 * 8.0 + 4.0);
+            let mask = w.level_mask(px, py);
+            for (di, dj) in dirs {
+                let (ni, nj) = (i + di, j + dj);
+                if ni < 0 || nj < 0 || ni as usize >= nx || nj as usize >= ny {
+                    continue;
+                }
+                let kk = nj as usize * nx + ni as usize;
+                let (qx, qy) = (ax + ni as f32 * 8.0 + 4.0, ay + nj as f32 * 8.0 + 4.0);
+                let walk = !w.blocked(qx, qy, 9.0, false, Some(mask));
+                if walk && !seen[kk] {
+                    seen[kk] = true;
+                    q.push_back(kk);
+                }
+                // an einer Kante: hinabspringen
+                if !walk {
+                    let l = (di as f32).hypot(dj as f32);
+                    if let Some((lx, ly)) = self.jump_target(px, py, di as f32 / l, dj as f32 / l) {
+                        if let Some(t) = cell(lx, ly) {
+                            jumps.push((k, t));
+                            if !seen[t] {
+                                seen[t] = true;
+                                q.push_back(t);
+                            }
+                        }
+                    }
                 }
             }
         }
-        report("Treppen abseits der Wege", &format!("{stray} Stück"), stray > 0, false);
-        bevy::log::info!("REACH ENDE {}", if ok { "alles ok" } else { "FEHLER" });
-        ok
+        (seen, jumps)
+    }
+
+    /// Umgekehrte Flutfüllung: alle erreichten Felder, von denen man (gehend oder springend) zum
+    /// Start zurückkommt
+    fn reach_back(&self, seen: &[bool], jumps: &[(usize, usize)], start: (f32, f32)) -> Vec<bool> {
+        let (ax, ay, nx, ny) = Self::reach_grid();
+        let w = &self.world;
+        let mut r = vec![false; nx * ny];
+        let (si, sj) = (((start.0 - ax) / 8.0).floor() as i32, ((start.1 - ay) / 8.0).floor() as i32);
+        if si < 0 || sj < 0 || si as usize >= nx || sj as usize >= ny {
+            return r;
+        }
+        // Sprünge rückwärts: Ziel → Absprungfelder
+        let mut from: std::collections::HashMap<usize, Vec<usize>> = std::collections::HashMap::new();
+        for &(a, b) in jumps {
+            from.entry(b).or_default().push(a);
+        }
+        let mut q = std::collections::VecDeque::new();
+        let s0 = sj as usize * nx + si as usize;
+        r[s0] = true;
+        q.push_back(s0);
+        while let Some(k) = q.pop_front() {
+            let (i, j) = ((k % nx) as i32, (k / nx) as i32);
+            let (cx, cy) = (ax + i as f32 * 8.0 + 4.0, ay + j as f32 * 8.0 + 4.0);
+            for (di, dj) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                let (ni, nj) = (i + di, j + dj);
+                if ni < 0 || nj < 0 || ni as usize >= nx || nj as usize >= ny {
+                    continue;
+                }
+                let kk = nj as usize * nx + ni as usize;
+                if r[kk] || !seen[kk] {
+                    continue;
+                }
+                let (px, py) = (ax + ni as f32 * 8.0 + 4.0, ay + nj as f32 * 8.0 + 4.0);
+                if !w.blocked(cx, cy, 9.0, false, Some(w.level_mask(px, py))) {
+                    r[kk] = true;
+                    q.push_back(kk);
+                }
+            }
+            if let Some(v) = from.get(&k) {
+                for &a in v {
+                    if !r[a] && seen[a] {
+                        r[a] = true;
+                        q.push_back(a);
+                    }
+                }
+            }
+        }
+        r
     }
 }

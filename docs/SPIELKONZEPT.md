@@ -44,19 +44,23 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
    Anker, Netze und die Piratenflagge.
    An den Tischen sitzen Zecher (einer schläft über seinem Glas, einer würfelt seit hundert Jahren nur Sechsen), einer steht am Tresen.
    „Na, endlich wach?“
-   **Die drei Inseln (Entwurf 4, 29.11.)**: Die **Dorfinsel** steigt nach Norden zu einem Hügel an, auf dem ein **Leuchtturm** mit vier Geschossen steht;
-   in seiner offenen Glockenstube hängt die Totenglocke, an seinen Fuß ist eine Galeone gebaut, deren Rumpf die Schankstube bildet.
-   Darunter fällt das Wrackdorf **Stillwasser** in drei Terrassen nach Süden zum Hafen ab: Jede Stufe ist eine Felswand, die man von unten sieht,
-   und jede Kante zeigt einen Rand, wenn man von oben hinabschaut; Treppen gibt es nur dort, wo die Wege hinabführen.
-   Der Bach stürzt in Kaskaden über jede Terrasse, echte Holzbrücken mit Geländer führen über ihn (an der unteren verschwand Lene).
-   Um die Dorfinsel liegt klares, blaues Meer.
+   **Die drei Inseln (Entwurf 4, 29.11.; natürlich überarbeitet 30.11.)**: Vorbild ist **Hirta (St Kilda)** mit der Village Bay – eine echte,
+   verlassene Insel, deren Dorf am Hang über einer Bucht liegt. Die **Dorfinsel** steigt nach Norden zu einem Hügel an, auf dem ein **Leuchtturm**
+   mit vier Geschossen steht; in seiner offenen Glockenstube hängt die Totenglocke, an seinen Fuß ist eine Galeone gebaut, deren Rumpf die Schankstube bildet.
+   Die Terrassen folgen den Höhenlinien im Bogen um die Bucht: im Dorf Trockenmauern mit Steintreppen, draußen grasige Hänge, an den offenen Küsten
+   Basaltklippen mit hellen Kotstreifen der Seevögel und Flechten. Oben unter dem Hügel liegt der Platz mit Brunnen und Ständen, darunter stehen die Häuser
+   von **Stillwasser** in einer Reihe an der Dorfstraße, unten am Wasser der Kai mit vertäuten Booten, am Westufer die Fischer, am Osthang die Obstwiese in Reihen.
+   Der Bach entspringt auf der Hochweide, fließt schmal im Kerbtal durchs Dorf, fällt in gebogenen Fällen über jede Stufe und zuletzt über die Kaimauer
+   in die Bucht; über ihn führen drei Holzbrücken mit Geländer (an der Dorfstraße verschwand Lene). Bäume wachsen geschützt im Bachtal und am Hangfuß.
+   Jede Terrasse, in die man hinabspringen kann, hat eine Treppe zurück. Um die Dorfinsel liegt klares, blaues Meer.
    Vom Hafen führt der **Gezeitendamm** – Wasser zu beiden Seiten, eine Holzbrücke über den Priel – zur kleinen **Galgeninsel**;
    am Dammanfang sperrt das **Galgentor** (Fallgitter zwischen Mastpfosten) den einzigen Weg.
    Auf der Galgeninsel steht der Galgen auf einer Kuppe, darunter Gräber, Mastgalgen, das Rastfeuer und der Gehenkte;
-   im Süden wartet am Steg der **Fährmann** (Kapuzenmantel, Laterne) mit seiner Barke.
-   Er rudert hinüber zur **Spinneninsel**, und das Meer wird dabei immer dunkler, bis es schwarz ist wie Tinte.
+   im Süden wartet am Steg der **Fährmann** (Kapuzenmantel, Laterne) mit seinem Floß.
+   Auf seinem **Fährfloß** stakt er hinüber zur **Spinneninsel** – das Floß folgt dem offenen Wasser um die Küsten und dreht sich in Fahrtrichtung –,
+   und das Meer wird dabei immer dunkler, bis es schwarz ist wie Tinte.
    Dort liegen Gebein am Weg, Netze und Lenes Kokon im Hochland, ein Wrackfriedhof, das **Geisterschiff** an der Südwestküste –
-   und der **Abgrund**, ein riesiges rundes Loch im Fels, in das zwei Bäche als Wasserfälle stürzen.
+   und der **Abgrund**, ein eingestürzter Höhlenschlund mit zerklüftetem Rand (Vorbild Holes of Scraada, Shetland), in den zwei Bäche als Wasserfälle stürzen.
    Ein Laufsteg aus Planken führt hinaus auf eine Plattform, die über der Tiefe schwebt; dort erscheint später der Sarg.
    Draußen liegt **Stillwasser**, ein helles Dorf im Morgenlicht voller freundlicher **Ertrunkener** (fahle, meergrüne Haut, nasses Haar, Tang an der Kleidung,
    schwach leuchtende Augen), die nicht wissen, dass sie tot sind:

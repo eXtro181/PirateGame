@@ -218,6 +218,12 @@ impl WorldView {
             data[i * 4 + 1] = if w.ground[i] == Mat::Abyss { 255 } else { 0 };
             data[i * 4 + 2] = ((px / 320.0).min(1.0) * 255.0) as u8;
             data[i * 4 + 3] = if w.ground[i] == Mat::Water { 255 } else { 0 };
+            // Bäche und Teiche der Startinsel (Wasser auf einer Terrasse): klares, dunkleres Wasser
+            // ohne die Brandungsringe der Küste – sonst leuchtet ein schmaler Bach weiß wie Eis
+            if w.ground[i] == Mat::Water && w.level[i] >= 1 && w.zone[i] == Some(crate::world::Zone::Prolog) {
+                data[i * 4] = data[i * 4].max(150);
+                data[i * 4 + 2] = data[i * 4 + 2].max(110);
+            }
         }
         frame.uploads.push(Upload { tex: Tex::Mask, layer: 0, x: 0, y: 0, w: mw as u32, h: mh as u32, data });
         frame.g.map = [(MW * TS) as f32, (MH * TS) as f32, TS as f32, frame.g.map[3]];
