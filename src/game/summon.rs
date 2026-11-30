@@ -429,7 +429,7 @@ impl Game {
     /// Ist die Figur fort (der Geisterkapitän nach der Übergabe)?
     pub(super) fn npc_gone(&self, i: usize) -> bool {
         // erst wenn der Skelettkapitän erlöst ist, steht sein Geist in der Halle (bis zur Übergabe)
-        (self.npcs[i].def.id == "ghostCaptain" && (self.save.bottle || self.save.ship_raised || !self.save.kings.get("captain").copied().unwrap_or(false))) || self.prolog_called(self.npcs[i].def.id)
+        (self.npcs[i].def.id == "ghostCaptain" && (self.save.bottle || self.save.ship_raised || !self.save.kings.get("captain").copied().unwrap_or(false))) || self.prolog_called(self.npcs[i].def.id) || self.ferry_away(self.npcs[i].def.id)
     }
 
     pub(super) fn update_ghost(&mut self, dt: f32) {

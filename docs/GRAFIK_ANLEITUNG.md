@@ -538,7 +538,9 @@ Im Bäcker: Farbe übernehmen, Relief = (Helligkeit − 0,4)·4, am Wasser diese
 etwas 203848) und dunkle Umrisslinie wie überall; das Wasser selbst bleibt das des Shaders.
 Die Insel ist flach (keine Hochland-Ebenen, keine Wege, kein prozeduraler Bewuchs, keine Boden-Deko).
 **Prolog**: dieselbe Technik mit einer Kette aus drei Sätzen (Schlamm ↔ Schieferfels ↔ totes Moos ↔ dunkles Gras,
-alle um 20 % aufgehellt) auf der Platte der Prolog-Insel (Ebene 4, ohne Wasser, Abgrund und Planken).
+alle um 20 % aufgehellt) auf allen drei Prolog-Inseln (Ebene ≥ 1, ohne Wasser, Abgrund und Planken).
+Auch auf diesem Boden zeichnet der Bäcker die Stufen: Nordkante (`RIM_PX` + 5 px: dunkle Abbruchkante 20 %, helle Lippe ×1,36 bis 48 %, dann Lichtsaum ×1,18 → 1)
+und Seitenböschungen (`BANK_PX`, links hell, rechts dunkel).
 Abstandsfelder (Breitensuche, Kacheln): Rand der Platte, Bach, Pfade (Polylinien, seitlich geschlängelt `sin(0,31s)·1 + sin(0,83s)·0,5`,
 Breite 1,3 bzw. 1,0 Kacheln).
 Eckterrain: Fels am Erwachensplatz; Schlamm bis 1 Kachel vom Bach, bis 3 Kacheln wo `fbm(0,13·p) < −0,22`, und um die Wracks;
@@ -835,7 +837,7 @@ Lichtfaktor 1, Strahlen 0,5.
 | Ende der Welt | 8A6474×0,62, 0,45 | FF7A5A×0,42, 0,35 | 5A2232 (0,1) | 0,05/0,01/0,025 · 1,05/0,93/0,96 | 1,1 / –, Bloom 0,8 | 7A4A5A / 2E1624 / E08A90 | 1,25 (Abgrund 1,4) | 0,5 |
 | Innenräume | 9A8A78×0,6, 0,2 | 6A4A30×0,1, 0,2 | 1A1210 (0) | 0,02/0,01/0 · 1,02/0,99/0,94 | Bloom 0,6, Vignette 1,1 | – | 1,2 | 0 |
 | Kneipe (Prolog) | C8B49A×0,82, 0,35 | FFD8A8×0,35, 0,3 | 2A1E18 (0) | 0,025/0,018/0,01 · 1,04/1/0,94 | Bloom 0,7, Vignette 1 | – | 1,1 | 0 |
-| Stillwasser (Prolog, Dorf) | C8D2DC×1,8, 0,85 | FFE6BC×1,9 (−0,5, −0,35, 0,8), 0,5 | A8BCC8 (0,02) | 0,05/0,05/0,055 · 1,18/1,15/1,08 | – / 1,08, Bloom 0,7, Vignette 0,6 | 5AAAB0 / 22667E / E8F6F2 | 0,4 | 1 |
+| Stillwasser (Prolog, Dorf) | C8D2DC×1,8, 0,85 | FFE6BC×1,9 (−0,5, −0,35, 0,8), 0,5 | A8BCC8 (0,02) | 0,05/0,05/0,055 · 1,18/1,15/1,08 | – / 1,08, Bloom 0,7, Vignette 0,6 | 163E66 / 081E3C / D4E6EE | 0,4 | 1 |
 | Spinnenschlund (Prolog) | 72809A×0,72, 0,45 | B0C0DC×0,78 (−0,5, 0,32, 0,8), 0,62 | 1E2630 (0,15) | 0,012/0,018/0,026 · 0,95/0,98/1,04 | – / 0,78 | 0C161C / 010203 / 6A7880 | 1,25 | 0,45 |
 | Stille (vor Malakor) | 7A86A8×0,5, 0,55 | C8D4F0×0,5 (0,3, −0,35, 0,85), 0,45 | 2A3448 (0,07) | 0,01/0,015/0,035 · 0,96/1/1,06 | – / 0,75, Bloom 0,6 | 3A4E66 / 0C1420 / C8D8F0 | 1,3 | 0,3 |
 | Holländer (Gewitter) | 8A9AB0×0,82, 0,55 | B8D0E0×0,7 (0,35, −0,5, 0,7), 0,5 | 24363A (0,07) | 0,01/0,025/0,03 · 0,96/1,02/1 | 1,12 / 0,8, Bloom 0,75 | 2E5A5E / 0A1C22 / B8E0D8 | 1,3 | 0,5 |
@@ -848,8 +850,11 @@ Lichtfaktor 1, Strahlen 0,5.
 
 **Übergänge**: Die aktuelle Stimmung läuft jedes Bild mit `t = min(dt·1,5, 1)` auf die Zielstimmung zu.
 In Seegebieten wird die Gebietsstimmung nach Nähe zur offenen See gemischt.
-Im Prolog mischt sich Stillwasser → Spinnenschlund nach der Zeile des Spielers (`prolog_dark`:
-Glättung `t²(3 − 2t)` zwischen dem Dorfrand und der Mitte des Galgenwegs); die Nebelschicht folgt mit (Farbe C4D4DE → 70828E, Deckkraft 14 → 70).
+Im Prolog mischt sich Stillwasser → Spinneninsel nach der Zeile des Spielers (`prolog_dark`:
+Glättung `t²(3 − 2t)` über `World.prolog_dusk`, vom Südrand des Dorfs bis zur Spinneninsel); die Nebelschicht folgt mit (Farbe C4D4DE → 70828E, Deckkraft 14 → 70).
+Unabhängig vom Standort färbt `Globals.sea_dark` (x, y = Welt-y von–bis, z = Stärke) das Meer nach Süden hin schwarz (`water_x`: Farbe × 0,09/0,1/0,13, Leuchten × 0,15);
+`sea_dark.w` = 1 färbt die Himmelsspiegelung blau (× 0,42/0,62/1) und kappt sie bei 0,32 statt 0,52 – sonst wüsche der helle Morgen das Meer grauweiß aus:
+um die Dorfinsel klares Blau, ab der Galgeninsel immer dunkler, um die Spinneninsel tintenschwarz.
 
 **Übersetzung in die Shader-Werte** (`apply`, „Düster“-Option in Klammern):
 ```
@@ -925,6 +930,9 @@ Punktlichter: Farbe × Lichtfaktor × 1.5
   jede dritte hell 200/236/248, sonst 92/164/188), je Bahn zwei abwärts ziehende Lichter (`(t·(1,05 + (k mod 4)·0,13) + k·0,37 + j·0,5) mod 1`),
   Schaumstufen alle ~30 px (3 px hell + 2 px Nachschaum, leicht wackelnd, wechselnd eingerückt), Schaumkante 5 px am Hangrand, Spritzer an den Seiten,
   Gischt am Fuß; am Quellteich sanfte Ringe.
+  **Gebogene Fälle** (`Waterfall.bend`): der Fuß liegt `bend` px seitlich; Versatz je Höhe `bend · v²(3 − 2v)` (`fall_bend`), jede Bahn als Kette aus
+  8 gescherten Stücken (`fall_strip`, ohne Treppenstufen), Lichter, Schaumstufen, Spritzer, Gischt, Regenbogen und Licht folgen der Kurve;
+  beim tiefen Fall biegt sich nur der Teil an der Felswand, darunter stürzt er senkrecht weiter.
 - **Brüstung der runden Ringmauer**: 72 Segmente à 5° auf dem Radius `OUT − 0,8`;
   jedes Segment ist ein Rig (Mauerkappe, Zinnen alle ~22 px, Moos) und wird mit `render_oblique` im Winkel der Kreistangente gerendert (18 Winkel 2,5° + k·5°,
   Tangenten über 90° gespiegelt), Länge = Sehne `2R·sin 2,5°` ≈ 151 px.

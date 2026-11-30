@@ -397,3 +397,181 @@ pub fn ghost_ship() -> PropArt {
     }
     prop("ghostShip", &r, 420, 460, 120).light(0.0, 20.0, 160.0, 260.0, [0.45, 0.8, 0.85], 0.15).overhead(190)
 }
+
+/// Leuchtturm-Kneipe (Entwurf 4): ein verjüngter Rundturm aus Bruchstein mit vier Geschossen,
+/// Glockenstube (die Totenglocke hängt im offenen Bogen) und Laternenraum mit Galerie; an seinen Fuß
+/// ist eine Galeone gebaut, deren Rumpf die Schankstube bildet – Vorbau mit Tür, Laternen und
+/// Schild. Fußpunkt = Tür.
+pub fn lighthouse_tavern() -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    let stone = r.mat(mat(0x4E4A56).pat(Pat::Bricks(7.0)).spec(15));
+    let stone_d = r.mat(mat(0x35313C).pat(Pat::Bricks(6.0)));
+    let trim = r.mat(mat(0x5E5866).pat(Pat::Grain).spec(25));
+    let lamp = r.mat(mat(0xFFE6A8).glow(2.6).bias(0.5).soft());
+    let roof = r.mat(mat(0x2A2630).pat(Pat::Scales(4.0)).spec(40));
+    let dark = r.mat(mat(0x22180F).pat(Pat::Planks(6.0)).spec(25));
+    r.part();
+    // ---- Turm (links hinter der Galeone)
+    let (tx, ty) = (-46.0, -30.0);
+    r.cyl(v(tx, ty, 0.0), 28.0, 28.0, 12.0, stone_d);
+    let mut z = 12.0;
+    let mut rad = 23.0;
+    for k in 0..4 {
+        let h = 44.0;
+        r.cyl(v(tx, ty, z), rad, rad, h, stone);
+        r.cyl(v(tx, ty, z + h - 2.0), rad + 2.4, rad + 2.4, 3.2, trim);
+        // je Geschoss zwei Fenster, eins erleuchtet
+        for (a, lit) in [(0.35f32, k % 2 == 0), (-0.55, k % 2 == 1)] {
+            let (fx, fy) = (tx + a.sin() * rad, ty + a.cos() * rad);
+            r.cube(v(fx, fy + 0.5, z + 22.0), v(3.2, 1.0, 6.0), if lit { m.glass } else { m.soot });
+            r.cube(v(fx, fy + 1.0, z + 29.0), v(4.0, 0.8, 1.2), trim);
+        }
+        z += h;
+        rad -= 2.0;
+    }
+    // Glockenstube: vier Pfeiler, darin die Glocke
+    let zb = z;
+    for k in 0..4 {
+        let a = k as f32 * std::f32::consts::FRAC_PI_2 + 0.785;
+        r.cube(v(tx + a.cos() * (rad - 2.0), ty + a.sin() * (rad - 2.0), zb + 14.0), v(3.0, 3.0, 14.0), stone);
+    }
+    r.cyl(v(tx, ty, zb + 27.0), rad + 1.0, rad + 1.0, 4.0, trim);
+    r.clip(zb + 8.0, f32::MAX);
+    r.ell(v(tx, ty, zb + 20.0), v(8.0, 8.0, 11.0), m.brass);
+    r.noclip();
+    r.cyl(v(tx, ty, zb + 8.0), 9.5, 9.5, 1.6, m.brass);
+    r.tube(&[v(tx, ty, zb + 28.0), v(tx, ty, zb + 22.0)], 0.8, 0.8, m.iron);
+    // Laternenraum mit Galerie und Kuppel
+    let zl = zb + 31.0;
+    r.cyl(v(tx, ty, zl), rad + 5.0, rad + 5.0, 3.0, trim);
+    for k in 0..16 {
+        let a = k as f32 * std::f32::consts::PI / 8.0;
+        r.cube(v(tx + a.cos() * (rad + 4.0), ty + a.sin() * (rad + 4.0), zl + 6.0), v(0.7, 0.7, 4.0), m.iron);
+    }
+    r.cyl(v(tx, ty, zl + 3.0), rad - 4.0, rad - 4.0, 18.0, lamp);
+    for k in 0..6 {
+        let a = k as f32 * std::f32::consts::PI / 3.0;
+        r.cube(v(tx + a.cos() * (rad - 4.0), ty + a.sin() * (rad - 4.0), zl + 12.0), v(0.9, 0.9, 9.0), m.iron);
+    }
+    r.ell(v(tx, ty, zl + 21.0), v(rad - 2.0, rad - 2.0, 10.0), roof);
+    r.spike(v(tx, ty, zl + 29.0), v(tx, ty, zl + 40.0), 1.6, m.iron);
+    // ---- Galeone am Fuß des Turms (Schankstube): kieloben, Plankengänge, Steven, Bullaugen
+    let (l, b, h, cx0, cy0) = (78.0, 34.0, 50.0, 16.0, -18.0);
+    r.part();
+    r.clip(0.0, f32::MAX);
+    r.ell(v(cx0, cy0, 0.0), v(l, b, h), dark);
+    r.noclip();
+    for k in 0..4 {
+        let t = 0.2 + k as f32 * 0.2;
+        let zz = h * t;
+        let rr = (1.0 - t * t).sqrt();
+        let pts: Vec<V3> = (0..=12)
+            .map(|i| {
+                let u = -1.0 + i as f32 / 6.0;
+                let w = (1.0 - u * u).max(0.0).sqrt();
+                v(cx0 + u * l * rr * 0.98, cy0 + b * rr * w + 0.6, zz)
+            })
+            .collect();
+        r.tube(&pts, if k == 1 { 1.6 } else { 0.8 }, if k == 1 { 1.6 } else { 0.8 }, if k == 1 { m.wood } else { m.hull });
+    }
+    r.tube(&[v(cx0 - l + 20.0, cy0, h - 3.0), v(cx0, cy0, h + 3.0), v(cx0 + l - 20.0, cy0, h - 3.0)], 3.2, 3.2, m.wood);
+    r.tube(&[v(cx0 + l + 8.0, cy0, 2.0), v(cx0 + l + 3.0, cy0, 34.0), v(cx0 + l - 20.0, cy0, h - 3.0)], 3.8, 3.0, m.wood);
+    r.cube_rot(v(cx0 + l - 2.0, cy0, h + 8.0), v(10.0, 2.0, 13.0), 0.35, 0.0, m.wood);
+    for (x, zz) in [(cx0 - 50.0, 26.0), (cx0 - 26.0, 32.0), (cx0 + 30.0, 30.0), (cx0 + 56.0, 20.0)] {
+        let u = (x - cx0) / l;
+        let rr = (1.0 - (zz / h).powi(2)).sqrt();
+        let fy = cy0 + b * rr * (1.0 - u * u / (rr * rr)).max(0.0).sqrt() + 0.4;
+        r.ell(v(x, fy, zz), v(3.6, 1.0, 3.6), m.brass);
+        r.ell(v(x, fy + 0.6, zz), v(2.5, 0.8, 2.5), m.glass);
+    }
+    // Vorbau mit Tür (am Fußpunkt), Laternen, Schild
+    let y = 22.0;
+    r.cube(v(0.0, 13.0, 17.0), v(13.0, 2.0, 17.0), m.soot);
+    r.cube(v(0.0, 14.5, 16.0), v(11.0, 0.8, 15.5), m.plank);
+    r.dot(v(7.0, 15.6, 15.0), 0xC9A04A, 0.0, 1);
+    for sx in [-16.0f32, 16.0] {
+        r.cube(v(sx, y, 19.0), v(2.4, 2.4, 19.0), m.wood);
+    }
+    r.cube(v(0.0, y, 39.0), v(20.0, 3.0, 2.2), m.wood);
+    r.cube_rot(v(0.0, y + 3.0, 43.0), v(22.0, 8.0, 1.2), -0.32, 0.0, m.plank);
+    r.cube(v(0.0, y + 6.0, 1.0), v(15.0, 5.0, 1.0), m.pale);
+    for sx in [-21.0f32, 21.0] {
+        lantern(&mut r, &m, v(sx, y + 2.0, 36.0));
+    }
+    r.tube(&[v(20.0, y + 1.0, 41.0), v(36.0, y + 1.0, 41.0)], 0.7, 0.7, m.iron);
+    r.cube(v(32.0, y + 1.2, 33.0), v(6.0, 0.8, 5.0), m.pale);
+    r.dot(v(32.0, y + 2.2, 34.0), 0xD8B060, 0.6, 2);
+    barnacles(&mut r, -60.0, 90.0, cy0 + b + 0.6, 1.0, 14.0, 6);
+    prop("lighthouseTavern", &r, 300, 360, 40)
+        .shadow(110.0, 24.0)
+        .boxc(96.0, 48.0)
+        .light(tx, ty + 20.0, zl + 12.0, 420.0, [1.8, 1.3, 0.7], 0.12)
+        .overhead(270)
+}
+
+/// Holzbrücke über einen Bach oder Priel (West–Ost, Länge 2 × `half`, Deckbreite 2 × `hw`, Bogen
+/// `h`): gewölbtes Bohlendeck, Geländer mit Pfosten, zwei Bogenbalken darunter, Pfähle an den
+/// Enden, eine Laterne. Fußpunkt = Mitte der Südkante (Uferhöhe). Das Deck folgt
+/// `structures::bridge_z` – wie die begehbare Brücke in der Welt.
+fn bridge_rig(half: f32, h: f32, hw: f32) -> Rig {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    let z = |x: f32| crate::structures::bridge_z(x / half, h);
+    let yc = -hw;
+    r.part();
+    let seg = 6.0;
+    let n = (2.0 * half / seg).round() as i32;
+    for k in 0..n {
+        let xa = -half + k as f32 * seg;
+        let xb = xa + seg;
+        let (za, zb) = (z(xa), z(xb));
+        let (xm, zm) = ((xa + xb) * 0.5, (za + zb) * 0.5);
+        let f = v(xb - xa, 0.0, zb - za);
+        let hl = seg * 0.5 + 0.4;
+        r.cube_dir(v(xm, yc, zm - 1.6), f, v(hw - 1.0, hl, 1.6), m.plank);
+        for sy in [-1.0f32, 1.0] {
+            // Bogenbalken unter dem Deck, Handlauf oben
+            r.cube_dir(v(xm, yc + sy * (hw - 5.0), zm - 6.0), f, v(2.0, hl, 3.0), m.wood);
+            r.cube_dir(v(xm, yc + sy * (hw - 1.5), zm + 12.0), f, v(1.2, hl + 0.1, 1.0), m.wood);
+            r.cube_dir(v(xm, yc + sy * (hw - 1.5), zm + 6.0), f, v(0.7, hl + 0.1, 0.6), m.pale);
+        }
+    }
+    let np = (2.0 * half / 16.0).round() as i32;
+    for k in 0..=np {
+        let x = -half + 2.0 * half * k as f32 / np as f32;
+        let zt = z(x);
+        for sy in [-1.0f32, 1.0] {
+            r.cube(v(x, yc + sy * (hw - 1.5), zt + 6.0), v(1.4, 1.4, 6.5), m.wood);
+        }
+    }
+    // Pfähle an den Enden bis ins Wasser, Seepocken
+    for sx in [-1.0f32, 1.0] {
+        for sy in [-1.0f32, 1.0] {
+            r.cube(v(sx * (half - 3.0), yc + sy * (hw - 3.0), -6.0), v(2.6, 2.6, 9.0), m.pale);
+        }
+    }
+    lantern(&mut r, &m, v(-half + 4.0, -1.0, z(-half + 4.0) + 20.0));
+    r.tube(&[v(-half + 4.0, -1.5, z(-half + 4.0) + 12.0), v(-half + 4.0, -1.5, z(-half + 4.0) + 26.0)], 0.6, 0.6, m.iron);
+    barnacles(&mut r, -half, half, 0.4, -4.0, 4.0, 3);
+    r
+}
+
+pub fn foot_bridge(half: f32, h: f32, hw: f32) -> PropArt {
+    let r = bridge_rig(half, h, hw);
+    let z = |x: f32| crate::structures::bridge_z(x / half, h);
+    let (w, hh) = ((2.0 * half + 30.0) as i32, (2.0 * hw + h + 70.0) as i32);
+    prop(&format!("footBridge{}", half as i32), &r, w, hh, 14).light(-half + 4.0, -1.0, z(-half + 4.0) + 16.0, 110.0, [1.3, 0.8, 0.4], 0.25)
+}
+
+/// Dieselbe Holzbrücke Nord–Süd (über einen Priel quer zum Damm): um 90° gedreht, Fußpunkt am
+/// Nordende – so wird sie vor den Figuren auf dem Deck gezeichnet (die werden angehoben).
+pub fn foot_bridge_ns(half: f32, h: f32, hw: f32) -> PropArt {
+    let mut r = bridge_rig(half, h, hw);
+    r.rotate(2, PI * 0.5, v(0.0, 0.0, 0.0));
+    r.shift(v(-hw, half, 0.0));
+    let (w, hh) = ((2.0 * hw + 60.0) as i32, (2.0 * half + h + 90.0) as i32);
+    let foot = (2.0 * half + 30.0) as i32;
+    prop(&format!("footBridgeNS{}", half as i32), &r, w, hh, foot)
+}
+

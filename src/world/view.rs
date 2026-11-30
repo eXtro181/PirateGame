@@ -517,7 +517,7 @@ impl WorldView {
         for wf in &w.waterfalls {
             let x0 = wf.x;
             let wwid = (wf.w * TS) as f32;
-            if x0 > vx + vw + 50.0 || x0 + wwid + 50.0 < vx || wf.src > vy + vh + 100.0 || wf.bot + wf.deep + 60.0 < vy {
+            if x0 + wf.bend.min(0.0) > vx + vw + 50.0 || x0 + wwid + wf.bend.max(0.0) + 50.0 < vx || wf.src > vy + vh + 100.0 || wf.bot + wf.deep + 60.0 < vy {
                 continue;
             }
             if wf.deep > 0.0 {
@@ -526,8 +526,10 @@ impl WorldView {
             }
             let q = |x: f32, y: f32, w: f32, h: f32, c: [u8; 4]| crate::gfx::Frame::quad_rect(x, y, w, h, c, modes::SOLID, 0);
             // Kaskade über den Naturhang: das Wasser tritt an der Kante über und folgt dem Hang in
-            // Stufen (Schaumbänder), halb durchsichtig, damit der Hang durchscheint; Lichter ziehen abwärts
+            // Stufen (Schaumbänder), halb durchsichtig, damit der Hang durchscheint; Lichter ziehen abwärts.
+            // Mit `bend` folgt der ganze Fall einer S-Kurve zum versetzten Fuß.
             let h = wf.bot - wf.top;
+            let sx = |y: f32| fall_bend(wf, y);
             let n = (wwid / 3.0) as i32;
             for k in 0..n {
                 let u = k as f32 / (n - 1).max(1) as f32;
@@ -536,10 +538,11 @@ impl WorldView {
                 let xx = x0 + 1.5 + u * (wwid - 4.5) + (t * 1.3 + k as f32 * 0.8).sin() * 0.6;
                 let a = (165.0 * (1.0 - edge * 0.5)) as u8;
                 let col = if k % 3 == 0 { [200, 236, 248, a] } else { [92, 164, 188, a] };
-                frame.over(q(xx, wf.top, 3.0, h, col), false);
+                fall_strip(frame, wf, xx, wf.top, wf.bot, 3.0, col);
                 for j in 0..2 {
                     let f = (t * (1.05 + (k % 4) as f32 * 0.13) + k as f32 * 0.37 + j as f32 * 0.5).fract();
-                    frame.over(q(xx, wf.top + f * h, 3.0, 7.0 + f * 12.0, [236, 250, 255, (210.0 * (1.0 - f * 0.45)) as u8]), false);
+                    let y = wf.top + f * h;
+                    frame.over(q(xx + sx(y), y, 3.0, 7.0 + f * 12.0, [236, 250, 255, (210.0 * (1.0 - f * 0.45)) as u8]), false);
                 }
             }
             // Schaumstufen den Hang hinab, jede ein wenig anders
@@ -548,21 +551,23 @@ impl WorldView {
                 let y = wf.top + (st as f32 + 0.6) / steps as f32 * h;
                 let wob = (t * 2.4 + st as f32 * 1.7).sin() * 1.2;
                 let inset = ((st * 5) % 3) as f32 * 2.0;
-                frame.over(q(x0 + 1.0 + inset, y + wob, wwid - 2.0 - inset * 2.0, 3.0, [236, 250, 255, 195]), false);
-                frame.over(q(x0 + 3.0 + inset, y + wob + 3.0, wwid - 6.0 - inset * 2.0, 2.0, [180, 226, 242, 120]), false);
-                frame.glow(x0 + (st as f32 * 0.37).fract() * wwid, y + wob, 8.0, [220, 245, 255, 60]);
+                let bx = x0 + sx(y);
+                frame.over(q(bx + 1.0 + inset, y + wob, wwid - 2.0 - inset * 2.0, 3.0, [236, 250, 255, 195]), false);
+                frame.over(q(bx + 3.0 + inset, y + wob + 3.0, wwid - 6.0 - inset * 2.0, 2.0, [180, 226, 242, 120]), false);
+                frame.glow(bx + (st as f32 * 0.37).fract() * wwid, y + wob, 8.0, [220, 245, 255, 60]);
             }
             // Kante oben: der Bach tritt schäumend über
             frame.over(q(x0, wf.top - 3.0, wwid, 5.0, [236, 250, 255, 225]), false);
             // Spritzer an den Seiten, Gischt und Nebel am Fuß
             for k in 0..6 {
                 let f = (t * 0.9 + k as f32 * 0.17).fract();
+                let y = wf.top + f * h;
                 let side = if k % 2 == 0 { x0 - 2.0 } else { x0 + wwid + 2.0 };
-                frame.glow(side + (t * 3.0 + k as f32).sin() * 2.0, wf.top + f * h, 2.5, [230, 248, 255, (150.0 * (1.0 - f)) as u8]);
+                frame.glow(side + sx(y) + (t * 3.0 + k as f32).sin() * 2.0, y, 2.5, [230, 248, 255, (150.0 * (1.0 - f)) as u8]);
             }
             for k in 0..10 {
                 let a = t * 2.0 + k as f32;
-                frame.glow(x0 + wwid * (k as f32 / 10.0) + a.sin() * 6.0, wf.bot + 8.0 + (a * 1.3).cos() * 4.0, 16.0, [220, 250, 255, 90]);
+                frame.glow(x0 + wf.bend + wwid * (k as f32 / 10.0) + a.sin() * 6.0, wf.bot + 8.0 + (a * 1.3).cos() * 4.0, 16.0, [220, 250, 255, 90]);
             }
             // Quelle: das Wasser quillt aus dem Felsteich (sanfte Ringe)
             if wf.src < wf.top - 5.0 * TS as f32 {
@@ -576,7 +581,7 @@ impl WorldView {
             let sun = (frame.g.sun_col[0] * 0.3 + frame.g.sun_col[1] * 0.59 + frame.g.sun_col[2] * 0.11) * (1.0 - frame.g.fx6[0] * 0.8) * (1.0 - frame.g.fx3[1]);
             if sun > 0.12 {
                 let k = ((sun - 0.12) * 2.2).min(1.0);
-                let (cx, cy) = (x0 + wwid / 2.0, wf.bot + 14.0);
+                let (cx, cy) = (x0 + wf.bend + wwid / 2.0, wf.bot + 14.0);
                 let r0 = wwid * 0.7 + 18.0;
                 let bands: [[u8; 3]; 6] = [[255, 70, 60], [255, 160, 60], [250, 240, 90], [90, 230, 110], [80, 140, 255], [170, 90, 230]];
                 for (bi, c) in bands.iter().enumerate() {
@@ -589,7 +594,7 @@ impl WorldView {
                     }
                 }
             }
-            frame.light(LightDef { x: x0 + wwid / 2.0, y: wf.bot + 20.0, z: 20.0, r: 120.0, col: [0.3, 0.6, 0.7], flicker: 0.0 });
+            frame.light(LightDef { x: x0 + wf.bend + wwid / 2.0, y: wf.bot + 20.0, z: 20.0, r: 120.0, col: [0.3, 0.6, 0.7], flicker: 0.0 });
         }
         self.draw_prolog_dark(w, frame);
     }
@@ -608,12 +613,13 @@ impl WorldView {
         for k in 0..(wwid as i32 / 3) {
             let xx = x0 + 3.0 + k as f32 * 3.0 * (wwid - 6.0) / wwid + (t * 1.7 + k as f32).sin() * 0.8;
             let bright = k % 3 == 0;
-            frame.over(q(xx, wf.top - 4.0, 3.0, h + 4.0, if bright { [228, 244, 250, 230] } else { [120, 190, 208, 205] }), false);
+            fall_strip(frame, wf, xx, wf.top - 4.0, wf.bot, 3.0, if bright { [228, 244, 250, 230] } else { [120, 190, 208, 205] });
+            // unter dem Fuß (dort hat die Biegung ihr Ende) senkrecht weiter ins Dunkel
             for s in 0..segs {
                 let f0 = s as f32 / segs as f32;
                 let a = ((1.0 - f0).powf(1.6) * if bright { 170.0 } else { 140.0 }) as u8;
                 let y = wf.bot + f0 * wf.deep;
-                frame.over(q(xx, y, 3.0, wf.deep / segs as f32 + 1.0, [90, 140, 160, a]), false);
+                frame.over(q(xx + wf.bend, y, 3.0, wf.deep / segs as f32 + 1.0, [90, 140, 160, a]), false);
             }
         }
         // fallende Wasserballen: zeigen die Geschwindigkeit
@@ -622,7 +628,7 @@ impl WorldView {
             let f = (t * (0.55 + (k % 5) as f32 * 0.07) + k as f32 * 0.137).fract();
             let y = wf.top + f * total;
             let a = if y > wf.bot { ((1.0 - (y - wf.bot) / wf.deep) * 200.0).max(0.0) as u8 } else { 235 };
-            frame.over(q(x0 + lane.min(wwid - 8.0), y, 6.0, 18.0 + f * 26.0, [235, 248, 255, a]), false);
+            frame.over(q(x0 + fall_bend(wf, y) + lane.min(wwid - 8.0), y, 6.0, 18.0 + f * 26.0, [235, 248, 255, a]), false);
         }
         // Gischt und Kantenschaum oben
         frame.over(q(x0 + 1.0, wf.top - 5.0, wwid - 2.0, 6.0, [236, 250, 255, 230]), false);
@@ -634,10 +640,10 @@ impl WorldView {
         for k in 0..14 {
             let a = t * 0.6 + k as f32 * 0.9;
             let rise = (t * 0.25 + k as f32 * 0.071).fract();
-            let (x, y) = (x0 + wwid * 0.5 + a.sin() * (wwid * 0.4 + 60.0 * rise), wf.bot + 30.0 - rise * 160.0);
+            let (x, y) = (x0 + wf.bend + wwid * 0.5 + a.sin() * (wwid * 0.4 + 60.0 * rise), wf.bot + 30.0 - rise * 160.0);
             frame.glow(x, y, 40.0 + rise * 50.0, [170, 196, 210, (70.0 * (1.0 - rise)) as u8]);
         }
-        frame.light(LightDef { x: x0 + wwid / 2.0, y: wf.bot - 40.0, z: 60.0, r: 260.0, col: [0.25, 0.45, 0.55], flicker: 0.0 });
+        frame.light(LightDef { x: x0 + wf.bend + wwid / 2.0, y: wf.bot - 40.0, z: 60.0, r: 260.0, col: [0.25, 0.45, 0.55], flicker: 0.0 });
         frame.light(LightDef { x: x0 + wwid / 2.0, y: wf.top + 10.0, z: 30.0, r: 140.0, col: [0.4, 0.6, 0.7], flicker: 0.0 });
     }
 
@@ -815,5 +821,29 @@ impl WorldView {
             let dx = if p.flip { -o[0] } else { o[0] };
             frame.light(LightDef { x: p.x + dx, y: p.y, z: o[2] + lvl, r: o[3], col, flicker: flick });
         }
+    }
+}
+
+/// Seitlicher Versatz eines Wasserfalls auf Höhe `y`: an der Kante 0, am Fuß `bend`, dazwischen
+/// eine S-Kurve (das Wasser folgt dem Fels, statt senkrecht zu stürzen)
+fn fall_bend(wf: &crate::world::Waterfall, y: f32) -> f32 {
+    if wf.bend == 0.0 {
+        return 0.0;
+    }
+    let v = ((y - wf.top) / (wf.bot - wf.top).max(1.0)).clamp(0.0, 1.0);
+    wf.bend * v * v * (3.0 - 2.0 * v)
+}
+
+/// Ein Wasserstreifen von `y0` bis `y1`, der der Biegung des Falls folgt: gerade ein Rechteck,
+/// gebogen eine Kette gescherter Stücke (ohne Treppenstufen)
+fn fall_strip(frame: &mut Frame, wf: &crate::world::Waterfall, x: f32, y0: f32, y1: f32, w: f32, col: [u8; 4]) {
+    let n = if wf.bend == 0.0 { 1 } else { 8 };
+    for j in 0..n {
+        let (a, b) = (y0 + (y1 - y0) * j as f32 / n as f32, y0 + (y1 - y0) * (j + 1) as f32 / n as f32);
+        let (sa, sb) = (fall_bend(wf, a), fall_bend(wf, b));
+        let mut q = crate::gfx::Frame::quad_rect(x + sa, a, w, b - a + 0.5, col, modes::SOLID, 0);
+        q.p[2][0] += sb - sa;
+        q.p[3][0] += sb - sa;
+        frame.over(q, false);
     }
 }

@@ -1,10 +1,11 @@
-//! Ende des Prologs am großen Wasserfall. Nach dem Sieg über die Riesige Meeresspinne erzählt ihr Geist,
-//! die Weberin, ihre Geschichte; dann erscheint der Sarg, man legt sich hinein, sie schiebt den
-//! Deckel zu und ruft die Arme; nach einer Niederlage wickelt
-//! die Spinne den Leichnam in einen weißen Kokon, schleift ihn an einem Faden bis zum Sarg, legt
-//! ihn mit den Beinen hinein, schließt den Deckel und krabbelt selbst kopfüber die Klippe hinab in
-//! die Tiefe. Erst dann schlängeln sich zwei riesige Arme aus der schwarzen Tiefe die Klippe
-//! herauf, umschlingen den Sarg und ziehen ihn langsam hinab – man erwacht im Sarg am Galgenstrand.
+//! Ende des Prologs am Sarg auf der Plattform über dem Abgrund. Nach dem Sieg über die Riesige
+//! Meeresspinne erzählt ihr Geist, die Weberin, ihre Geschichte; dann erscheint der Sarg, man legt
+//! sich hinein, sie schiebt den Deckel zu und ruft die Arme; nach einer Niederlage wickelt die
+//! Spinne den Leichnam in einen weißen Kokon, schleift ihn an einem Faden über den Laufsteg bis zum
+//! Sarg, legt ihn mit den Beinen hinein, schließt den Deckel und krabbelt selbst kopfüber über die
+//! Kante der Plattform hinab in die Tiefe. Erst dann schlängeln sich zwei riesige Arme aus dem
+//! Abgrund herauf, umschlingen den Sarg und ziehen ihn langsam hinab – man erwacht im Sarg am
+//! Galgenstrand.
 
 use super::boss::*;
 use super::fx::*;
@@ -21,7 +22,7 @@ const WEAVER_PAGES: [&str; 6] = [
     "Dann fischte Malakor, der Ertrunkene König, das Spiegelbild des Mondes aus der See und kettete es in den Bauch seines Holländers. Seitdem steht das Meer still.",
     "Die Letzte Flut kommt nicht mehr. Die See spuckt ihre Toten wieder aus, und ich wurde, was du erschlagen hast: eine Spinne, die Särge füllt und wartet.",
     "Auch du bist ein Ertrunkener. Hinüber kannst du nicht, solange der Mond gefangen ist – aber du kannst kämpfen. Vier Könige halten Malakors Ketten.",
-    "Geh hinab in die Bucht zum Anleger. Dort wartet der Fährmann mit deinem Sarg. Ich decke dich zu und rufe die Arme der Tiefe – sie tragen dich zur Galgenfeste.",
+    "Leg dich in den Sarg auf dem Steg über dem Abgrund. Ich decke dich zu und rufe die Arme der Tiefe – sie tragen dich zur Galgenfeste.",
 ];
 /// Die drei Gaben der Weberin (Gegenstand, Wahl im Dialog)
 const WEAVER_GIFTS: [(&str, &str); 3] = [
@@ -53,7 +54,7 @@ const REVEAL_DUR: f32 = 1.7;
 const REVEAL_LIT: [f32; 2] = [0.6, 0.95];
 /// Niederlage mit langem Schleifweg (vom Galgenweg bis zum Sarg): ab dieser Länge (px) springt die
 /// Sequenz im Schwarz auf einen Punkt so weit (px) vor dem Sarg
-const HOP_LEN: f32 = 1000.0;
+const HOP_LEN: f32 = 1300.0;
 const HOP_NEAR: f32 = 460.0;
 
 /// Zeitplan einer Sarg-Sequenz (Sekunden ab Beginn).
@@ -127,19 +128,33 @@ struct Drag {
 }
 
 impl Drag {
-    fn new(p0: (f32, f32), c: (f32, f32)) -> Drag {
-        let side = if p0.0 <= c.0 { 1.0 } else { -1.0 };
+    /// `route` = Laufsteg über dem Abgrund (Kopf am Rand, Fuß auf der Plattform): liegt der Leichnam
+    /// nördlich davon, führt der Weg über den Steg statt quer über die Tiefe
+    fn new(p0: (f32, f32), c: (f32, f32), route: &[(f32, f32)]) -> Drag {
+        let dist = |a: (f32, f32), b: (f32, f32)| (b.0 - a.0).hypot(b.1 - a.1);
+        let mut steg: Vec<(f32, f32)> = match route {
+            [head, foot] if p0.1 < foot.1 - 20.0 => {
+                let on_walk = (p0.0 - head.0).abs() < 70.0 && p0.1 > head.1 - 10.0;
+                if on_walk { vec![*foot] } else { vec![*head, *foot] }
+            }
+            _ => vec![],
+        };
+        while steg.first().is_some_and(|q| dist(p0, *q) < SPIDER_REACH + 20.0) {
+            steg.remove(0);
+        }
+        let from = steg.last().copied().unwrap_or(p0);
+        let side = if from.0 <= c.0 { 1.0 } else { -1.0 };
         let run_y = c.1 - RUN_Y;
         let w1 = (c.0 - side * 150.0, run_y);
         let s3 = (c.0 + side * SPIDER_REACH, run_y);
-        let dist = |a: (f32, f32), b: (f32, f32)| (b.0 - a.0).hypot(b.1 - a.1);
         // liegt der Leichnam schon auf der Querbahn vor dem Sarg, geht es gerade weiter
-        let on_run = (p0.1 - run_y).abs() < 60.0 && (p0.0 - c.0) * side < -10.0 && (p0.0 - w1.0) * side > 0.0;
-        let via = !on_run && dist(p0, w1) > SPIDER_REACH + 20.0;
-        let first = if via { w1 } else { s3 };
+        let on_run = steg.is_empty() && (p0.1 - run_y).abs() < 60.0 && (p0.0 - c.0) * side < -10.0 && (p0.0 - w1.0) * side > 0.0;
+        let via = !on_run && dist(from, w1) > SPIDER_REACH + 20.0;
+        let first = steg.first().copied().unwrap_or(if via { w1 } else { s3 });
         let d = dist(p0, first).max(1.0);
         let tgt = (p0.0 + (first.0 - p0.0) / d * SPIDER_REACH, p0.1 + (first.1 - p0.1) / d * SPIDER_REACH);
         let mut pts = vec![p0, tgt];
+        pts.extend(steg);
         if via {
             pts.push(w1);
         }
@@ -250,11 +265,9 @@ impl Game {
         let (cx, cy) = self.world.prolog_coffin;
         let si = self.bosses.iter().position(|b| b.key == "spider");
         let spider = si.filter(|&i| !self.bosses[i].dead());
-        // der Sarg steht am Anleger der Bucht: ist er weit fort, holt die See den Leichnam ohne
-        // Umweg (abblenden, im Sarg am Galgenstrand erwachen)
-        let far = (cx - self.player.a.x).hypot(cy - self.player.a.y) > 900.0;
-        if cx == 0.0 || (defeat && (spider.is_none() || far)) {
+        if cx == 0.0 || (defeat && spider.is_none()) {
             // ohne Sarg bzw. ohne Spinne: der alte Weg (abblenden, im Sarg am Galgenstrand erwachen)
+            bevy::log::info!("Prolog: Sarg-Ende ohne Sequenz (Sarg bei {cx:.0}, Spinne {si:?})");
             if defeat {
                 self.death_t = Some(0.0);
             } else {
@@ -265,6 +278,11 @@ impl Game {
         self.lock = None;
         self.fx.marks.clear();
         self.shots.clear();
+        // in den Abgrund gestürzt: die Spinne holt den Leichnam vom letzten sicheren Platz
+        let ts = TS as f32;
+        if defeat && self.world.g((self.player.a.x / ts) as i32, (self.player.a.y / ts) as i32) == Mat::Abyss {
+            (self.player.a.x, self.player.a.y) = self.last_safe;
+        }
         let (x0, y0) = (self.player.a.x, self.player.a.y);
         let (mut sx, mut sy, mut c) = (0.0, 0.0, 0.0);
         let a;
@@ -293,7 +311,7 @@ impl Game {
             b.climb = 0.0;
             (sx, sy) = (b.a.x, b.a.y);
             // sie stellt sich auf die Seite der Leiche, die zum Sarg weist, und schleift sie dann
-            let dr = Drag::new((x0, y0), (cx, cy));
+            let dr = Drag::new((x0, y0), (cx, cy), &self.world.prolog_walkway);
             let (tx, ty) = dr.pts[1];
             a = ((sx - tx).hypot(sy - ty) / 150.0).clamp(0.3, 3.5);
             c = ((dr.len() - SPIDER_REACH).max(0.0) / DRAG_SPEED).clamp(0.8, 7.0);
@@ -507,7 +525,7 @@ impl Game {
             Some((cx, cy + 110.0))
         } else if defeat {
             let s = sp.unwrap_or(s0);
-            let dr = Drag::new(p0, (cx, cy));
+            let dr = Drag::new(p0, (cx, cy), &self.world.prolog_walkway);
             if t < p.carry {
                 Some(((p0.0 + s.0) * 0.5, (p0.1 + s.1) * 0.5 - 20.0))
             } else if t < p.lay {
@@ -527,7 +545,7 @@ impl Game {
         };
         // langer Schleifweg: kurz nach dem Losschleifen wird es schwarz (Sprung nah an den Sarg,
         // `coffin_hop_at`), danach blendet es wieder auf
-        let long = defeat && Drag::new(p0, c0).len() > HOP_LEN;
+        let long = defeat && self.drag_hop(p0);
         let hop_out = if long { smooth(part(t, p.carry + 0.35, p.carry + 0.95)) } else { 0.0 };
         let hop_in = (self.coffin_hop / 0.7).clamp(0.0, 1.0);
         self.ui.fade = (0.8 * smooth(part(t, p.pull + PULL_DUR - 1.9, p.pull + PULL_DUR))).max(hop_out).max(hop_in);
@@ -542,23 +560,44 @@ impl Game {
             return None;
         }
         let c0 = self.world.prolog_coffin;
-        if Drag::new(p0, c0).len() <= HOP_LEN {
+        if !self.drag_hop(p0) {
             return None;
         }
         let m = plan(true, a, c).carry + 1.0;
         if !(t0 < m && t >= m) {
             return None;
         }
-        let (dx, dy) = (c0.0 - p0.0, c0.1 - p0.1);
-        let d = dx.hypot(dy).max(1.0);
-        let np = (c0.0 - dx / d * HOP_NEAR, c0.1 - dy / d * HOP_NEAR);
-        let c2 = ((Drag::new(np, c0).len() - SPIDER_REACH).max(0.0) / DRAG_SPEED).clamp(0.8, 7.0);
+        // auf dem Schleifweg (über den Laufsteg) nah an den Sarg; jenseits des Abgrunds an den Stegkopf
+        let dr = Drag::new(p0, c0, &self.world.prolog_walkway);
+        let np = if self.drag_cut_off(p0) {
+            self.world.prolog_walkway[0]
+        } else if self.world.prolog_walkway.is_empty() {
+            let (dx, dy) = (c0.0 - p0.0, c0.1 - p0.1);
+            let d = dx.hypot(dy).max(1.0);
+            (c0.0 - dx / d * HOP_NEAR, c0.1 - dy / d * HOP_NEAR)
+        } else {
+            dr.at(dr.len() - HOP_NEAR).0
+        };
+        let c2 = ((Drag::new(np, c0, &self.world.prolog_walkway).len() - SPIDER_REACH).max(0.0) / DRAG_SPEED).clamp(0.8, 7.0);
         self.coffin_hop = 0.7;
         bevy::log::info!("Prolog: der Kokon ist weit vom Sarg – Sprung auf {HOP_NEAR} px heran");
         self.player.a.x = np.0;
         self.player.a.y = np.1;
         self.cam_f = np;
         Some((plan(true, a, c2).carry, np.0, np.1, c2))
+    }
+
+    /// Liegt der Leichnam jenseits des Abgrunds (südlich des Stegfußes, nicht auf der Plattform)?
+    /// Dann gibt es keinen Weg zum Sarg, nur den Sprung im Schwarz.
+    fn drag_cut_off(&self, p0: (f32, f32)) -> bool {
+        let (Some(&(_, fy)), Some((x0, y0, x1, y1))) = (self.world.prolog_walkway.get(1), self.world.prolog_plat) else { return false };
+        let on_plat = p0.0 > x0 - 8.0 && p0.0 < x1 + 8.0 && p0.1 > y0 - 40.0 && p0.1 < y1 + 8.0;
+        p0.1 >= fy - 20.0 && !on_plat
+    }
+
+    /// Wird der Schleifweg im Schwarz abgekürzt (zu lang oder jenseits des Abgrunds)?
+    fn drag_hop(&self, p0: (f32, f32)) -> bool {
+        self.drag_cut_off(p0) || Drag::new(p0, self.world.prolog_coffin, &self.world.prolog_walkway).len() > HOP_LEN
     }
 
     /// Niederlage: die Spinne kommt, spinnt den Leichnam ein, schleift den Kokon an einem Faden zum
@@ -568,7 +607,7 @@ impl Game {
         let crossed = |m: f32| t0 < m && t >= m;
         let Some(si) = self.bosses.iter().position(|b| b.key == "spider") else { return };
         let (cx, cy) = self.world.prolog_coffin;
-        let dr = Drag::new(p0, (cx, cy));
+        let dr = Drag::new(p0, (cx, cy), &self.world.prolog_walkway);
         let tgt = dr.pts[1];
         // vom Leichnam zur Spinne
         let dir = ((tgt.0 - p0.0) / SPIDER_REACH, (tgt.1 - p0.1) / SPIDER_REACH);
@@ -577,7 +616,12 @@ impl Game {
         // erst am Kopfende vorbei, dann zur Kante
         let l1 = (cx - 130.0, cy - 70.0);
         let ex = cx - 140.0;
-        let edge = (ex, self.world.prolog_edge_near(ex).map(|e| e.1).unwrap_or(cy + 70.0) - 6.0);
+        // auf der Plattform über dem Abgrund: über deren Westkante hinab, sonst über die Klippenkante
+        let edge = match self.world.prolog_plat {
+            Some((x0, ..)) => (x0 - 4.0, cy - 76.0),
+            None => (ex, self.world.prolog_edge_near(ex).map(|e| e.1).unwrap_or(cy + 70.0) - 6.0),
+        };
+        let fall = if self.world.prolog_plat.is_some() { 250.0 } else { 380.0 };
         let at = t * 8.0;
         let b = &mut self.bosses[si];
         b.cine = true;
@@ -589,7 +633,7 @@ impl Game {
             b.climb = 2.0 + smooth(part(k, 0.55, 1.0)) * 0.99;
             b.hidden = k >= 1.0;
             b.a.x = edge.0 + (t * 3.1).sin() * 3.0;
-            b.a.y = edge.1 + 70.0 + 380.0 * (0.25 * k + 0.75 * k * k);
+            b.a.y = edge.1 + 70.0 + fall * (0.25 * k + 0.75 * k * k);
             b.a.anim = "cast";
             b.a.frame = t * 5.0;
         } else {
@@ -945,7 +989,7 @@ impl Game {
         let rear = (b.a.x - b.a.fx * 60.0, b.a.y - b.a.fy * 38.0);
         let flip = self.player.a.flip();
         let inside = (c.0, c.1 - 32.0);
-        let dr = Drag::new(p0, self.world.prolog_coffin);
+        let dr = Drag::new(p0, self.world.prolog_coffin, &self.world.prolog_walkway);
         let len = dr.len();
         // fahles Licht auf der weißen Seide
         let lp = if t < p.carry {
@@ -1039,7 +1083,8 @@ impl Game {
         let tight = 1.18 - 0.18 * grab - if t >= p.pull { (t * 3.0).sin().abs() * 0.04 } else { 0.0 };
         let settle = smooth(part(t, p.grab - 0.6, p.grab + 0.4));
         for (n, side) in [-1.0f32, 1.0].into_iter().enumerate() {
-            let base = (c0.0 + side * 110.0, c0.1 + 620.0);
+            // aus der Tiefe unter dem Sarg (über dem Abgrund-Steg kürzer: dort ist der Schlund eng)
+            let base = (c0.0 + side * 110.0, c0.1 + self.world.prolog_arm_depth);
             let (pts, cum, lc) = arm_path(base, c, side, tight);
             let total = *cum.last().unwrap_or(&0.0);
             // der rechte Arm ist einen Hauch später dran

@@ -18,6 +18,7 @@ pub mod ship;
 pub mod summon;
 pub mod hostile;
 pub mod prolog;
+mod crossing;
 pub mod look;
 pub mod feel;
 pub mod sealife;
@@ -140,6 +141,8 @@ pub enum Cut {
     Ferry { t: f32 },
     /// Festungs-Finale nach dem Erwachen: Kielholer im Blitz, die Skelette am Kai erwachen
     Finale { t: f32 },
+    /// Überfahrt mit dem Fährmann zwischen Galgeninsel und Spinneninsel
+    Crossing { t: f32, to_si: bool },
 }
 
 /// Zeitplan des Erwachens (s): Dunkel mit Klopfen, Aufblenden, Deckel ruckelt, rutscht weg,
@@ -175,6 +178,8 @@ pub struct Game {
     pub edefs: Vec<EnemyDef>,
     pub bosses: Vec<Boss>,
     pub boss: Option<usize>,
+    /// während `update_boss` steht im Feld ein Platzhalter: Schlüssel des echten Bosses und ob er kämpft
+    pub boss_busy: Option<(&'static str, bool)>,
     pub boss_ghost: f32,
     pub shots: Vec<Shot>,
     pub npcs: Vec<Npc>,
@@ -200,6 +205,8 @@ pub struct Game {
     pub prolog_spawn: u8,
     /// im Prolog gestorben, aber nicht durch Spinne oder Dorf: am Rastfeuer/Tresen erwachen
     pub prolog_revive: bool,
+    /// nach einem Sprung im Schwarz wieder aufblenden (Restdeckkraft)
+    pub fade_in: Option<f32>,
     pub prolog_hint: u8,
     pub skitter_t: f32,
     /// Klänge mit eigener Lautstärke (Schritte der Spinne)
@@ -354,6 +361,7 @@ impl Game {
             edefs: enemies(),
             bosses: vec![],
             boss: None,
+            boss_busy: None,
             boss_ghost: 0.0,
             enemies: vec![],
             shots: vec![],
@@ -381,6 +389,7 @@ impl Game {
             storm_t: 4.0,
             prolog_spawn: 0,
             prolog_revive: false,
+            fade_in: None,
             prolog_hint: 0,
             skitter_t: 0.0,
             sfx_vol: vec![],
@@ -628,6 +637,7 @@ impl Game {
                     Cut::Tide { t } => ("Tide", t),
                     Cut::Ferry { t } => ("Ferry", t),
                     Cut::Finale { t } => ("Finale", t),
+                    Cut::Crossing { t, .. } => ("Crossing", t),
                 };
                 format!("{n}@{t:.1}")
             }
@@ -1046,6 +1056,11 @@ impl Game {
                 self.start_coffin(true);
             }
         }
+        if let Some(k) = self.fade_in {
+            let k = k - dt * 0.9;
+            self.ui.fade = self.ui.fade.min(k.max(0.0));
+            self.fade_in = (k > 0.0).then_some(k);
+        }
         if self.prolog_spawn != 0 {
             let w = std::mem::take(&mut self.prolog_spawn);
             self.prolog_spawns(art, w);
@@ -1357,9 +1372,20 @@ impl Game {
                         }
                     }
                     gallows::Step::Coffin => {
-                        // die Spinne übernimmt: einspinnen, zum Sarg schleifen, hinein, Arme
+                        // der Fährmann hat den Leichnam hinübergerudert: auf der Spinneninsel übernimmt
+                        // die Spinne – einspinnen, zum Sarg auf dem Abgrund-Steg schleifen, hinein, Arme
                         self.gallows_night = true;
                         self.cutscene = None;
+                        // der Fährmann legt den Leichnam vor dem Laufsteg ab (sonst im Revier der Spinne)
+                        let at = self.world.prolog_walkway.first().map(|h| (h.0 - 40.0, h.1 - 50.0)).or_else(|| self.world.arenas.get("prolog").map(|a| (a.x, a.y - a.ry * 0.4)));
+                        if let Some((x, y)) = at {
+                            self.player.a.x = x;
+                            self.player.a.y = y;
+                            self.cam_f = (x, y);
+                            self.save.prolog_quest |= prolog::Q_ACROSS;
+                        }
+                        self.ui.fade = 1.0;
+                        self.fade_in = Some(1.0);
                         self.start_coffin(true);
                     }
                     gallows::Step::End => {
@@ -1367,6 +1393,10 @@ impl Game {
                         self.end_prolog();
                     }
                 }
+            }
+            Cut::Crossing { t, to_si } => {
+                let t1 = t + dt;
+                self.cutscene = if self.update_crossing(t, t1, to_si) { None } else { Some(Cut::Crossing { t: t1, to_si }) };
             }
             Cut::Finale { t } => {
                 let t1 = t + dt;
@@ -1636,7 +1666,7 @@ impl Game {
         }
         self.env_cur = env::mix(&self.env_cur, &target, (dt * 1.5).min(1.0));
         // Kinobalken in erzählten Zwischensequenzen (nicht beim Reisen und an Türen)
-        let story = matches!(self.cutscene, Some(Cut::Wake { .. } | Cut::Washed { .. } | Cut::Coffin { .. } | Cut::Summon { .. } | Cut::Whirl { .. } | Cut::Gallows { .. } | Cut::Tide { .. } | Cut::Ferry { .. } | Cut::Finale { .. }));
+        let story = matches!(self.cutscene, Some(Cut::Wake { .. } | Cut::Washed { .. } | Cut::Coffin { .. } | Cut::Summon { .. } | Cut::Whirl { .. } | Cut::Gallows { .. } | Cut::Tide { .. } | Cut::Ferry { .. } | Cut::Finale { .. } | Cut::Crossing { .. }));
         let intro = self.boss_intro_t > 0.0;
         self.look.base_zoom = if self.opt.near && !self.sailing && self.cutscene.is_none() { 1.22 } else { 1.0 };
         self.look.update(self.real_dt, &self.env_cur, inside, story, intro);
@@ -1671,12 +1701,11 @@ impl Game {
     }
 
     fn update_boss_arena(&mut self) {
-        // Prolog: nähert man sich dem Wasserfall (und dem Sarg), klettert die Spinne aus der
-        // Klippenwand herauf und greift an
+        // Prolog: betritt man das Revier der Spinne (vor ihrem Versteck in der Wand des Schlunds),
+        // klettert sie herauf und greift an – unabhängig davon, wo der Sarg steht
         if self.save.prolog && !self.save.spider && !self.sailing && self.cutscene.is_none() {
             if let Some(si) = self.bosses.iter().position(|b| b.key == "spider") {
-                let (cx, cy) = self.world.prolog_coffin;
-                let near = cx > 0.0 && (self.player.a.x - cx).hypot((self.player.a.y - cy) * 1.2) < 400.0;
+                let near = self.world.arenas.get("prolog").is_some_and(|a| ((self.player.a.x - a.x) / a.r).hypot((self.player.a.y - a.y) / a.ry) < 1.0);
                 if self.bosses[si].state == BS::Dormant && near && self.player.state != PS::Dead {
                     self.boss_activate(si);
                     self.shake(8.0);
@@ -1926,7 +1955,8 @@ impl Game {
             // Tod durch Glockenhörige, den Gehenkten oder einen Sturz (29.11.): am Rastfeuer bzw.
             // am Tresen wieder zu sich kommen; nur im Kampf mit der Spinne und durch die Ertrunkenen
             // von Stillwasser endet der Prolog im Sarg
-            let spider = self.boss.is_some_and(|i| self.bosses[i].key == "spider" && self.bosses[i].state != BS::Dormant && !self.bosses[i].dead());
+            let spider = self.spider_fighting();
+            bevy::log::info!("Prolog: Tod (Spinne im Kampf {spider}, Dorf {}, Spinne erschlagen {})", self.folk_kill, self.save.spider);
             if !self.folk_kill && !spider && !self.save.spider {
                 let sub = if self.save.prolog_quest & prolog::Q_REST != 0 { "Das Rastfeuer ruft dich zurück" } else { "… und erwachst wieder am Tresen" };
                 self.ui.banner("DU BIST ERTRUNKEN", sub, "death", 3.0);
@@ -2068,6 +2098,8 @@ impl Game {
         self.fx.px.play(Px::Respawn, self.player.a.x, self.player.a.y + 1.0).gain(1.1);
         if self.save.prolog {
             if std::mem::take(&mut self.prolog_revive) {
+                // man erwacht auf der Dorfseite (Rastfeuer der Galgeninsel bzw. Tresen)
+                self.save.prolog_quest &= !prolog::Q_ACROSS;
                 let (x, y) = self.prolog_revive_at();
                 self.player.a.x = x;
                 self.player.a.y = y;
@@ -2213,6 +2245,7 @@ impl Game {
             }
             Cmd::ShopAt(id) => self.shop_at(id),
             Cmd::TakeBottle => self.take_bottle(),
+            Cmd::Ferry => self.start_crossing(),
             Cmd::Gift(k) => {
                 self.end_talk();
                 self.weaver_gift(k);

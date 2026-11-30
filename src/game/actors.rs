@@ -1678,8 +1678,15 @@ impl Game {
                 }
                 w.a.at += dt;
                 let v = w.speed * 1.5 * dt;
-                w.a.x += dx / l * v;
-                w.a.y += dy / l * v;
+                let (nx, ny) = (w.a.x + dx / l * v, w.a.y + dy / l * v);
+                // nie durch eine Klippe: wo der nächste Schritt die Ebene wechselt, löst sich die Gestalt auf
+                if self.world.lpx(nx as i32, ny as i32) != self.world.lpx(w.a.x as i32, w.a.y as i32) {
+                    gone.push((w.a.x, w.a.y));
+                    w.a.x = -99_999.0;
+                    continue;
+                }
+                w.a.x = nx;
+                w.a.y = ny;
                 w.a.face(dx, dy);
                 w.a.anim = "walk";
                 w.a.frame = w.a.at * 6.0;

@@ -42,6 +42,7 @@ struct Globals {
     fx8: vec4<f32>,       // Gezeiten: Wasserkante (0 Nordwest … 1 Südost), an, frei, frei
     tone_lo: vec4<f32>,   // Farbtrennung: Faktor Schatten
     tone_hi: vec4<f32>,   // Farbtrennung: Faktor Lichter
+    sea_dark: vec4<f32>,  // Startinsel: Meer dunkelt nach Süden ab (y Beginn, y Ende, Stärke, frei)
     lights: array<Light, 48>,
 };
 @group(0) @binding(0) var<uniform> G: Globals;
@@ -291,6 +292,12 @@ fn water_x(p_in: vec2<f32>, shore_in: f32, depth_in: f32) -> GOut {
         let gl = noise_at(p * 1.3 + vec2<f32>(t * 9.0, t * 6.0)).a;
         let glint = step(0.985, gl) * (0.5 + 0.5 * sin(t * 6.0 + p.x));
         em += G.water_c.rgb * glint * 0.8;
+    }
+    // Startinsel: nach Süden (zur Spinneninsel) wird das Meer fast schwarz
+    if (G.sea_dark.z > 0.0) {
+        let kd = smoothstep(G.sea_dark.x, G.sea_dark.y, p.y) * G.sea_dark.z;
+        c = mix(c, c * vec3<f32>(0.09, 0.1, 0.13), kd);
+        em = em * (1.0 - kd * 0.85);
     }
     o.alb = vec4<f32>(c, 1.0);
     o.nrm = vec4<f32>(nxy * 0.5 + 0.5, 0.0, spec);

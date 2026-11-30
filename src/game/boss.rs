@@ -435,8 +435,20 @@ impl Game {
 
     pub fn update_boss(&mut self, i: usize, dt: f32) {
         let mut b = std::mem::replace(&mut self.bosses[i], Boss::new("fire", &crate::world::Arena { x: 0.0, y: 0.0, r: 1.0, ry: 1.0 }));
+        // stirbt der Spieler mitten in der Boss-Logik (Biss der Spinne), muss `player_died` den echten
+        // Boss erkennen – im Feld steht so lange nur der Platzhalter
+        self.boss_busy = Some((b.key, b.state != BS::Dormant && !b.dead()));
         self.boss_logic(i, &mut b, dt);
+        self.boss_busy = None;
         self.bosses[i] = b;
+    }
+
+    /// Kämpft die Riesige Meeresspinne gerade (auch während ihrer eigenen Logik)?
+    pub fn spider_fighting(&self) -> bool {
+        if let Some((key, fighting)) = self.boss_busy {
+            return key == "spider" && fighting;
+        }
+        self.boss.is_some_and(|i| self.bosses[i].key == "spider" && self.bosses[i].state != BS::Dormant && !self.bosses[i].dead())
     }
 
     fn boss_logic(&mut self, idx: usize, b: &mut Boss, dt: f32) {

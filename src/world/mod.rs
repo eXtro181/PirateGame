@@ -37,7 +37,7 @@ pub const HUB: (i32, i32) = (888, 640);
 /// Prolog-Insel in der Nordwest-Ecke (Kachelrahmen x0, y0, x1, y1): für Schiffe gesperrt
 pub const PROLOG: (i32, i32, i32, i32) = (16, 16, 236, 196);
 /// Wrackfriedhof des Prologs (Kacheln relativ zur Inselmitte)
-pub(super) const PROLOG_WRECKS: (i32, i32) = (-28, 24);
+pub(super) const PROLOG_WRECKS: (i32, i32) = (44, 60);
 /// Mitte des Titelbilds (offenes Meer nordöstlich der Glutwacht, Kacheln)
 pub const TITLE_T: (i32, i32) = (978, 532);
 /// Ende der Welt: 156 × 120 Kacheln in der Südost-Ecke
@@ -350,6 +350,51 @@ impl HubBridge {
         x >= self.x0 && x <= self.x1 && (y - self.y).abs() <= self.hw - r
     }
 }
+/// Holzbrücke über einen Bach oder Priel (Startinsel): West–Ost (`ns` = false) bzw. Nord–Süd.
+/// Begehbar ist der Streifen |quer − `c`| ≤ `hw` − Radius zwischen `a0` und `a1` (längs); das Deck
+/// liegt `z(längs)` über dem Wasser, Figuren darauf werden so viel höher gezeichnet. `lvl` ist die
+/// Ebene der Ufer (auf dem Deck gelten Ufer- und Wasserebene, so kommt man an beiden Enden herunter).
+#[derive(Clone, Copy, Debug)]
+pub struct FootBridge {
+    pub a0: f32,
+    pub a1: f32,
+    pub c: f32,
+    pub hw: f32,
+    pub h: f32,
+    pub lvl: u8,
+    pub ns: bool,
+}
+impl FootBridge {
+    fn along(&self, x: f32, y: f32) -> (f32, f32) {
+        if self.ns {
+            (y, x)
+        } else {
+            (x, y)
+        }
+    }
+    /// Deckhöhe an einem Weltpunkt
+    pub fn z_at(&self, x: f32, y: f32) -> f32 {
+        let (a, _) = self.along(x, y);
+        let half = (self.a1 - self.a0) * 0.5;
+        sw_art::structures::bridge_z((a - self.a0 - half) / half, self.h)
+    }
+    pub fn on(&self, x: f32, y: f32, r: f32) -> bool {
+        let (a, q) = self.along(x, y);
+        a >= self.a0 && a <= self.a1 && (q - self.c).abs() <= self.hw - r
+    }
+    /// Sortierzeile einer Figur auf dem Deck (West–Ost: vor dem südlichen Geländer)
+    pub fn sort_y(&self, y: f32) -> f32 {
+        if self.ns {
+            y
+        } else {
+            self.c + self.hw + 1.0
+        }
+    }
+}
+/// Maße der Holzbrücken (halbe Länge, Bogen, halbe Deckbreite; die Kunst nutzt dieselben Werte)
+pub const FOOT_HALF: f32 = 80.0;
+pub const FOOT_H: f32 = 16.0;
+pub const FOOT_HW: f32 = 26.0;
 /// Halbe Länge, Scheitelhöhe und halbe Deckbreite der Brücke (px; die Kunst nutzt dieselben Werte)
 pub const BRIDGE_HALF: f32 = 768.0;
 pub const BRIDGE_H: f32 = 150.0;
@@ -381,6 +426,9 @@ pub struct Waterfall {
     pub bot: f32,
     /// tiefer Fall: so viele px stürzt das Wasser unter dem Klippenfuß weiter ins Dunkel
     pub deep: f32,
+    /// Biegung: so viele px liegt der Fuß seitlich neben der Kante (das Wasser folgt einer S-Kurve
+    /// den Fels hinab; 0 = gerade)
+    pub bend: f32,
 }
 #[derive(Clone, Debug)]
 pub struct Deco {
@@ -534,11 +582,25 @@ pub struct World {
     pub prolog_gate: Option<(usize, f32, f32)>,
     /// weitere Gittersegmente des Galgentors (breite Treppe)
     pub prolog_gate_extra: Vec<usize>,
+    /// so tief unter dem Sarg setzen die Arme an (px; über dem engen Abgrund kürzer)
+    pub prolog_arm_depth: f32,
+    /// Holzbrücken der Startinsel
+    pub bridges: Vec<FootBridge>,
+    /// Startinsel: Meer dunkelt zwischen diesen Welt-y ab (0, 0 = aus)
+    pub prolog_sea_dark: (f32, f32),
+    /// Fährmann: Stehplatz am Steg der Galgeninsel und am Anleger der Spinneninsel; die Barke an beiden
+    pub prolog_ferry: [(f32, f32); 2],
+    pub prolog_boats: Vec<usize>,
     pub prolog_rest: Option<(usize, f32, f32)>,
     pub prolog_cloth: (f32, f32),
     pub prolog_creek: (f32, f32),
     pub prolog_bell_spawns: Vec<(f32, f32)>,
     pub prolog_hanged: (f32, f32),
+    /// Galgen-Sequenz: Weg des Fährmanns vom Steg-Weg über die Kuppentreppe bis neben den Galgen
+    pub prolog_gallows_walk: Vec<(f32, f32)>,
+    /// Spinneninsel: Laufsteg über dem Abgrund (Kopf am Rand, Fuß auf der Plattform), Plattform (x0, y0, x1, y1 px)
+    pub prolog_walkway: Vec<(f32, f32)>,
+    pub prolog_plat: Option<(f32, f32, f32, f32)>,
     /// die PixelLab-Insel (Schädelhorn) und der Prolog: Eckterrain für Boden aus fertigen Kacheln
     pub pl: Option<PlIsle>,
     pub plp: Option<PlIsle>,
@@ -641,11 +703,19 @@ impl World {
             prolog_cocoon: None,
             prolog_gate: None,
             prolog_gate_extra: vec![],
+            prolog_arm_depth: 620.0,
+            bridges: vec![],
+            prolog_sea_dark: (0.0, 0.0),
+            prolog_ferry: [(0.0, 0.0); 2],
+            prolog_boats: vec![],
             prolog_rest: None,
             prolog_cloth: (0.0, 0.0),
             prolog_creek: (0.0, 0.0),
             prolog_bell_spawns: vec![],
             prolog_hanged: (0.0, 0.0),
+            prolog_gallows_walk: vec![],
+            prolog_walkway: vec![],
+            prolog_plat: None,
             pl: None,
             plp: None,
             prolog_lurk: (0.0, 0.0),
@@ -1397,7 +1467,7 @@ impl World {
     /// Wunschort eines Wasserfalls; `place_waterfalls` setzt ihn nach dem Hochland an die nächste
     /// passende Hangkante (Bach oben, Fall über den Hang, Becken unten).
     fn waterfall(&mut self, tx: i32, ty: i32, w: i32) {
-        self.waterfalls.push(Waterfall { tx, ty, w, x: 0.0, src: 0.0, top: 0.0, bot: 0.0, deep: 0.0 });
+        self.waterfalls.push(Waterfall { tx, ty, w, x: 0.0, src: 0.0, top: 0.0, bot: 0.0, deep: 0.0, bend: 0.0 });
     }
     fn place_waterfalls(&mut self) {
         let mut wfs = std::mem::take(&mut self.waterfalls);
@@ -1976,73 +2046,7 @@ impl World {
     /// Der große Fall: der Bach stürzt an der Abbruchkante des Wrackzwingers über die ganze
     /// Klippe und noch weit darunter ins schwarze Wasser.
     fn prolog_fall(&mut self) {
-        let d = Zone::Prolog.def();
-        let (cx, cy) = (d.cx, d.cy);
-        let (y_from, y_to) = ((cy + 30) * TS, (cy + 84) * TS);
-        // Südklippe: je Spalte die letzte begehbare Zeile des Schlunds vor dem Sturz ins Meer
-        // (die Bucht mit dem Anleger zählt nicht: dort fällt der Fels nur auf den Strand)
-        let mut edge = vec![];
-        let mut x = (cx - 60) * TS + 8;
-        while x <= (cx + 60) * TS {
-            let mut last = None;
-            let mut y = y_from;
-            while y < y_to {
-                let tile = idx(x.div_euclid(TS), y.div_euclid(TS));
-                if self.lpx(x, y) >= 2 && self.px_walk(x, y).1 && self.ground[tile] != Mat::Water {
-                    last = Some(y);
-                } else if last.is_some() {
-                    break;
-                }
-                y += 4;
-            }
-            if let Some(ly) = last {
-                // die Bucht im Südosten (Strand auf Meereshöhe) gehört nicht zur Abbruchkante
-                if x < (cx + 18) * TS && (1..6).any(|k| self.lpx(x, ly + k * 60) < 1) {
-                    edge.push((x as f32, ly as f32));
-                }
-            }
-            x += 16;
-        }
-        self.prolog_edge = edge;
-        // der große Fall: wo der Bach über die Südklippe tritt
-        let (w, tx0) = (3, cx + 10);
-        let fx = (tx0 * TS) + w * TS / 2;
-        let mut top = None;
-        let mut y = (cy + 50) * TS;
-        while y < y_to {
-            if self.lpx(fx, y) >= 2 && !self.px_walk(fx, y).1 {
-                top = Some(y);
-                break;
-            }
-            y += 2;
-        }
-        let top = top.unwrap_or((cy + 66) * TS);
-        let mut bot = top;
-        while bot < y_to + 400 && self.lpx(fx, bot) > 0 {
-            bot += 2;
-        }
-        for yy in (top.div_euclid(TS) - 6)..=top.div_euclid(TS) {
-            for xx in tx0..tx0 + w {
-                if inb(xx, yy) && self.level[idx(xx, yy)] >= 2 {
-                    self.ground[idx(xx, yy)] = Mat::Water;
-                }
-            }
-        }
-        self.waterfalls.push(Waterfall { tx: tx0, ty: top.div_euclid(TS), w, x: (tx0 * TS) as f32, src: (top - 3 * TS) as f32, top: top as f32, bot: bot as f32, deep: 520.0 });
-        // die Spinne lauert in der Klippenwand westlich des Falls; ihr Revier liegt davor auf dem
-        // Schlund (Fußpunkt des Kletterbilds: Kopf und Vorderbeine knapp unter der Kante)
-        let lx = (tx0 * TS) as f32 - 300.0;
-        if let Some(&(ex, ey)) = self.prolog_edge.iter().min_by(|a, b| (a.0 - lx).abs().total_cmp(&(b.0 - lx).abs())) {
-            self.prolog_lurk = (ex, ey + 200.0);
-            self.prolog_lurk_top = ey;
-            self.arenas.insert("prolog", Arena { x: ex + 40.0, y: ey - 190.0, r: 10.0 * TS as f32, ry: 6.0 * TS as f32 });
-            // Wrackstadt: das Geisterschiff steckt westlich des Reviers mit dem Heck in der Klippe
-            let want = ex - 420.0;
-            if let Some(&(sx, sy)) = self.prolog_edge.iter().min_by(|a, b| (a.0 - want).abs().total_cmp(&(b.0 - want).abs())) {
-                self.prop_x("ghostShip", sx, sy + 30.0, |p| p.no_collide = true);
-            }
-        }
-        // Treppen nur an den Wegen, Galgentor, Kaskaden des Bachs
+        // Startinsel (Entwurf 4): Treppen nur auf Wegen, Kaskaden, Abgrund, Spinne, Geisterschiff
         self.prolog_finish();
     }
 
@@ -3734,6 +3738,10 @@ impl World {
             return 1;
         }
         let l = self.lpx(px, py);
+        // auf einer Holzbrücke: Ufer- und Wasserebene zugleich (man kommt an beiden Enden herunter)
+        if let Some(b) = self.bridges.iter().find(|b| b.on(x, y, 0.0)) {
+            return (1 << b.lvl) | (1 << l);
+        }
         if self.stairs[idx(tx, ty)] && l > 0 {
             return (1 << l) | (1 << (l - 1));
         }
@@ -3775,7 +3783,7 @@ impl World {
     }
     pub fn blocked(&self, x: f32, y: f32, r: f32, sailing: bool, mask: Option<u8>) -> bool {
         // auf dem Deck der Brücke über dem Hafenbecken (Brüstungen halten seitlich)
-        if !sailing && self.bridge.is_some_and(|b| b.on(x, y, r)) {
+        if !sailing && (self.bridge.is_some_and(|b| b.on(x, y, r)) || self.bridges.iter().any(|b| b.on(x, y, r))) {
             return false;
         }
         let mask = mask.unwrap_or(if sailing { 1 } else { self.level_mask(x, y) });

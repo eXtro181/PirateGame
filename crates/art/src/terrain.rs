@@ -1616,6 +1616,42 @@ impl ChunkBake {
                         col = mix(col, shade(col, 0.62), wet * 0.6);
                         col = mix(col, hex(0x203848), wet * 0.12);
                     }
+                    // Kanten zu tieferen Ebenen (wie beim gebackenen Boden): nach Norden eine Lippe mit
+                    // dunkler Abbruchkante, seitlich eine Böschung, die zur tieferen Seite dunkler wird –
+                    // sonst sähe man von oben keinen Unterschied zwischen den Ebenen
+                    if l > 0 {
+                        let (du, dl, dr) = (lo_u[pi] as f32, lo_l[pi] as f32, lo_r[pi] as f32);
+                        let side = dl.min(dr);
+                        // etwas breiter als `RIM_PX`, damit man die Stufe auch auf dem gemusterten Boden sieht:
+                        // dunkle Abbruchkante, helle Lippe, dann ein auslaufender Lichtsaum
+                        let rim = (RIM_PX + 5) as f32;
+                        if du <= rim && du * 1.4 <= side {
+                            let t = du / rim;
+                            if t < 0.2 {
+                                col = mix(shade(col, 0.38), outline_of(col), 0.45);
+                                rel = -1.2;
+                            } else if t < 0.48 {
+                                col = shade(col, 1.36);
+                                rel += 3.0;
+                            } else {
+                                let k = (1.0 - t) / 0.52;
+                                col = shade(col, 1.0 + 0.18 * k);
+                                rel += 1.5 * k;
+                            }
+                        } else if side <= (BANK_PX - 4) as f32 {
+                            let t = side / (BANK_PX - 4) as f32;
+                            let k = 1.0 - t;
+                            // links fällt die Böschung ins Licht, rechts in den Schatten
+                            let lit = if dl <= dr { 0.92 } else { 0.62 };
+                            col = shade(col, 1.0 - (1.0 - lit) * k);
+                            if t < 0.18 {
+                                col = mix(col, outline_of(col), 0.5);
+                            } else if t > 0.8 {
+                                col = shade(col, 1.1);
+                            }
+                            rel -= k * 2.0;
+                        }
+                    }
                     c.put(x, y, col, rel);
                     let i = c.idx(x, y);
                     c.emi[i] = [0, 0, 0, if wet > 0.0 { (wet * 150.0) as u8 } else { 10 }];

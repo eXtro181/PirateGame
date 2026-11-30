@@ -1136,7 +1136,7 @@ pub fn build(frame: &mut Frame) -> Art {
         // Wrackstadt des Prologs (29.11.)
         {
             use sw_art::wrecktown as wt;
-            list.extend([wt::wreck_tavern(), wt::bell_mast(), wt::mast_post(), wt::belly_rib(), wt::porthole(), wt::ghost_ship()]);
+            list.extend([wt::wreck_tavern(), wt::bell_mast(), wt::mast_post(), wt::belly_rib(), wt::porthole(), wt::ghost_ship(), wt::lighthouse_tavern(), wt::foot_bridge(80.0, 16.0, 26.0), wt::foot_bridge_ns(80.0, 16.0, 26.0)]);
             for i in 0..2 {
                 list.extend([wt::boat_house(i), wt::stern_house(i), wt::wreck_wall(i), wt::mast_gallows(i)]);
             }

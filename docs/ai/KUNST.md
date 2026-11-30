@@ -56,6 +56,9 @@ insgesamt etwas heller als das alte Schieferschwarz.
 Rig-Requisiten (29.11.): `wreckTavern` (gekenterte Galeone, eigene Geometrie: halbes Ellipsoid + Plankengänge, Steven, Ruder, Vorbau; Fuß = Tür),
 `boatHouse0/1`, `sternHouse0/1`, `bellMast`, `wreckWall0/1` (90 px, Kasten 45×10, lückenlos), `mastPost`, `mastGallows0/1` (1 = leerer Strick),
 `bellyRib`, `porthole`, `ghostShip` (`ship_rig("ice")` breitseits geneigt, `water` 0 schneidet das Heck ab, Seide/Kokons; `overhead` 190).
+Entwurf 4: `lighthouseTavern` (Rundturm aus Bruchstein, 4 Geschosse, Glockenstube mit Totenglocke, Laternenraum mit Galerie; Galeonenrumpf am Fuß; Fuß = Tür; `overhead` 270),
+`footBridge80` (Holzbrücke O–W, `bridge_rig`: gewölbtes Deck nach `structures::bridge_z`, Geländer, Bogenbalken, Pfähle, Laterne; Fuß = Mitte der Südkante),
+`footBridgeNS80` (dieselbe um 90° gedreht, Fuß am Nordende, damit Figuren auf dem Deck davor liegen).
 Vorschau: `tools/dev/art wrecktown`.
 
 ## pixellab.rs – PixelLab-Grafik

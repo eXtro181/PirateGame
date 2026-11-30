@@ -48,6 +48,8 @@ pub enum Cmd {
     Atone(&'static str),
     /// Prolog: eine der drei Gaben der Weberin wählen
     Gift(u8),
+    /// Prolog: mit dem Fährmann übersetzen (Galgeninsel ↔ Spinneninsel)
+    Ferry,
 }
 
 #[derive(Clone)]
@@ -123,14 +125,14 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
                     "Na, endlich wach? Drei Nächte hast du an meinem Tresen geschlafen. Keine Sorge – hier wacht jeder einmal am Tresen auf.",
                     "Willkommen in Stillwasser, Ertrunkener. Hier ist immer Morgen, und das Bier schmeckt nach Salz. Beschwert hat sich noch keiner.",
                     "Weißt du, warum die Kneipe »Zur Letzten Flut« heißt? Einmal kommt eine Flut, die uns alle heimträgt. Seit der Mond nicht mehr ins Wasser schaut, kommt sie nicht. Also schenke ich aus und warte.",
-                    "Nur eins macht mir Angst: die alte Glocke draußen. Wenn sie läutet, gehen die Leute ans Wasser und kommen nicht wieder …",
+                    "Nur eins macht mir Angst: die alte Glocke oben im Turm. Wenn sie läutet, gehen die Leute ans Wasser und kommen nicht wieder …",
                 ])
             } else if s.prolog && s.prolog_lore & prolog::BELL != 0 && !s.items.contains_key("lenesCloth") {
-                pages(&["Lene! Die Brücke über den Bach, im Osten des Dorfes. Bitte, Fremder – beeil dich!"])
+                pages(&["Lene! Die Brücke über den Bach, unten im Dorf. Bitte, Fremder – beeil dich!"])
             } else if s.prolog && s.items.contains_key("lenesCloth") && !s.spider {
                 pages(&[
                     "Ihr Tuch … nass und voller Schlamm. Und die Spur führt nach Süden, zu den Galgen?",
-                    "Jesko hält das Galgentor. Zeig ihm das Tuch, er lässt dich durch. Bring sie heim, Fremder. Die Runde geht auf mich – für immer.",
+                    "Jesko hält das Galgentor am Gezeitendamm, unten am Hafen. Zeig ihm das Tuch, er lässt dich durch. Bring sie heim, Fremder. Die Runde geht auf mich – für immer.",
                 ])
             } else {
                 pages(&["Noch einen? Geht aufs Haus. Hier geht alles aufs Haus.", "Du willst also doch nach Süden. Dann geh leise. Sie hört jeden Schritt.", "Und falls du je den Mond findest, Fremder … bring ihn zurück. Die Runde zur Letzten Flut geht auf mich."])
@@ -211,41 +213,47 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
             },
             choices: vec![bye],
         },
-        // der Fährmann am Anleger der Startinsel: erst nach dem Sieg über die Spinne legt der Sarg ab
+        // der Fährmann (Entwurf 4): setzt von der Galgeninsel zur Spinneninsel über und zurück
         "prologFerry" => Script {
-            pages: if !s.spider {
+            pages: if first {
                 pages(&[
-                    "Ich fahre nur Tote, die bereit sind. Und solange die Wächterin im Schlund wacht, legt kein Sarg von dieser Insel ab.",
-                    "Geh durch das Gebein in den Schlund, bis an die Südklippe. Wenn sie schweigt, komm wieder.",
-                ])
-            } else if s.prolog_lore & (1 << 4) != 0 {
-                pages(&[
-                    "Die Weberin hat dich angekündigt. Leg dich in den Sarg, Ertrunkener – ich stoße dich ab, die Tiefe trägt dich zur Galgenfeste.",
-                    "Fährgeld? Behalte deine Perlen. Das Mädchen im Kokon hatte für zwei gespart.",
+                    "Ich bin der Fährmann. Ich setze die Toten über – hinüber zur Spinneninsel, wo das Wasser schwarz ist.",
+                    "Ein Mädchen mit rotem Tuch? Letzte Nacht habe ich eins übergesetzt. Sie wollte nicht warten, bis die Flut kommt.",
+                    "Steig ein, wenn du ihr folgen willst. Ich bringe dich auch wieder zurück.",
                 ])
             } else {
-                pages(&["Die Weberin hat dich angekündigt. Leg dich in den Sarg, Ertrunkener – ich stoße dich ab, die Tiefe trägt dich zur Galgenfeste."])
+                pages(&["Die Barke liegt bereit. Hinüber?"])
             },
-            choices: vec![bye],
+            choices: vec![ch("Zur Spinneninsel übersetzen", Cmd::Ferry), bye],
+        },
+        "prologFerry2" => Script {
+            pages: if s.spider {
+                pages(&["Die Wächterin schweigt. Der Sarg auf dem Steg über dem Abgrund wartet auf dich – leg dich hinein, die Tiefe trägt dich weiter."])
+            } else if s.prolog_lore & (1 << 4) != 0 {
+                pages(&["Du hast sie gefunden. Es tut mir leid.", "Zurück nach Stillwasser? Oder hinab zum Abgrund, wo die Wächterin lauert."])
+            } else {
+                pages(&["Zurück nach Stillwasser? Ich warte hier, solange du willst."])
+            },
+            choices: vec![ch("Zurück zur Galgeninsel fahren", Cmd::Ferry), bye],
         },
         // Matrose Jesko hält das Galgentor (29.11.): erst mit Lenes Tuch zieht er das Gitter hoch
         "prologWarn" => Script {
             pages: if s.prolog && s.prolog_lore & prolog::BELL == 0 {
                 pages(&[
-                    "Halt, Ertrunkener. Hinter dem Galgentor beginnt der Galgenweg, dahinter das Gebein und die Netze.",
+                    "Halt, Ertrunkener. Hinter dem Galgentor führt der Gezeitendamm hinüber zur Galgeninsel. Dort hängen sie, und dort legt der Fährmann ab.",
                     "Das Gitter bleibt unten. Geh zurück in die Kneipe – Klaas schenkt jedem Neuen einen ein, und er weiß mehr als ich.",
                 ])
             } else if s.prolog && !s.items.contains_key("lenesCloth") {
                 pages(&[
-                    "Die Totenglocke … sie hat alle ans Wasser gerufen. Klaas sucht seine Lene, sie war unten am Bach, bei der Brücke im Osten.",
+                    "Die Totenglocke … sie hat alle ans Wasser gerufen. Klaas sucht seine Lene, sie war unten an der Bachbrücke im Dorf.",
                     "Sieh nach ihr. Solange keiner weiß, wohin sie ist, bleibt das Gitter unten.",
                 ])
             } else if s.prolog && s.prolog_quest & prolog::Q_GATE == 0 {
                 s.prolog_quest |= prolog::Q_GATE;
                 pages(&[
-                    "Lenes Tuch? … Und die Spur geht dem Bach nach, nach Süden. Zu den Galgen.",
+                    "Lenes Tuch? … Und die Spur führt über den Damm, zur Galgeninsel. Zum Fährmann.",
                     "Gut. Ich ziehe das Gitter hoch. Aber hinter dir lasse ich es fallen – was dort unten umgeht, darf nicht herauf.",
-                    "Wenn du sie findest … sag ihr, Jesko hat am Tor gewartet. Und bleib vom Rand der Klippe weg. Dort unten wartet die Spinne.",
+                    "Wenn du sie findest … sag ihr, Jesko hat am Tor gewartet. Und hüte dich vor dem Abgrund drüben – dort wartet die Spinne.",
                 ])
             } else {
                 pages(&["Geh. Ich halte das Tor. Ich würde selbst gehen – aber ich bin ja auch schon tot."])

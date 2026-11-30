@@ -121,6 +121,12 @@ impl Game {
     pub fn draw(&mut self, art: &Art, f: &mut Frame, dt: f32) {
         // Licht und Stimmung der Zone
         env::apply(&self.env_cur, &mut f.g, self.opt.dark, self.opt.exposure, self.opt.fx_high);
+        // Startinsel: um die Dorfinsel blaues Meer, zur Spinneninsel hin wird es fast schwarz
+        if self.zone_key == Zone::Prolog && self.world.prolog_sea_dark.1 > 0.0 {
+            let (a, b) = self.world.prolog_sea_dark;
+            // w: der helle Morgenhimmel spiegelt sich blau statt grauweiß
+            f.g.sea_dark = [a, b, 1.0, 1.0];
+        }
         // Blitz: mit hohen Effekten hartes Licht mit scharfen Schatten im Licht-Pass, dazu etwas
         // Himmelslicht; sonst wie früher nur aufhellen
         if self.lightning > 0.0 {
@@ -152,6 +158,7 @@ impl Game {
         self.draw_wake(art, f);
         self.draw_ferry(art, f);
         self.draw_finale(art, f);
+        self.draw_crossing(art, f);
         self.draw_prolog_coffin(art, f);
         self.draw_weaver(art, f);
         self.draw_prolog_echoes(f);
@@ -202,6 +209,9 @@ impl Game {
             } else if let Some(b) = self.world.bridge.filter(|b| !self.sailing && b.on(p.a.x, p.a.y, 0.0)) {
                 // auf dem Deck der hohen Brücke: so hoch wie das Deck, über der Brücke einsortiert
                 draw_char_lift(f, &art.player, &p.a, fl, [255, 255, 255, a], b.z(p.a.x), b.y + b.hw + 1.0);
+            } else if let Some(b) = self.world.bridges.iter().find(|b| !self.sailing && b.on(p.a.x, p.a.y, 0.0)) {
+                // auf einer Holzbrücke der Startinsel: auf dem gewölbten Deck, vor dem Geländer
+                draw_char_lift(f, &art.player, &p.a, fl, [255, 255, 255, a], b.z_at(p.a.x, p.a.y), b.sort_y(p.a.y));
             } else {
                 // nach der Landung kurz gestaucht
                 let land = 1.0 - 0.14 * (p.land_t / 0.22).clamp(0.0, 1.0);
@@ -376,7 +386,7 @@ impl Game {
         // NPCs und Dorfbewohner
         for (i, n) in self.npcs.iter().enumerate() {
             // wer dem Ruf der Totenglocke gefolgt ist (Prolog), ist fort
-            if !vis(n.a.x, n.a.y, 80.0) || self.npc_mobbed(i) || self.prolog_called(n.def.id) {
+            if !vis(n.a.x, n.a.y, 80.0) || self.npc_mobbed(i) || self.prolog_called(n.def.id) || self.ferry_away(n.def.id) {
                 continue;
             }
             // der Geisterkapitän: durchscheinend, nach der Übergabe löst er sich auf
