@@ -24,7 +24,11 @@ const VI: (f32, f32, f32, f32) = (-34.0, -44.0, 40.0, 30.0);
 const HILL: (f32, f32, f32) = (-50.0, -60.0, 8.0);
 const ROOM: (i32, i32, i32, i32) = (PROLOG.0 + 6, PROLOG.1 + 6, 15, 11);
 /// Dorfplatz (Kacheln relativ zur Mitte)
-pub const SQUARE: (i32, i32, i32, i32) = (-43, -61, -29, -53);
+pub const SQUARE: (i32, i32, i32, i32) = (-40, -56, -28, -49);
+/// Bucht der Dorfinsel (Wasser; Mitte, Halbachsen). Vorbild Village Bay auf Hirta (St Kilda): das
+/// Dorf liegt am Hang über einer Bucht, die Terrassen legen sich als Höhenlinien im Bogen um sie,
+/// an den offenen Küsten fällt das Hochland als Klippe ins Meer
+const BAY: (f32, f32, f32, f32) = (-31.0, -17.0, 11.0, 7.5);
 /// Galgeninsel und Galgenhügel; Gezeitendamm (Spalten), Priel (Zeilen); Steg der Galgeninsel
 const GI: (f32, f32, f32, f32) = (-12.0, 8.0, 13.0, 11.0);
 /// Galgenkuppe (Mitte, Halbachsen in Kacheln): breit genug für den Galgen und die Menge darunter
@@ -40,11 +44,9 @@ const SI_PIER: (i32, i32, i32, i32) = (13, 16, 30, 40);
 const HOLE: (i32, i32, f32) = (26, 68, 12.0);
 const WALK: (i32, i32) = (24, 27);
 const PLAT: (i32, i32, i32, i32) = (21, 30, 64, 72);
-/// Bach der Dorfinsel (drei Läufe, je Terrasse) und die Bäche in den Abgrund
-/// Dorfbach je Terrasse (Kacheln; ein Punkt deckt drei Spalten): er mäandert, die Fälle sind versetzt
-const CREEK_A: [(i32, i32); 6] = [(-20, -67), (-19, -63), (-18, -58), (-18, -55), (-21, -51), (-21, -46)];
-const CREEK_B: [(i32, i32); 4] = [(-19, -43), (-19, -35), (-21, -32), (-21, -27)];
-const CREEK_C: [(i32, i32); 5] = [(-19, -28), (-17, -25), (-17, -21), (-19, -17), (-19, -12)];
+/// Dorfbach (Kacheln; ein Punkt deckt drei Spalten): von der Quelle auf der Hochweide im Kerbtal
+/// durchs Dorf hinab in die Bucht; wo er eine Terrasse verlässt, fällt er (`prolog_creek_falls`)
+const CREEK_VI: [(i32, i32); 8] = [(-22, -65), (-20, -59), (-19, -53), (-20, -46), (-19, -39), (-21, -33), (-24, -28), (-26, -23)];
 const CREEK_E1: [(i32, i32); 2] = [(31, 46), (33, 55)];
 const CREEK_E2: [(i32, i32); 2] = [(38, 49), (37, 60)];
 
@@ -63,19 +65,43 @@ impl World {
         vec![
             (
                 vec![
-                    p(HILL.0, HILL.1 + 0.8), p(HILL.0, -51.0), p(-44.0, -52.5), p(-37.0, -56.0), p(-32.0, -52.0), p(-32.0, -40.0), p(-26.0, -38.0), p(-19.0, -37.0),
-                    p(-13.0, -36.0), p(-12.0, -30.0), p(-12.0, -24.0), p(-12.0, -14.0), p(-12.0, -4.0), p(-12.0, 2.0), p(-13.0, 6.0), p(-13.0, 10.0), p(gpx, 17.0), p(gpx, 22.5),
+                    p(HILL.0, HILL.1 + 0.8), p(-46.0, -55.0), p(-40.0, -52.5), p(-34.0, -52.5), p(-32.0, -46.0), p(-30.0, -39.0), p(-24.0, -38.0), p(-19.0, -37.0),
+                    p(-17.0, -33.0), p(-15.0, -29.0), p(-13.0, -25.0), p(-12.0, -21.0), p(-12.0, -14.0), p(-12.0, -4.0), p(-12.0, 2.0), p(-13.0, 6.0), p(-13.0, 10.0), p(gpx, 17.0),
+                    p(gpx, 22.5),
                 ],
                 1.3,
             ),
-            (vec![p(-42.0, -55.0), p(-48.0, -49.0), p(-52.0, -44.0), p(-56.0, -38.0)], 1.0),
-            (vec![p(-30.0, -57.0), p(-24.0, -58.0), p(-14.0, -58.0), p(-8.0, -56.0)], 1.0),
+            (vec![p(-30.0, -39.0), p(-37.0, -37.0), p(-40.0, -33.0), p(-42.0, -28.0)], 1.0),
+            (vec![p(-28.0, -52.5), p(-20.0, -54.0), p(-12.0, -51.0), p(-6.0, -46.0)], 1.0),
             (vec![p(-13.0, 6.0), p(-8.0, 5.5), p(KNOLL.0 - 1.0, KNOLL.1 - 1.0)], 1.0),
             (vec![p(spx, 31.0), p(spx, 40.0), p(17.0, 46.0), p(22.0, 51.0), p(wx, 55.0), p(wx, 66.0)], 1.3),
             (vec![p(17.0, 46.0), p(11.0, 47.0), p(5.0, 48.0), p(0.0, 51.0), p(-1.0, 56.0)], 1.0),
             (vec![p(spx, 39.0), p(24.0, 39.0), p(34.0, 40.0), p(42.0, 46.0), p(44.0, 56.0)], 1.0),
             (vec![p(-13.0, 10.0), p(-18.0, 12.0), p(-21.0, 12.5)], 0.9),
+            (vec![p(-14.0, -26.0), p(-20.0, -28.5), p(-28.0, -29.5), p(-36.0, -29.5), p(-42.0, -28.0)], 1.0),
         ]
+    }
+
+    /// Höhe der Dorfinsel (Ebenen = abgerundete Höhe): an der Küste im Norden hoch (Klippen), zur
+    /// Bucht hin tief, landeinwärts steigend, der Leuchtturmhügel obenauf, das Bachtal eingekerbt
+    fn vi_height(dx: f32, dy: f32, blob: f32, n: f32) -> f32 {
+        let s = (1.0 - blob).max(0.0);
+        let north = (-(dy + 44.0) / 30.0).clamp(-1.0, 1.0);
+        let mut h = 2.32 + 0.8 * north + (s * 2.2).min(1.0);
+        let (bx, by) = ((dx - BAY.0) / (BAY.2 * 2.0), (dy - BAY.1) / (BAY.3 * 2.8));
+        h -= 1.75 * (-(bx * bx + by * by)).exp();
+        h += 1.3 * (-((dx - HILL.0).powi(2) + ((dy - HILL.1) * 1.15).powi(2)) / 64.0).exp();
+        let cd = CREEK_VI
+            .windows(2)
+            .map(|w| {
+                let ((ax, ay), (bx, by)) = ((w[0].0 as f32, w[0].1 as f32), (w[1].0 as f32, w[1].1 as f32));
+                let (vx, vy) = (bx - ax, by - ay);
+                let t = (((dx - ax) * vx + (dy - ay) * vy) / (vx * vx + vy * vy)).clamp(0.0, 1.0);
+                (dx - ax - vx * t).hypot(dy - ay - vy * t)
+            })
+            .fold(f32::MAX, f32::min);
+        h -= 0.45 * (-(cd / 2.6).powi(2)).exp();
+        h + n * 0.3
     }
 
     /// Ebene eines Punkts der Inseln (Kacheln relativ zur Mitte, `n` Rauschen), None = Meer
@@ -86,14 +112,13 @@ impl World {
             let lobe = 1.0 + k * (0.11 * (3.0 * a + 0.7).sin() + 0.07 * (5.0 * a + 2.1).sin());
             (ex * ex + ey * ey) * lobe + n * 0.22
         };
-        if blob(VI, 1.0) < 1.0 {
-            if (dx - HILL.0).hypot((dy - HILL.1) * 1.15) + n * 2.0 < HILL.2 {
-                return Some(4);
+        let bv = blob(VI, 1.0);
+        if bv < 1.0 {
+            let (bx, by) = ((dx - BAY.0) / BAY.2, (dy - BAY.1) / BAY.3);
+            if bx * bx + by * by + n * 0.08 < 1.0 {
+                return None;
             }
-            let (dxv, dyv) = (dx - VI.0, dy - VI.1);
-            let f3 = 1.0 + 2.5 * (0.13 * dxv + 0.4).sin() + 1.5 * (0.29 * dxv + 2.0).sin() + n * 1.5;
-            let f2 = 14.0 + 2.5 * (0.1 * dxv + 1.0).sin() + 1.5 * (0.23 * dxv).sin() + n * 1.5;
-            return Some(if dyv < f3 { 3 } else if dyv < f2 { 2 } else { 1 });
+            return Some((Self::vi_height(dx, dy, bv, n).floor() as i32).clamp(1, 4) as u8);
         }
         if blob(GI, 0.8) < 1.0 {
             let knoll = ((dx - KNOLL.0) / KNOLL.2).powi(2) + ((dy - KNOLL.1) / KNOLL.3).powi(2) + n * 0.06 < 1.0;
@@ -131,6 +156,7 @@ impl World {
                 self.ground[i] = if m > 0.28 { Mat::Rock } else if m < -0.3 { Mat::Sand } else if m < -0.05 { Mat::Mud } else { Mat::Dirt };
             }
         }
+        self.prolog_merge_pockets(x0, y0, x1, y1);
         // ---- Gezeitendamm (Steinschüttung) und der Priel quer hindurch (Wasser auf Dammhöhe:
         // keine Wand zum Priel, die Brücke liegt eben auf)
         for y in cy + DAM.2..=cy + DAM.3 {
@@ -148,9 +174,13 @@ impl World {
         // ---- Abgrund der Spinneninsel, Steg und Plattform darüber
         for y in cy + HOLE.1 - 14..=cy + HOLE.1 + 14 {
             for x in cx + HOLE.0 - 14..=cx + HOLE.0 + 14 {
+                // kein Kreis: ein eingestürzter Höhlenschlund (Vorbild „Holes of Scraada“, Shetland),
+                // nach Osten ausgebuchtet, mit Zacken
                 let (dx, dy) = ((x - cx - HOLE.0) as f32, (y - cy - HOLE.1) as f32);
-                let wob = self.nz.n2(x as f32 * 0.4, y as f32 * 0.4) * 0.6;
-                if dx.hypot(dy) + wob < HOLE.2 {
+                let wob = self.nz.n2(x as f32 * 0.4, y as f32 * 0.4) * 0.8;
+                let a = dy.atan2(dx);
+                let rr = HOLE.2 * (1.0 + 0.12 * (3.0 * a + 0.9).sin() + 0.08 * (5.0 * a + 2.3).sin() + 0.1 * a.cos());
+                if (dx * 0.92).hypot(dy) + wob < rr {
                     let i = idx(x, y);
                     self.ground[i] = Mat::Abyss;
                     self.level[i] = 0;
@@ -166,7 +196,7 @@ impl World {
                 }
             }
         };
-        plank(self, WALK.0, WALK.1, HOLE.1 - HOLE.2 as i32 - 1, PLAT.2);
+        plank(self, WALK.0, WALK.1, HOLE.1 - HOLE.2 as i32 - 4, PLAT.2);
         plank(self, PLAT.0, PLAT.1, PLAT.2, PLAT.3);
         let wx = ((2 * cx + WALK.0 + WALK.1 + 1) * TS) as f32 * 0.5;
         self.prolog_walkway = vec![(wx, ((cy + HOLE.1 - HOLE.2 as i32 - 2) * TS) as f32), (wx, ((cy + PLAT.2) * TS + 40) as f32)];
@@ -175,11 +205,14 @@ impl World {
         plank(self, SI_PIER.0, SI_PIER.1, SI_PIER.2, SI_PIER.3);
         // ---- Bäche: je Lauf nur auf seiner Ebene und nicht näher als sieben Reihen an einer Kante
         // (die Kaskaden setzt `prolog_finish`); Quellteiche
-        for (run, lvl) in [(&CREEK_A[..], 3u8), (&CREEK_B[..], 2), (&CREEK_C[..], 1), (&CREEK_E1[..], 1), (&CREEK_E2[..], 1)] {
-            self.prolog_creek_run(run, lvl, cx, cy);
+        // der Dorfbach ist ein schmaler Bach (zwei Kacheln), die Bäche der Spinneninsel breiter
+        self.prolog_creek_run(&CREEK_VI, None, cx, cy, 0.45, 0.5);
+        for run in [&CREEK_E1[..], &CREEK_E2[..]] {
+            self.prolog_creek_run(run, Some(1), cx, cy, 1.2, 0.0);
         }
-        for (px, py, rx, ry, lvl) in [(-20, -67, 3, 2, 3u8), (31, 44, 2, 2, 1), (37, 47, 2, 2, 1)] {
+        for (px, py, rx, ry) in [(CREEK_VI[0].0, CREEK_VI[0].1 - 1, 3, 2), (31, 44, 2, 2), (37, 47, 2, 2)] {
             let (px, py) = (cx + px, cy + py);
+            let lvl = self.level[idx(px, py)].max(1);
             self.pond(px, py, rx, ry, Some(Mat::Rock), 0.2);
             for y in py - 3..=py + 3 {
                 for x in px - 4..=px + 4 {
@@ -197,7 +230,6 @@ impl World {
         self.prolog_arm_depth = 260.0;
 
         self.prolog_village(cx, cy);
-        self.prolog_planks(cy);
         self.prolog_dam(cx, cy);
         self.prolog_gallows_isle(cx, cy);
         self.prolog_spider_isle(cx, cy);
@@ -211,18 +243,23 @@ impl World {
         let _ = (x0, x1, y0, y1);
     }
 
-    /// Ein Bachlauf: Wasser nur auf Kacheln der Ebene `lvl`, und nur, wo sieben Reihen tiefer noch
-    /// dieselbe Ebene liegt (an der Kante übernimmt die Kaskade)
-    fn prolog_creek_run(&mut self, run: &[(i32, i32)], lvl: u8, cx: i32, cy: i32) {
+    /// Ein Bachlauf: Wasser nur auf Kacheln der Ebene `lvl` (ohne Angabe: die Ebene unter der
+    /// Bachmitte – so folgt er dem Gelände über alle Terrassen), und nur, wo sieben Reihen tiefer
+    /// noch dieselbe Ebene liegt (an der Kante übernimmt die Kaskade)
+    fn prolog_creek_run(&mut self, run: &[(i32, i32)], lvl: Option<u8>, cx: i32, cy: i32, half: f32, shift: f32) {
         for w in run.windows(2) {
             let ((ax, ay), (bx, by)) = (w[0], w[1]);
             let n = ((bx - ax).abs().max((by - ay).abs()) * 3).max(1);
             for k in 0..=n {
                 let t = k as f32 / n as f32;
-                let (fx, fy) = (cx as f32 + ax as f32 + (bx - ax) as f32 * t, cy as f32 + ay as f32 + (by - ay) as f32 * t);
+                let (fx, fy) = (cx as f32 + ax as f32 + (bx - ax) as f32 * t + shift, cy as f32 + ay as f32 + (by - ay) as f32 * t);
+                let lvl = lvl.unwrap_or_else(|| self.level[idx(fx.floor() as i32, fy.round() as i32)]);
+                if lvl == 0 {
+                    continue;
+                }
                 for oy in -2..=2 {
                     for ox in -2..=2 {
-                        let (tx, ty) = ((fx + ox as f32 * 0.6).round() as i32, (fy + oy as f32 * 0.6).round() as i32);
+                        let (tx, ty) = ((fx + ox as f32 * half * 0.5).round() as i32, (fy + oy as f32 * half * 0.5).round() as i32);
                         if inb(tx, ty) && inb(tx, ty + 7) && self.level[idx(tx, ty)] == lvl && self.level[idx(tx, ty + 7)] == lvl && self.ground[idx(tx, ty)] != Mat::Plank {
                             self.ground[idx(tx, ty)] = Mat::Water;
                         }
@@ -256,6 +293,107 @@ impl World {
     /// Requisite nur, wo ihr Fuß sicher auf Ebene `lvl` steht: die Kacheln ringsum (± `mx` Spalten,
     /// eine Reihe dahinter bis vier davor) liegen auf derselben Ebene, ohne Wasser, Planken, Weg
     /// (wenn `free`) – so steht nichts auf einer Wand, am Wasser oder mitten im Weg
+    /// Kurs übers Wasser zwischen zwei Liegeplätzen (Weltpixel): kürzester Weg über Wasserkacheln
+    /// (A*), der Küste mit Abstand ausweichend, dann geglättet – das Floß fährt so nie über Land
+    pub fn prolog_water_path(&self, a: (f32, f32), b: (f32, f32)) -> Vec<(f32, f32)> {
+        let (x0, y0, x1, y1) = PROLOG;
+        let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
+        let tile = |p: (f32, f32)| ((p.0 / TS as f32) as i32, (p.1 / TS as f32) as i32);
+        let wet = |x: i32, y: i32| inb(x, y) && self.ground[idx(x, y)] == Mat::Water && self.level[idx(x, y)] == 0;
+        // Abstand zum Land (Kacheln, höchstens 4)
+        let clear = |x: i32, y: i32| -> i32 {
+            for r in 1..=4i32 {
+                for oy in -r..=r {
+                    for ox in -r..=r {
+                        if (ox.abs() == r || oy.abs() == r) && !wet(x + ox, y + oy) {
+                            return r - 1;
+                        }
+                    }
+                }
+            }
+            4
+        };
+        let (sa, sb) = (tile(a), tile(b));
+        let key = |x: i32, y: i32| (y - y0) as usize * w + (x - x0) as usize;
+        let mut dist = vec![f32::MAX; w * h];
+        let mut from = vec![usize::MAX; w * h];
+        let mut heap = std::collections::BinaryHeap::new();
+        let hcost = |x: i32, y: i32| ((x - sb.0) as f32).hypot((y - sb.1) as f32);
+        dist[key(sa.0, sa.1)] = 0.0;
+        heap.push((std::cmp::Reverse((hcost(sa.0, sa.1) * 100.0) as i64), sa.0, sa.1));
+        while let Some((_, x, y)) = heap.pop() {
+            if (x, y) == sb {
+                break;
+            }
+            let d0 = dist[key(x, y)];
+            for (ox, oy) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                let (nx, ny) = (x + ox, y + oy);
+                if nx < x0 || ny < y0 || nx >= x1 || ny >= y1 || !(wet(nx, ny) || (nx, ny) == sb) {
+                    continue;
+                }
+                // dicht an der Küste teuer: das Floß hält sich ans offene Wasser
+                let c = clear(nx, ny);
+                let step = if ox != 0 && oy != 0 { 1.414 } else { 1.0 } * (1.0 + (3 - c.min(3)) as f32 * 0.8);
+                let nd = d0 + step;
+                let k = key(nx, ny);
+                if nd < dist[k] {
+                    dist[k] = nd;
+                    from[k] = key(x, y);
+                    heap.push((std::cmp::Reverse(((nd + hcost(nx, ny)) * 100.0) as i64), nx, ny));
+                }
+            }
+        }
+        let mut k = key(sb.0, sb.1);
+        if from[k] == usize::MAX {
+            return vec![a, b];
+        }
+        let mut tiles = vec![];
+        while k != usize::MAX {
+            tiles.push(((x0 + (k % w) as i32) as f32 * TS as f32 + 16.0, (y0 + (k / w) as i32) as f32 * TS as f32 + 16.0));
+            k = from[k];
+        }
+        tiles.reverse();
+        // jede dritte Kachel, Anfang und Ende genau an den Liegeplätzen, dann zweimal geglättet
+        let mut pts: Vec<(f32, f32)> = vec![a];
+        pts.extend(tiles.iter().copied().step_by(3).skip(1));
+        pts.push(b);
+        for _ in 0..2 {
+            let mut sm = vec![pts[0]];
+            for wnd in pts.windows(2) {
+                let ((ax, ay), (bx, by)) = (wnd[0], wnd[1]);
+                sm.push((ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25));
+                sm.push((ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75));
+            }
+            sm.push(pts[pts.len() - 1]);
+            pts = sm;
+        }
+        pts
+    }
+
+    /// Liegt die Kachel im Dorf Stillwasser (Platz, Dorfstraße, Kai)? Dort sind Geländestufen
+    /// Trockenmauern und die Uferkante an der Bucht eine Kaimauer
+    pub fn prolog_village_at(&self, tx: i32, ty: i32) -> bool {
+        if !inb(tx, ty) || self.zone[idx(tx, ty)] != Some(Zone::Prolog) {
+            return false;
+        }
+        let d = Zone::Prolog.def();
+        let (dx, dy) = ((tx - d.cx) as f32, (ty - d.cy) as f32);
+        ((dx + 27.0) / 22.0).powi(2) + ((dy + 42.0) / 19.0).powi(2) < 1.0
+    }
+
+    /// Wie `put_on`, aber am nächsten passenden Ort im Umkreis `r` (Kacheln) um den Wunschort
+    #[allow(clippy::too_many_arguments)]
+    fn put_near(&mut self, kind: &str, tx: i32, ty: i32, flip: bool, lvl: u8, mx: i32, free: bool, r: i32) -> Option<usize> {
+        let mut offs: Vec<(i32, i32)> = (-r..=r).flat_map(|oy| (-r..=r).map(move |ox| (ox, oy))).collect();
+        offs.sort_by_key(|&(ox, oy)| ox * ox + oy * oy);
+        for (ox, oy) in offs {
+            if let Some(i) = self.put_on(kind, tx + ox, ty + oy, flip, lvl, mx, free) {
+                return Some(i);
+            }
+        }
+        None
+    }
+
     fn put_on(&mut self, kind: &str, tx: i32, ty: i32, flip: bool, lvl: u8, mx: i32, free: bool) -> Option<usize> {
         for y in ty - 1..=ty + 4 {
             for x in tx - mx..=tx + mx {
@@ -302,77 +440,74 @@ impl World {
         });
         self.prolog_door = (door_x, door_y + 26.0);
         self.prolog_start = tpos(ix0 + rw / 2, iy0 + 6);
+        // Vorbild Village Bay (Hirta): die Häuser stehen in einer Reihe an der Dorfstraße, mit der
+        // Front zur Straße und zur Bucht; der Platz liegt oben unter dem Leuchtturmhügel, unten am
+        // Wasser Kai, Netze und vertäute Boote, am Westufer die Fischer, am Osthang die Obstwiese.
+        // `put_near` sucht in der Nähe des Wunschorts eine passende ebene Stelle.
         // ---- Hügel: Laternen, Fässer, toter Baum
-        for (dx, dy, kind, mx) in [(-54, -58, "barrels", 0), (-46, -58, "crates", 0), (-53, -55, "lamppost", 0), (-47, -55, "lamppost", 0), (-56, -63, "plDeadTree", 1)] {
-            let (x, y) = t(dx, dy);
-            self.put_on(kind, x, y, dx > -50, 4, mx, true);
+        for (dx, dy, kind, flip) in [(-54, -58, "barrels", false), (-46, -58, "crates", true), (-53, -55, "lamppost", false), (-47, -55, "lamppost", true), (-56, -63, "plDeadTree", false)] {
+            self.put_near(kind, cx + dx, cy + dy, flip, 4, 0, true, 2);
         }
-        // ---- oberes Dorf (Ebene 3): Platz, Wrackhäuser, Glockenhörige gehen umher
-        for (dx, dy, kind, flip, mx) in [
-            (-45, -66, "sternHouse1", false, 2), (-31, -66, "boatHouse0", true, 2), (-26, -53, "sternHouse0", true, 2), (-47, -48, "boatHouse1", false, 2),
-            (-38, -48, "sternHouse1", true, 2), (-58, -56, "boatHouse0", false, 2), (-12, -64, "boatHouse1", true, 2), (-6, -52, "sternHouse0", true, 2),
-        ] {
-            let (x, y) = t(dx, dy);
-            self.put_on(kind, x, y, flip, 3, mx, true);
-        }
+        // ---- oberes Dorf (Ebene 3): der Platz mit Brunnen und Ständen, Häuser rundum
         for (dx, dy, kind, flip) in [
-            (-36, -59, "well", false), (-41, -58, "stall0", false), (-31, -58, "stall1", true), (-43, -61, "lamppost", false), (-29, -61, "lamppost", true),
-            (-43, -53, "lamppost", false), (-29, -53, "lamppost", true), (-39, -55, "bench", false), (-33, -55, "table", false), (-44, -57, "barrels", false), (-28, -56, "crates", true),
-            (-35, -62, "nets", false), (-41, -63, "anchorDeco", true),
+            (-34, -53, "well", false), (-38, -55, "stall0", false), (-30, -55, "stall1", true), (-40, -56, "lamppost", false), (-28, -56, "lamppost", true),
+            (-40, -49, "lamppost", false), (-28, -49, "lamppost", true), (-36, -50, "bench", false), (-31, -50, "table", false), (-39, -51, "barrels", false),
+            (-29, -51, "crates", true), (-33, -56, "nets", false),
         ] {
-            let (x, y) = t(dx, dy);
-            self.put_on(kind, x, y, flip, 3, 0, false);
+            self.put_near(kind, cx + dx, cy + dy, flip, 3, 0, false, 1);
         }
-        // ---- unteres Dorf (Ebene 2): Fischer im Westen, Obstwiesen im Osten
-        for (dx, dy, kind, flip, lvl) in [
-            (-58, -40, "nets", false, 2), (-60, -36, "stall0", false, 2), (-54, -34, "barrels", true, 2), (-62, -42, "laundry", false, 2),
-            (-10, -42, "plOak", false, 2), (-4, -38, "plTree", true, 2), (-8, -34, "plLeafTree", false, 2), (-2, -44, "plTree", false, 2),
-            (-28, -42, "plLeafTree", true, 2), (-44, -36, "plOak", false, 2), (-36, -34, "plFlowers", false, 2), (-24, -34, "plFlowers", true, 2),
-            (-16, -60, "plOak", false, 3), (-8, -60, "plTree", true, 3), (-50, -70, "plCypress", false, 3), (-24, -70, "plCypress", true, 3),
-            (-14, -48, "plFlowers", false, 3), (-52, -52, "plFlowers", true, 3),
-        ] {
-            let (x, y) = t(dx, dy);
-            self.put_on(kind, x, y, flip, lvl, 0, true);
+        for (dx, dy, kind, flip) in [(-37, -60, "sternHouse1", false), (-30, -60, "boatHouse0", true), (-24, -56, "sternHouse0", true), (-45, -51, "boatHouse1", false)] {
+            self.put_near(kind, cx + dx, cy + dy, flip, 3, 2, true, 3);
         }
-        // ---- Hafen (Ebene 1): Boote an Land, Netze, Kisten, Fässer
+        // ---- Dorfstraße (Ebene 2): eine Häuserreihe nördlich der Straße, Front nach Süden
         for (dx, dy, kind, flip) in [
-            (-26, -24, "plRowboat", false), (-20, -21, "rowboat", true), (-30, -27, "crates", false), (-6, -26, "barrels", true), (-4, -22, "nets", false),
-            (-34, -24, "anchorDeco", false), (-8, -29, "lamppost", false), (-16, -28, "lamppost", true),
+            (-36, -42, "sternHouse0", false), (-30, -42, "boatHouse0", true), (-25, -42, "sternHouse1", false), (-14, -37, "boatHouse1", true), (-9, -34, "sternHouse0", false),
         ] {
-            let (x, y) = t(dx, dy);
-            self.put_on(kind, x, y, flip, 1, 0, true);
+            self.put_near(kind, cx + dx, cy + dy, flip, 2, 2, true, 3);
+        }
+        for (dx, dy, kind, flip) in [(-33, -40, "barrels", false), (-27, -40, "plFlowers", true), (-22, -41, "laundry", false), (-12, -35, "crates", false)] {
+            self.put_near(kind, cx + dx, cy + dy, flip, 2, 0, true, 2);
+        }
+        // ---- Kai und Fischer (Ebene 1): Netze, Fässer, Kisten, Laternen; Boote liegen vertäut in der Bucht
+        for (dx, dy, kind, flip) in [
+            (-34, -31, "nets", false), (-28, -31, "barrels", true), (-22, -31, "crates", false), (-16, -27, "lamppost", true), (-31, -31, "lamppost", false),
+            (-44, -29, "nets", false), (-47, -27, "laundry", false), (-41, -26, "barrels", true), (-46, -31, "stall0", false), (-8, -27, "barrels", true), (-6, -24, "nets", false),
+        ] {
+            self.put_near(kind, cx + dx, cy + dy, flip, 1, 0, true, 2);
+        }
+        for (dx, dy) in [(-30, -20), (-36, -19), (-23, -19)] {
+            let (x, y) = tpos(cx + dx, cy + dy);
+            if self.ground[idx(cx + dx, cy + dy)] == Mat::Water {
+                self.prop_x("plRowboat", x, y, |p| {
+                    p.sea = true;
+                    p.no_collide = true;
+                });
+            }
+        }
+        // ---- Obstwiese am Osthang: Bäume in Reihen (so pflanzt man sie)
+        let fruit = ["plTree", "plLeafTree", "plOak"];
+        for (k, (dx, dy)) in [(-10, -49), (-7, -49), (-4, -49), (-11, -46), (-8, -46), (-5, -46), (-10, -43), (-7, -43)].iter().enumerate() {
+            let l = self.level[idx(cx + dx, cy + dy)];
+            if l > 0 {
+                self.put_near(fruit[k % 3], cx + dx, cy + dy, k % 2 == 1, l, 0, true, 2);
+            }
         }
         // ---- die Ertrunkenen (jeder Weg bleibt auf seiner Terrasse) und drei, die stehen und reden
-        self.walker("drownD", &[t(-40, -57), t(-32, -57), t(-33, -54)]);
-        self.walker("drownA", &[t(-46, -54), t(-40, -60)]);
-        self.walker("drownC", &[t(-28, -59), t(-18, -58)]);
-        self.walker("drownA", &[t(-30, -38), t(-24, -39)]);
-        self.walker("drownB", &[t(-12, -40), t(-6, -40), t(-8, -36)]);
-        self.walker("drownD", &[t(-56, -38), t(-50, -40)]);
-        let (x, y) = t(-35, -56);
+        self.walker("drownD", &[t(-38, -52), t(-30, -52), t(-33, -50)]);
+        self.walker("drownA", &[t(-36, -54), t(-30, -54)]);
+        self.walker("drownC", &[t(-28, -53), t(-23, -54)]);
+        self.walker("drownA", &[t(-34, -39), t(-25, -39)]);
+        self.walker("drownB", &[t(-9, -47), t(-5, -44)]);
+        self.walker("drownD", &[t(-36, -30), t(-27, -30)]);
+        let (x, y) = t(-33, -50);
         self.npc("prologWife", x, y, "drownA", "Fischersfrau Ebba", "prologWife", true, None);
-        let (x, y) = t(-24, -26);
+        let (x, y) = t(-43, -28);
         self.npc("prologFisher", x, y, "drownB", "Der alte Hinnerk", "prologFisher", true, None);
-        let (x, y) = t(-15, -21);
+        let (x, y) = t(-14, -22);
         self.npc("prologWarn", x, y, "drownC", "Matrose Jesko", "prologWarn", false, None);
         // Lenes Tuch an der Bachbrücke, die Glockenhörigen dort
         self.prolog_cloth = tpos(cx - 23, cy - 36);
-        self.prolog_bell_spawns = vec![tpos(cx - 24, cy - 40), tpos(cx - 14, cy - 39), tpos(cx - 15, cy - 34)];
-    }
-
-    /// Plankengassen im oberen Dorf (flache Stücke der Wege auf Ebene 3)
-    fn prolog_planks(&mut self, cy: i32) {
-        let roads = self.prolog_roads();
-        for (pts, hw) in roads.iter().take(3) {
-            let pts: Vec<(f32, f32)> = pts.iter().copied().take_while(|p| p.1 <= (cy - 30) as f32).collect();
-            self.paint_road(&pts, *hw, |w, i| {
-                let (tx, ty) = ((i as i32) % MW, (i as i32) / MW);
-                let flat = (-2..=2).all(|oy| (-2..=2).all(|ox| inb(tx + ox, ty + oy) && w.level[idx(tx + ox, ty + oy)] == 3 && w.ground[idx(tx + ox, ty + oy)] != Mat::Water));
-                if flat {
-                    w.ground[i] = Mat::Plank;
-                }
-            });
-        }
+        self.prolog_bell_spawns = vec![tpos(cx - 25, cy - 40), tpos(cx - 15, cy - 34), tpos(cx - 22, cy - 34)];
     }
 
     /// Echte Holzbrücken: wo ein Weg Wasser kreuzt (Bach, Priel), liegt eine gewölbte Brücke mit
@@ -393,7 +528,18 @@ impl World {
                     samples.push((fx, fy, wet, (bx - ax, by - ay)));
                 }
             }
+            // kurze trockene Lücken (ein Stein, eine Uferecke) gehören noch zur selben Querung
+            let mut dry = 0;
             for (k, &(fx, fy, wet, dir)) in samples.iter().enumerate() {
+                if !wet && run.is_some() {
+                    dry += 1;
+                    if dry <= 3 && k + 1 < samples.len() {
+                        continue;
+                    }
+                }
+                if wet {
+                    dry = 0;
+                }
                 match (wet, run) {
                     (true, None) => run = Some((fx, fy, fx, fy)),
                     (true, Some(r)) => run = Some((r.0, r.1, fx, fy)),
@@ -403,6 +549,14 @@ impl World {
                         let ns = dir.1.abs() > dir.0.abs();
                         let lvl = samples.get(k.saturating_sub(((r.0 - r.2).hypot(r.1 - r.3) / 0.2) as usize + 3)).map(|s| self.level[idx(s.0.floor() as i32, s.1.floor() as i32)]).unwrap_or(1);
                         let (px, py) = (mx * TS as f32, my * TS as f32);
+                        // je Querung genau eine Brücke: keine zweite gleich daneben
+                        if self.bridges.iter().any(|o| {
+                            let oc = if o.ns { (o.c, (o.a0 + o.a1) * 0.5) } else { ((o.a0 + o.a1) * 0.5, o.c) };
+                            (oc.0 - px).hypot(oc.1 - py) < 150.0
+                        }) {
+                            run = None;
+                            continue;
+                        }
                         let b = if ns {
                             FootBridge { a0: py - FOOT_HALF, a1: py + FOOT_HALF, c: px, hw: FOOT_HW, h: FOOT_H, lvl, ns }
                         } else {
@@ -505,7 +659,8 @@ impl World {
         let px = ((2 * cx + pa + pb + 1) * TS) as f32 * 0.5;
         self.prolog_ferry[0] = (px, ((cy + 22) * TS) as f32);
         self.npc("prologFerry", cx + pb, cy + 21, "ferryman", "Der Fährmann", "prologFerry", false, None);
-        let b0 = self.prop_x("plRowboat", ((cx + pb + 3) * TS) as f32, ((cy + 23) * TS) as f32, |p| {
+        // das Fährfloß liegt neben dem Stegende, den Bug nach Süden (zur Spinneninsel)
+        let b0 = self.prop_x("ferryRaft8", ((cx + pb + 3) * TS) as f32, ((cy + 24) * TS) as f32, |p| {
             p.sea = true;
             p.no_collide = true;
         });
@@ -528,11 +683,14 @@ impl World {
         let px = ((2 * cx + pa + pb + 1) * TS) as f32 * 0.5;
         self.prolog_ferry[1] = (px, ((cy + ya + 1) * TS) as f32);
         self.npc("prologFerry2", cx + pb, cy + ya + 2, "ferryman", "Der Fährmann", "prologFerry2", false, None);
-        let b1 = self.prop_x("plRowboat", ((cx + pb + 3) * TS) as f32, ((cy + ya + 1) * TS) as f32, |p| {
+        // hier legt das Floß an: neben der Spitze des Anlegers, den Bug nach Norden (zurück)
+        let b1 = self.prop_x("ferryRaft0", ((cx + pb + 3) * TS) as f32, ((cy + ya + 2) * TS) as f32, |p| {
             p.sea = true;
             p.no_collide = true;
         });
         self.prolog_boats.push(b1);
+        let (p0, p1) = ((self.props[self.prolog_boats[0]].x, self.props[self.prolog_boats[0]].y), (self.props[b1].x, self.props[b1].y));
+        self.prolog_ferry_path = self.prolog_water_path(p0, p1);
         // Gebein am Hauptweg
         for (dx, dy, kind, flip) in [
             (11, 42, "skullpile", false), (19, 44, "plBones", true), (12, 48, "sitDead1", false), (24, 47, "coffinBones0", true), (18, 36, "plSkeleton", false),
@@ -628,17 +786,16 @@ impl World {
         // ---- Kaskaden: Dorf oben → unten → Hafen → Meer; Bäche → Abgrund. Jeder Fall setzt an der
         // Kante des oberen Laufs an und biegt sich (Kacheln) zum Anfang des unteren Laufs hin
         let lip = |run: &[(i32, i32)]| run[run.len() - 1].0;
-        for (tx0, lvl, ya, yb, deep, bend) in [
-            (cx + lip(&CREEK_A) - 1, 3u8, cy - 54, cy - 30, 30.0, CREEK_B[0].0 - lip(&CREEK_A)),
-            (cx + lip(&CREEK_B) - 1, 2, cy - 40, cy - 20, 30.0, CREEK_C[0].0 - lip(&CREEK_B)),
-            (cx + lip(&CREEK_C) - 1, 1, cy - 30, cy - 8, 60.0, -1),
-            (cx + lip(&CREEK_E1) - 1, 1, cy + 44, cy + 64, 520.0, 1),
-            (cx + lip(&CREEK_E2) - 1, 1, cy + 46, cy + 68, 220.0, 0),
-        ] {
-            self.prolog_cascade(tx0, 3, lvl, ya, yb, deep, (bend * TS) as f32);
+        let mut falls: Vec<(i32, i32, u8, i32, i32, f32, f32)> = self.prolog_creek_falls(&CREEK_VI, cx, cy).into_iter().map(|f| (f.0, 2, f.1, f.2, f.3, f.4, f.5)).collect();
+        falls.push((cx + lip(&CREEK_E1) - 1, 3, 1, cy + 44, cy + 64, 520.0, TS as f32));
+        falls.push((cx + lip(&CREEK_E2) - 1, 3, 1, cy + 46, cy + 68, 220.0, 0.0));
+        for (tx0, w, lvl, ya, yb, deep, bend) in falls {
+            self.prolog_cascade(tx0, w, lvl, ya, yb, deep, bend);
         }
         // ---- Brücken erst jetzt: über das endgültige Wasser (Bäche samt Kaskaden, Priel)
         self.prolog_bridges();
+        // ---- kein Gebiet ohne Rückweg (man kann eine Ebene hinabspringen): Treppen nachrüsten
+        self.prolog_connect();
         // ---- Abbruchkante des Abgrunds (und der Plattform): je Spalte die letzte begehbare Zeile
         let mut edge = vec![];
         let mut x = (cx + HOLE.0 - HOLE.2 as i32 - 1) * TS + 8;
@@ -686,6 +843,217 @@ impl World {
             self.prop_x("ghostShip", sx as f32, cyy as f32 + 30.0, |p| p.no_collide = true);
         }
         let _ = (x1, y1);
+    }
+
+    /// Wo der Dorfbach eine Terrasse verlässt: je Stufe ein Fall (Spalten ab `tx0`, obere Ebene,
+    /// Suchbereich der Kante, Tiefe ins Dunkel, Biegung zum weiteren Lauf); zuletzt über die
+    /// Kaimauer in die Bucht
+    fn prolog_creek_falls(&self, run: &[(i32, i32)], cx: i32, cy: i32) -> Vec<(i32, u8, i32, i32, f32, f32)> {
+        let mut pts = vec![];
+        for w in run.windows(2) {
+            let ((ax, ay), (bx, by)) = (w[0], w[1]);
+            let n = ((bx - ax).abs().max((by - ay).abs()) * 4).max(1);
+            for k in 0..n {
+                let t = k as f32 / n as f32;
+                pts.push((cx as f32 + ax as f32 + (bx - ax) as f32 * t, cy as f32 + ay as f32 + (by - ay) as f32 * t));
+            }
+        }
+        let lv = |p: (f32, f32)| self.level[idx(p.0.round() as i32, p.1.round() as i32)];
+        let mut out = vec![];
+        let mut k = 1;
+        while k < pts.len() {
+            let (a, b) = (lv(pts[k - 1]), lv(pts[k]));
+            if b < a && a >= 1 {
+                // Kante: Spalten um den Bach an der Lippe, Fuß etwa vier Reihen tiefer
+                let (lx, ly) = pts[k - 1];
+                let foot = pts[(k + 16).min(pts.len() - 1)];
+                let bend = if b == 0 { 0.0 } else { ((foot.0.round() - lx.round()) * TS as f32).clamp(-2.0 * TS as f32, 2.0 * TS as f32) };
+                let deep = if b == 0 { 40.0 } else { 30.0 };
+                // zwei Spalten breit wie der Bach (dessen Mitte liegt eine halbe Kachel weiter rechts)
+                out.push((lx.floor() as i32, a, ly as i32 - 8, ly as i32 + 6, deep, bend));
+                if b == 0 {
+                    break;
+                }
+                k += 12;
+            }
+            k += 1;
+        }
+        out
+    }
+
+    /// Jede Terrasse, in die man hinabspringen kann, braucht einen Weg zurück: Gebiete ohne
+    /// Verbindung zum Wegenetz (Kneipentür bzw. Anleger der Spinneninsel) bekommen eine Treppe in
+    /// der Wand zum nächsten verbundenen Gebiet – Runde um Runde, bis alles zusammenhängt.
+    fn prolog_connect(&mut self) {
+        let (x0, y0, x1, y1) = PROLOG;
+        let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
+        let at = |x: i32, y: i32| (y - y0) as usize * w + (x - x0) as usize;
+        let inside = |x: i32, y: i32| x >= x0 && y >= y0 && x < x1 && y < y1;
+        fn find(p: &mut [usize], mut a: usize) -> usize {
+            while p[a] != a {
+                p[a] = p[p[a]];
+                a = p[a];
+            }
+            a
+        }
+        let mut added = 0;
+        for _ in 0..16 {
+            let walk = |s: &World, x: i32, y: i32| -> u8 {
+                if !inside(x, y) {
+                    return 0;
+                }
+                let i = idx(x, y);
+                if s.level[i] == 0 || matches!(s.ground[i], Mat::Water | Mat::Abyss) || (s.cliff[i] && !s.stairs[i]) {
+                    0
+                } else {
+                    s.level[i]
+                }
+            };
+            let mut par: Vec<usize> = (0..w * h).collect();
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let l = walk(self, x, y);
+                    if l == 0 {
+                        continue;
+                    }
+                    let st = self.stairs[idx(x, y)];
+                    for (nx, ny) in [(x + 1, y), (x, y + 1)] {
+                        let nl = walk(self, nx, ny);
+                        let nst = inside(nx, ny) && self.stairs[idx(nx, ny)];
+                        // gleiche Ebene, oder eine Treppe zur Ebene darunter
+                        if nl != 0 && (nl == l || (st && nl + 1 == l) || (nst && l + 1 == nl)) {
+                            let (a, b) = (find(&mut par, at(x, y)), find(&mut par, at(nx, ny)));
+                            par[a] = b;
+                        }
+                    }
+                }
+            }
+            // Brücken verbinden ihre Ufer
+            for b in self.bridges.clone() {
+                let ends = if b.ns { [(b.c, b.a0 - 10.0), (b.c, b.a1 + 10.0)] } else { [(b.a0 - 10.0, b.c), (b.a1 + 10.0, b.c)] };
+                let t: Vec<(i32, i32)> = ends.iter().map(|&(px, py)| ((px / TS as f32) as i32, (py / TS as f32) as i32)).collect();
+                if walk(self, t[0].0, t[0].1) != 0 && walk(self, t[1].0, t[1].1) != 0 {
+                    let (a, c) = (find(&mut par, at(t[0].0, t[0].1)), find(&mut par, at(t[1].0, t[1].1)));
+                    par[a] = c;
+                }
+            }
+            let tile = |p: (f32, f32)| ((p.0 / TS as f32) as i32, (p.1 / TS as f32) as i32);
+            let mut main = vec![];
+            for p in [self.prolog_door, self.prolog_ferry[1]] {
+                let (x, y) = tile(p);
+                if inside(x, y) {
+                    main.push(find(&mut par, at(x, y)));
+                }
+            }
+            let is_main = |par: &mut Vec<usize>, k: usize| main.contains(&find(par, k));
+            // Kandidaten: oberste Wandreihen mit genau einer Ebene Unterschied, oben und unten begehbar,
+            // genau eine Seite verbunden – je fremdem Gebiet die längste Folge von Spalten
+            let mut best: std::collections::HashMap<usize, Vec<(i32, i32)>> = std::collections::HashMap::new();
+            for y in y0..y1 - FH - 1 {
+                let mut run: Vec<(i32, i32)> = vec![];
+                let mut run_key = usize::MAX;
+                for x in x0..x1 {
+                    let i = idx(x, y);
+                    let mut key = usize::MAX;
+                    if self.cliff[i] && self.face[i] == 0 && !self.stairs[i] {
+                        let l = self.level[i];
+                        let up = walk(self, x, y - 1);
+                        let dn = walk(self, x, y + FH);
+                        let faces_ok = (0..FH).all(|r| self.cliff[idx(x, y + r)] && self.level[idx(x, y + r)] == l && !matches!(self.ground[idx(x, y + r)], Mat::Water | Mat::Abyss));
+                        if up == l && dn + 1 == l && faces_ok {
+                            let (ku, kd) = (at(x, y - 1), at(x, y + FH));
+                            let (mu, md) = (is_main(&mut par, ku), is_main(&mut par, kd));
+                            if mu != md {
+                                key = if mu { find(&mut par, kd) } else { find(&mut par, ku) };
+                            }
+                        }
+                    }
+                    if key != usize::MAX && key == run_key {
+                        run.push((x, y));
+                    } else {
+                        if run.len() >= 2 && run.len() > best.get(&run_key).map_or(0, |r| r.len()) {
+                            best.insert(run_key, run.clone());
+                        }
+                        run = if key != usize::MAX { vec![(x, y)] } else { vec![] };
+                        run_key = key;
+                    }
+                }
+                if run.len() >= 2 && run.len() > best.get(&run_key).map_or(0, |r| r.len()) {
+                    best.insert(run_key, run);
+                }
+            }
+            if best.is_empty() {
+                break;
+            }
+            for (_, run) in best {
+                // drei Spalten (bzw. alle) in der Mitte der Folge
+                let n = run.len().min(3);
+                let s0 = (run.len() - n) / 2;
+                for &(x, y) in &run[s0..s0 + n] {
+                    for r in 0..FH {
+                        let i = idx(x, y + r);
+                        self.stairs[i] = true;
+                        self.path[i] = true;
+                    }
+                }
+                added += 1;
+            }
+        }
+        bevy::log::info!("Prolog: {added} Treppen für Rückwege nachgerüstet");
+    }
+
+    /// Kleine Ebenenreste ohne Zusammenhang (Taschen an der Küste, einzelne Buckel) gehen in der
+    /// umgebenden Ebene auf: sonst springt man hinein und kommt ohne Treppe nicht mehr heraus
+    fn prolog_merge_pockets(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
+        for _ in 0..3 {
+            let mut comp = vec![usize::MAX; w * h];
+            let mut changed = false;
+            for sy in 0..h {
+                for sx in 0..w {
+                    let si = idx(x0 + sx as i32, y0 + sy as i32);
+                    if comp[sy * w + sx] != usize::MAX || self.level[si] == 0 || matches!(self.ground[si], Mat::Water | Mat::Abyss | Mat::Plank) {
+                        continue;
+                    }
+                    let l = self.level[si];
+                    let mut cells = vec![(sx, sy)];
+                    comp[sy * w + sx] = si;
+                    let mut k = 0;
+                    let mut around: [usize; 6] = [0; 6];
+                    while k < cells.len() {
+                        let (ux, uy) = cells[k];
+                        k += 1;
+                        for (ox, oy) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)] {
+                            let (nx, ny) = (ux as i32 + ox, uy as i32 + oy);
+                            if nx < 0 || ny < 0 || nx as usize >= w || ny as usize >= h {
+                                continue;
+                            }
+                            let ni = idx(x0 + nx, y0 + ny);
+                            let nl = self.level[ni];
+                            if nl == l && !matches!(self.ground[ni], Mat::Water | Mat::Abyss | Mat::Plank) {
+                                if comp[ny as usize * w + nx as usize] == usize::MAX {
+                                    comp[ny as usize * w + nx as usize] = si;
+                                    cells.push((nx as usize, ny as usize));
+                                }
+                            } else if nl != l && nl > 0 && !matches!(self.ground[ni], Mat::Water | Mat::Abyss) {
+                                around[nl.min(5) as usize] += 1;
+                            }
+                        }
+                    }
+                    if cells.len() < 40 {
+                        if let Some((nl, _)) = around.iter().enumerate().filter(|(_, c)| **c > 0).max_by_key(|(_, c)| **c) {
+                            for &(ux, uy) in &cells {
+                                self.level[idx(x0 + ux as i32, y0 + uy as i32)] = nl as u8;
+                            }
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
     }
 
     /// Wasserfall eines Bachs über eine Kante: in den Spalten `tx0..tx0+w` die oberste Wandreihe der
@@ -864,13 +1232,16 @@ impl World {
         if key == "anleger" {
             return Some((self.prolog_ferry[1].0, self.prolog_ferry[1].1 + 30.0));
         }
+        if key == "revier" {
+            return self.arenas.get("prolog").map(|a| (a.x, a.y));
+        }
         if key == "abgrund" {
             let (x, y) = self.prolog_coffin;
             return Some((x, y - 120.0));
         }
         let d = Zone::Prolog.def();
         let (dx, dy) = match key {
-            "dorf" => (-36, -56),
+            "dorf" => (-34, -52),
             "tuer" => (HILL.0 as i32, HILL.1 as i32 + 2),
             "bruecke" => (-24, -37),
             "hafen" => (-14, -26),

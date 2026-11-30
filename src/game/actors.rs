@@ -393,7 +393,13 @@ impl Game {
                 }
             } else if ql + 1 == lv {
                 let (lx, ly) = (qx + dx * 8.0, qy + dy * 8.0);
-                if !w.blocked(lx, ly, 8.0, false, Some(1 << ql)) {
+                // nur auf echten Boden der tieferen Ebene (nicht auf den schmalen Übergang am Klippenrand,
+                // aus dem man nicht mehr herauskäme), mit etwas Platz ringsum
+                let (ltx, lty) = t(lx, ly);
+                let ground = |x: i32, y: i32| inb(x, y) && w.level[idx(x, y)] == ql && !matches!(w.ground[idx(x, y)], Mat::Water | Mat::Abyss);
+                let room = (-1..=1).flat_map(|oy| (-1..=1).map(move |ox| (ox, oy))).filter(|&(ox, oy)| ground(ltx + ox, lty + oy)).count();
+                let solid = ground(ltx, lty) && room >= 7;
+                if solid && !w.blocked(lx, ly, 8.0, false, Some(1 << ql)) && !w.blocked(lx + dx * 10.0, ly + dy * 10.0, 8.0, false, Some(1 << ql)) {
                     return Some((lx, ly));
                 }
                 return None;

@@ -82,9 +82,11 @@ Während Galgen- und Sarg-Sequenz kein Ortsname.
 
 ## game/crossing.rs – Überfahrt im Prolog
 
-`game/crossing.rs` (Entwurf 4): Fährmann-Dialog → `Cmd::Ferry` → `start_crossing` → `Cut::Crossing { t, to_si }` (`CROSS_T` 8,5 s).
-Die Barke gleitet von `World.prolog_boats[0]` zu `[1]` bzw. zurück (sanft an- und ablegen), Kamera über `cam_hold`, Ruderschläge, ein Flüstern.
-Danach steht man am anderen Steg (`World.prolog_ferry`); `Q_ACROSS` merkt das Ufer, an dem Fährmann und Barke warten (`ferry_away`, `sync_ferry`).
+`game/crossing.rs` (Entwurf 4): Fährmann-Dialog → `Cmd::Ferry` → `start_crossing` → `Cut::Crossing { t, to_si }` (Dauer `cross_t`: Kurslänge / 85 px/s, 6–14 s).
+Das Fährfloß folgt `World.prolog_ferry_path` (A* übers Wasser) vom Liegeplatz `prolog_boats[0]` zu `[1]` bzw. zurück, sanft an- und ablegend.
+Es dreht sich in Fahrtrichtung (`raft_frame`: 16 Kurse → Bild `ferryRaft0..8`, gespiegelt), der Fährmann stakt am Heck (`pole`), die Spielfigur steht am Bug.
+Laterne am Heck, Kielwasser, Stakenstöße, ein Flüstern; Kamera über `cam_hold`.
+Danach steht man am anderen Steg (`World.prolog_ferry`); `Q_ACROSS` merkt das Ufer, an dem Fährmann und Floß warten (`ferry_away`, `sync_ferry`).
 Wiederbeleben im Prolog löscht `Q_ACROSS` (man erwacht diesseits).
 
 ## game/prolog.rs – Prolog-Stimmung

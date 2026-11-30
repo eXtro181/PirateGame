@@ -58,29 +58,32 @@ Schiffe fahren darunter), **Seetor** `seaGate` an der Wasserlinie der äußeren 
 Nutzerwunsch 8.11.), Gedenkstätte am Westkai säumt den Brückenkopf, **Sündenstatue** `World.sin_statue` am Nordkai (`interact` „sin“).
 Siedlungen haben Schlüssel (`settlement_keys` parallel zu `settlements`), `settlement_of(x, y)` (Glutwacht = „hain“).
 
-## Startinsel Stillwasser (Entwurf 4, 29.11.)
+## Startinsel Stillwasser (Entwurf 4, natürlich nach Hirta/St Kilda, 30.11.)
 
 `world/prolog.rs`: drei Inseln im Meer, Lage relativ zu `Zone::Prolog.def()` (Ellipse × Winkel-Lappen + fBm): Dorfinsel `VI`, Galgeninsel `GI`, Spinneninsel `SI`.
-Ebenen (`prolog_level`): Dorfinsel Leuchtturmhügel 4 (`HILL`), Terrassen 3/2/1 nach Süden; Galgeninsel Kuppe 2 (`KNOLL`), sonst 1; Spinneninsel Hochland 2 (`HL`), sonst 1.
-Jede Stufe ist eine Felswand von `FACE_PX` (96 px) auf den letzten Reihen der oberen Terrasse; Nordkanten zeigen den Rand (`RIM_PX`), Seiten die Böschung (`BANK_PX`).
-Treppen nur in Wegkorridoren (`prolog_road_mask`); `prolog_finish` löscht alle anderen, `force_access`/`flatten_tiny` laufen im Prolog nicht.
+Dorfinsel: Höhenfeld `vi_height` (Küste im Norden hoch, Bucht `BAY` tief, Hügel `HILL`, Bachtal eingekerbt, Rauschen ±0,3) → Ebene = abgerundete Höhe 1–4.
+So folgen die Terrassen Höhenlinien im Bogen um die Bucht; an offenen Küsten fällt das Hochland als Klippe ins Meer, an der Bucht liegt der Kai (Ebene 1).
+Galgeninsel Kuppe 2 (`KNOLL`), sonst 1; Spinneninsel Hochland 2 (`HL`), sonst 1. `prolog_merge_pockets`: Ebenenreste unter 40 Kacheln gehen in der Umgebung auf.
+Jede Stufe nimmt `FACE_PX` (96 px) der oberen Terrasse ein: zum Meer/Abgrund und über mehrere Ebenen Basaltklippe, sonst Hang, im Dorf (`prolog_village_at`) Trockenmauer bzw. Kaimauer.
+Treppen: auf Wegen (`compute_faces`), zufällige außerhalb der Wegkorridore löscht `prolog_finish`; `prolog_connect` rüstet für jedes Gebiet ohne Rückweg eine Treppe nach.
 Gezeitendamm `DAM` (Ebene 1, Wasser beiderseits) führt von der Dorfinsel zur Galgeninsel; der Priel `PRIEL` quert ihn (Wasser auf Ebene 1, Holzbrücke).
 Galgentor: zwei `galgentor`-Segmente am Dammanfang (`World.prolog_gate` + `prolog_gate_extra`), Mastpfosten ohne Kollision, Brückenpfosten.
 Echte Brücken: `prolog_bridges` sucht Wasserläufe auf Wegen → `World.bridges` (`FootBridge`: Deckhöhe `z_at`, `on`, Sortierung `sort_y`).
 Auf einer Brücke ist `blocked` falsch und `level_mask` umfasst Brücken- und Uferebene; Kunst `footBridge80` (O–W) bzw. `footBridgeNS80` (N–S).
-Bäche `CREEK_A/B/C` (Dorf, je Terrasse, mäandernd) und `CREEK_E1/E2` (Spinneninsel): Wasser nur auf ihrer Ebene, Kaskaden an den Stufen (`prolog_cascade`).
-Jeder Fall setzt am Ende des oberen Laufs an und biegt sich zum Anfang des unteren (`Waterfall.bend` px); die Kaskade sucht die Felskante, nicht den Bach,
+Dorfbach `CREEK_VI` (zwei Kacheln breit, Ebene je Stelle aus dem Gelände) von der Quelle im Kerbtal bis in die Bucht; `prolog_creek_falls` setzt an jeder Stufe einen Fall,
+zuletzt über die Kaimauer. `CREEK_E1/E2` (Spinneninsel, drei Kacheln) stürzen in den Abgrund. Fälle biegen sich zum weiteren Lauf (`Waterfall.bend`); die Kaskade sucht die Felskante,
 und füllt je Spalte nur von der Kante aufwärts bis zum Bachwasser; Brücken entstehen erst danach über dem endgültigen Wasser (`prolog_bridges` in `prolog_finish`).
-Stege `GI_PIER`/`SI_PIER` aus Planken (Ebene 1); Fährmann-Plätze `World.prolog_ferry[0/1]`, Barken `World.prolog_boats` (`plRowboat`, je Ufer eine).
-Abgrund `HOLE` (`Mat::Abyss`, Radius 12 Kacheln) auf der Spinneninsel; Laufsteg `WALK` und Plattform `PLAT` aus Planken schweben darüber (`World.prolog_walkway`, `prolog_plat`).
+Stege `GI_PIER`/`SI_PIER` aus Planken (Ebene 1); Fährmann-Plätze `World.prolog_ferry[0/1]`, Floß je Ufer `World.prolog_boats` (`ferryRaft8`/`ferryRaft0`).
+`prolog_water_path` (A* über Wasser, Küstenabstand teuer, geglättet) → `World.prolog_ferry_path`, der Kurs der Überfahrt.
+Abgrund `HOLE` (`Mat::Abyss`, Radius 12 Kacheln mit Zacken und Ostbucht, Vorbild Holes of Scraada) auf der Spinneninsel; Laufsteg `WALK` und Plattform `PLAT` darüber.
 Sarg `coffinEmpty` auf der Plattform (`prolog_coffin`); die Arme steigen `prolog_arm_depth` (260 px) unter ihm auf; E1/E2 stürzen östlich der Plattform in den Abgrund (deep 520/220).
 `prolog_edge` = Abbruchkante des Abgrunds; die Spinne lauert westlich der Plattform (`prolog_lurk`), Revier `arenas["prolog"]` (10 × 6 Kacheln) davor.
 `prolog_sea_dark` (Welt-y von–bis): südlich der Galgeninsel wird das Meer schwarz (`Globals.sea_dark`, `water_x` in `scene.wgsl`).
 Kneipe: Requisit `lighthouseTavern` (Leuchtturm, 4 Geschosse, Glockenstube, Galeonenhalle am Fuß) auf dem Hügel; Innenraum `tavern_room` im Meer nordwestlich.
 `prolog_finish` (aus `prolog_fall`): Treppen ausdünnen, Kaskaden, Abgrundkante, Spinnenlager, Revier, Geisterschiff an der Südwestküste der Spinneninsel.
-`clear_prolog_coffin` räumt den Sarg-Umkreis und das Revier (Brückenpfosten, Barken, Fackeln, Geisterschiff bleiben) und stellt zwei Fackeln.
+`clear_prolog_coffin` räumt den Sarg-Umkreis und das Revier (Brückenpfosten, Flöße, Fackeln, Geisterschiff bleiben) und stellt zwei Fackeln.
 PixelLab-Boden und Bewuchs gelten für alle Prolog-Ebenen ≥ 1 (`plisle.rs`); die Bewuchskarte `&floramap=prolog` deckt alle drei Inseln.
-`&pos=tuer|dorf|bruecke|hafen|tor|damm|galgen|steg|anleger|schlund|abgrund|schiff`; `&reach` prüft die Erreichbarkeit (`DEBUG.md`).
+`&pos=tuer|dorf|bruecke|hafen|tor|damm|galgen|steg|anleger|schlund|revier|abgrund|schiff`; `&reach` prüft Erreichbarkeit und Rückwege (`DEBUG.md`).
 
 ## world/plisle.rs – PixelLab-Insel und Prolog-Boden
 
@@ -90,18 +93,20 @@ flach (kein Hochland, keine Wege, kein `scatter`, keine Boden-Deko), `pl_ground`
 der Boden-Bäcker holt die Farbe über `TerrainMap::art_px`.
 **Prolog** ebenso, aber natürlich gegliedert statt Zufallsflecken: `prolog_nature` (Abstandsfelder per Breitensuche:
 Rand der Platte, Bach, Wege aus `prolog_roads`; `PrologNature`), `pl_prolog_ground` (`World.plp`, je Bereich:
-im Dorf Pflaster auf Platz und Gassen, sonst Gras mit Moosflecken; auf der Galgeninsel totes Moos und Fels, das Gras verliert sich;
+im Dorf Fels nur in der Wegmitte, auf dem Platz und an Klippenrändern, Moos am Wegrand und an Bachufern, sonst Gras; auf der Galgeninsel totes Moos und Fels;
 auf der Spinneninsel nackter Fels mit Schlammpfützen; Schlamm am Bach und um die Wracks;
 Nachbarecken höchstens eine Stufe auseinander), `pl_prolog_props` (je Bereich:
-im Dorf wenige Laubbaumgruppen an den Wänden mit Farn und Gras, auf der Galgeninsel Gruppen toter, verdorrter, nachtgrüner und bleicher Bäume mit verwelktem Gras,
+auf der Dorfinsel bis zu sieben Baumgruppen im Bachtal und am Hangfuß (Windschutz), nie an der Klippenkante, Büschel gehäuft an Hangfuß, Kanten, Wegrand und Bach;
+auf der Galgeninsel Gruppen toter, verdorrter, nachtgrüner und bleicher Bäume mit verwelktem Gras,
 Dornen, dunklem Farn und Geisterblumen, auf der Spinneninsel dichteres Geröll; Schilf am Bach; zwei Netzbäume und Eier am Rand des Spinnenreviers;
 Häuser, Figuren, Platz, Wege und Revier bleiben frei).
 Gestaltet in `world/prolog.rs` (siehe unten).
 
 ## world/prolog.rs – Dorf, Galgeninsel, Spinneninsel
 
-`prolog_roads` liefert die Wege (Kneipe → Platz → Lenes Brücke → Hafen → Damm → Galgeninsel → Steg; Spinneninsel: Anleger → Laufsteg → Plattform).
-`prolog_village`: zuerst die Wegflags, dann Leuchtturm-Kneipe, Tür und Innenraum, Häuser, Platz `SQUARE`, Fischer, Obstwiesen, Hafen, Ertrunkene.
+`prolog_roads` liefert die Wege (Kneipe → Platz → Dorfstraße → Lenes Brücke → Hafen → Damm → Galgeninsel → Steg; Kaiweg, Fischer, Obstwiese; Spinneninsel).
+`prolog_village` (Vorbild Village Bay): Wegflags, Leuchtturm-Kneipe, Platz `SQUARE` mit Häusern, Häuserreihe an der Dorfstraße, Kai mit vertäuten Booten,
+Fischer am Westufer, Obstwiese in Reihen am Osthang, Ertrunkene; `put_near` sucht nahe dem Wunschort eine ebene Stelle passender Ebene.
 Innenraum `tavern_room` (15 × 11 Kacheln): Möbel `tv*` aus `structures.rs`, Kamin mit PixelFX-Feuer (`view.rs`), Zecher `prologGuest/Guest2/Drinker/Drunk/Dicer`.
 Man erwacht am Tresen (`prolog_start`); `prolog_door` = vor der Kneipentür; `Door.tavern` für den Hinweis „Kneipe »…« betreten“.
 Ebba, Hinnerk und Jesko stehen am Hafen vor dem Damm; Lenes Tuch `prolog_cloth` an der Brücke, Glockenhörige an `prolog_bell_spawns`.

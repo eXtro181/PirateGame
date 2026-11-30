@@ -277,13 +277,14 @@ impl World {
                 let square = vx >= cx + sq.0 && vx <= cx + sq.2 + 1 && vy >= cy + sq.1 && vy <= cy + sq.3 + 1;
                 let t = if square {
                     ROCK
-                } else if creek <= 1 || (creek <= 3 && n2 < -0.22) || (wreck < 7.0 && n2 < 0.12) {
+                } else if (wreck < 7.0 && n2 < 0.12) || (ry >= prolog::CAVE_Y && creek <= 1) {
                     MUD
                 } else if ry < prolog::VIL_Y {
-                    // Dorf: Pflaster auf den Wegen und am Mauerfuß, Moos in Flecken, sonst Gras
-                    if trail <= 1 || wall <= 1 {
+                    // Dorf (natürlich wie auf Hirta): Gras mit Moospolstern, moosige Bachufer, schmale
+                    // Pfade aus Fels nur in der Wegmitte, Felsköpfe an den Klippenrändern
+                    if trail == 0 || (edge <= 1 && n2 > 0.1) {
                         ROCK
-                    } else if wall <= 3 || trail == 2 || n1 > 0.4 {
+                    } else if trail == 1 || creek <= 2 || edge <= 2 || n1 > 0.42 || wall <= 3 {
                         MOSS
                     } else {
                         PGRASS
@@ -493,12 +494,24 @@ impl World {
                 if t < MOSS || nat.edge(tx, ty) < 4 || nat.trail(tx, ty) < 5 {
                     continue;
                 }
-                let wall = (ty - wy0).min(tx - wx0).min(wx1 - tx);
-                let mut score = self.nz.fbm(tx as f32 * 0.09 + 3.0, ty as f32 * 0.09 + 8.0, 2) + rng.f() * 0.25;
-                if ty < vil && !(2..=7).contains(&wall) {
-                    score -= 0.6;
-                }
-                if (3..=9).contains(&nat.creek(tx, ty)) {
+                let lvl = self.level[idx(tx, ty)];
+                let mut score = self.nz.fbm(tx as f32 * 0.09 + 3.0, ty as f32 * 0.09 + 8.0, 2) * 0.6 + rng.f() * 0.2;
+                if ty < vil {
+                    // Bäume wachsen geschützt: im Bachtal, am Fuß eines Hangs (höhere Terrasse dicht
+                    // im Norden), nicht an der windigen Klippenkante und nur wenige im Dorf selbst
+                    if (2..=8).contains(&nat.creek(tx, ty)) {
+                        score += 0.55;
+                    }
+                    if (2..=6).any(|k| inb(tx, ty - k) && self.level[idx(tx, ty - k)] > lvl) {
+                        score += 0.4;
+                    }
+                    if nat.edge(tx, ty) <= 6 && lvl >= 2 {
+                        score -= 0.9;
+                    }
+                    if self.prolog_village_at(tx, ty) {
+                        score -= 0.3;
+                    }
+                } else if (3..=9).contains(&nat.creek(tx, ty)) {
                     score += 0.2;
                 }
                 cand.push((score, tx, ty));
@@ -509,10 +522,10 @@ impl World {
         let (mut n_vil, mut n_dark) = (0, 0);
         for &(_, tx, ty) in &cand {
             let v = ty < vil;
-            if (v && n_vil >= 3) || (!v && n_dark >= 6) {
+            if (v && n_vil >= 7) || (!v && n_dark >= 6) {
                 continue;
             }
-            if groves.iter().all(|&(gx, gy)| ((gx - tx) as f32).hypot((gy - ty) as f32) >= 11.0) {
+            if groves.iter().all(|&(gx, gy)| ((gx - tx) as f32).hypot((gy - ty) as f32) >= 10.0) {
                 groves.push((tx, ty));
                 if v {
                     n_vil += 1;
@@ -566,7 +579,7 @@ impl World {
                 let (x, y) = at(fx, fy);
                 let roll = rng.f();
                 let (kind, rad) = if v {
-                    if roll < 0.45 { ("plFern", 14.0) } else if roll < 0.6 { ("plMushrooms", 10.0) } else { ("plGrass", 11.0) }
+                    if roll < 0.5 { ("plFern", 14.0) } else { ("plGrass", 11.0) }
                 } else if roll < 0.4 {
                     ("plGrassDead", 11.0)
                 } else if roll < 0.62 {
@@ -611,12 +624,31 @@ impl World {
                     continue;
                 }
                 let patch = self.nz.fbm(tx as f32 * 0.17 - 2.0, ty as f32 * 0.17 + 5.0, 2) + if t == PGRASS { 0.12 } else { 0.0 };
-                if patch < 0.24 || rng.f() > if ty < vil { 0.34 } else { 0.4 } {
+                if ty < vil {
+                    // Büschel sammeln sich, wo es geschützt und feucht ist: am Hangfuß, über einer
+                    // Kante, am Wegrand, am Bach – auf der offenen Weide nur vereinzelt
+                    let lvl = self.level[idx(tx, ty)];
+                    let foot = (1..=2).any(|k| inb(tx, ty - k) && self.level[idx(tx, ty - k)] > lvl);
+                    let brink = (1..=4).any(|k| inb(tx, ty + k) && self.level[idx(tx, ty + k)] < lvl);
+                    let mut pr = 0.025;
+                    if foot || brink {
+                        pr += 0.3;
+                    }
+                    if (2..=3).contains(&nat.trail(tx, ty)) {
+                        pr += 0.12;
+                    }
+                    if (2..=4).contains(&nat.creek(tx, ty)) {
+                        pr += 0.3;
+                    }
+                    if rng.f() > pr * (0.7 + patch.max(-0.5)) {
+                        continue;
+                    }
+                } else if patch < 0.24 || rng.f() > 0.4 {
                     continue;
                 }
                 let (x, y) = at(tx as f32 + rng.f(), ty as f32 + rng.f());
                 let (kind, rad) = if ty < vil {
-                    if patch > 0.5 && rng.chance(0.15) { ("plFern", 14.0) } else { ("plGrass", 11.0) }
+                    if patch > 0.45 && rng.chance(0.18) { ("plFern", 14.0) } else if patch > 0.3 && rng.chance(0.12) { ("plFlowers", 11.0) } else { ("plGrass", 11.0) }
                 } else if patch > 0.48 && rng.chance(0.18) {
                     ("plFlowersGhost", 11.0)
                 } else {

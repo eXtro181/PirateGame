@@ -17,9 +17,9 @@ Gläserklirren im Dunkeln, die Kneipe blendet auf, man sitzt zusammengesunken vo
 Na, endlich wach?“) in **Stillwasser**, einem hellen Dorf voller freundlicher Ertrunkener (Lichtstimmung `prolog_dorf`: heller Morgen, Lichtstrahlen;
 in der Kneipe `kneipe`; Musik „leine“), die nicht wissen, dass sie tot sind (Dialoge:
 Wirt, zwei Zecher, Fischersfrau Ebba, der alte Hinnerk, Matrose Jesko am Gezeitendamm, der vor dem Süden warnt).
-Die Kneipe ist eine Galeone am Fuß eines Leuchtturms mit Totenglocke auf dem Hügel; das Dorf fällt in Terrassen zum Hafen ab, der Bach in Kaskaden.
+Vorbild Hirta (Village Bay): Leuchtturm-Kneipe auf dem Hügel, Platz darunter, Häuserreihe an der Dorfstraße, Kai an der Bucht; der Bach fällt über jede Stufe in die Bucht.
 Vom Hafen führt der **Gezeitendamm** (Galgentor am Anfang, Holzbrücke über den Priel) zur **Galgeninsel** (Galgen auf der Kuppe, Gräber, Rastfeuer, der Gehenkte).
-Vom Steg der Galgeninsel rudert der **Fährmann** hinüber (`Cut::Crossing`, `crossing.rs`), das Meer wird tintenschwarz, zur **Spinneninsel**:
+Vom Steg der Galgeninsel stakt der **Fährmann** sein Floß hinüber (`Cut::Crossing`, `crossing.rs`), das Meer wird tintenschwarz, zur **Spinneninsel**:
 Gebein, Netze und Lenes Kokon im Hochland, ein Wrackfriedhof und der **Abgrund**, ein riesiges Loch, in das zwei Bäche stürzen; über ihm schwebt ein Steg.
 Licht, Nebel und Musik folgen dem Weg (`game/prolog.rs`).
 Je näher man der lauernden Spinne kommt, desto lauter und häufiger hört man ihre Schritte (fern „rustle“, nah „skitter“, Lautstärke über `Game.sfx_vol`),

@@ -1140,6 +1140,7 @@ pub fn build(frame: &mut Frame) -> Art {
             for i in 0..2 {
                 list.extend([wt::boat_house(i), wt::stern_house(i), wt::wreck_wall(i), wt::mast_gallows(i)]);
             }
+            list.extend(wt::ferry_raft());
         }
         for i in 0..3 {
             list.push(stc::mast_pillar(i));

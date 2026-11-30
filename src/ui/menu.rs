@@ -19,6 +19,8 @@ pub enum Screen {
     Login,
     Options,
     Credits,
+    /// Spielstände löschen (einzeln oder alle, jeweils mit Bestätigung)
+    Saves,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -60,6 +62,9 @@ pub struct Menu {
     del_armed: bool,
     pending: Pending,
     pending_t: i32,
+    /// Löschen-Bildschirm: zum Löschen vorgemerkter Spielstand bzw. „alle“ (zweiter Klick löscht)
+    kill: Option<usize>,
+    kill_all: bool,
     pub in_game: bool,
     focused: bool,
 }
@@ -86,6 +91,8 @@ impl Menu {
             del_armed: false,
             pending: Pending::None,
             pending_t: 0,
+            kill: None,
+            kill_all: false,
             in_game: false,
             focused: false,
         }
@@ -95,11 +102,13 @@ impl Menu {
         self.sel = 0;
         self.err.clear();
         self.page = 0;
-        if s == Screen::Login {
+        if s == Screen::Login || s == Screen::Saves || s == Screen::Main {
             self.profiles = save::list();
             self.picked = None;
             self.pw.clear();
             self.del_armed = false;
+            self.kill = None;
+            self.kill_all = false;
         }
         textinput::clear_all();
         textinput::set(1, &self.name);
@@ -309,6 +318,7 @@ impl Menu {
             Screen::Login => self.login(f, art, inp, sfx),
             Screen::Options => self.options(f, art, inp, opt, sfx),
             Screen::Credits => self.credits(f, art, inp),
+            Screen::Saves => self.saves(f, art, inp, sfx),
         };
         if !matches!(r, MenuOut::None) {
             out = r;
@@ -423,15 +433,19 @@ impl Menu {
         }
         items.push(("Neues Spiel", Screen::Creator));
         items.push(("Optionen", Screen::Options));
+        if has {
+            items.push(("Spielstände löschen", Screen::Saves));
+        }
         items.push(("Credits", Screen::Credits));
         let size = if wide { 11.0 } else { 10.0 };
         let tws: Vec<f32> = items.iter().map(|(l, _)| text::display_width(art, l, size)).collect();
         // breit: nebeneinander unten, mit kleinen Rauten dazwischen; schmal: untereinander
-        let gap = 40.0;
+        // bei vielen Punkten rücken sie enger zusammen, damit die Reihe auf den Schirm passt
+        let gap = ((w - 40.0 - tws.iter().sum::<f32>()) / (items.len() as f32 - 1.0).max(1.0)).clamp(18.0, 40.0);
         let total: f32 = tws.iter().sum::<f32>() + gap * (items.len() as f32 - 1.0);
         let mut x = (cx - total * 0.5).round();
         let row_y = (h * 0.85).round();
-        let y0 = (h * 0.72).max(y + 30.0).min(h - 20.0 - 4.0 * (size + 15.0)).round();
+        let y0 = (h * 0.72).max(y + 30.0).min(h - 20.0 - items.len() as f32 * (size + 15.0)).round();
         let mut out = MenuOut::None;
         for (i, (label, s)) in items.iter().enumerate() {
             let (ix, iy) = if wide { (x, row_y) } else { ((cx - tws[i] * 0.5).round(), y0 + i as f32 * (size + 15.0)) };
@@ -679,6 +693,94 @@ impl Menu {
         }
         let by = py + ph - 24.0;
         text::t(f, art, "Spielstände liegen in diesem Browser.", px + 12.0, by + 5.0, [143, 163, 168, 200]);
+        if self.button(f, art, inp, px + pw - 102.0, by, 90.0, 17.0, "Zurück", false, true) {
+            sfx.push("click");
+            self.go(Screen::Main);
+        }
+        MenuOut::None
+    }
+
+    /// Spielstände löschen: jeder Eintrag mit eigenem Knopf, dazu „Alle löschen“; der erste Klick
+    /// merkt vor, erst der zweite löscht (nicht rückgängig zu machen)
+    fn saves(&mut self, f: &mut Frame, art: &Art, inp: &Input, sfx: &mut Vec<&'static str>) -> MenuOut {
+        let (w, h) = f.ui_size();
+        let pw = (w - 12.0).min(440.0);
+        let ph = (h - 12.0).min(300.0);
+        let px = (w / 2.0 - pw / 2.0).round();
+        let py = (h / 2.0 - ph / 2.0).round();
+        Self::panel_title(f, art, px, py, pw, ph, "Spielstände löschen");
+        let mut y = py + 38.0;
+        if self.profiles.is_empty() {
+            text::tc(f, art, "Keine Spielstände auf diesem Gerät.", px + pw / 2.0, y + 10.0, col::BONE_DIM);
+        }
+        let rows = (((ph - 110.0) / 21.0) as usize).clamp(1, 8);
+        let mut gone: Option<usize> = None;
+        for i in 0..self.profiles.len().min(rows) {
+            let r = self.profiles[i].clone();
+            let mins = (r.summary.play_time / 60.0) as i64;
+            let t = if mins >= 60 { format!("{} Std {} Min", mins / 60, mins % 60) } else { format!("{mins} Min") };
+            text::t(f, art, &format!("{} · Stufe {} · {}", r.name, r.summary.level, t), px + 14.0, y + 5.0, col::BONE);
+            let armed = self.kill == Some(i);
+            if self.button(f, art, inp, px + pw - 132.0, y, 120.0, 17.0, if armed { "Wirklich löschen?" } else { "Löschen" }, armed, true) {
+                sfx.push("click");
+                self.kill_all = false;
+                if armed {
+                    gone = Some(i);
+                } else {
+                    self.kill = Some(i);
+                    self.err = format!("„{}“ wird endgültig gelöscht. Zum Bestätigen erneut klicken.", r.name);
+                }
+            }
+            y += 21.0;
+        }
+        if self.profiles.len() > rows {
+            text::t(f, art, &format!("… und {} weitere", self.profiles.len() - rows), px + 14.0, y + 2.0, col::BONE_DIM);
+            y += 12.0;
+        }
+        if let Some(i) = gone {
+            let name = self.profiles[i].name.clone();
+            match save::remove(&name) {
+                Ok(()) => {
+                    self.profiles = save::list();
+                    self.kill = None;
+                    self.err = format!("„{name}“ ist gelöscht.");
+                    sfx.push("hurt");
+                }
+                Err(e) => self.err = e,
+            }
+        }
+        y += 6.0;
+        if !self.profiles.is_empty() && self.profiles.len() > 1 {
+            let label = if self.kill_all { "Wirklich ALLE löschen?" } else { "Alle löschen" };
+            if self.button(f, art, inp, px + 12.0, y, 160.0, 17.0, label, self.kill_all, true) {
+                sfx.push("click");
+                self.kill = None;
+                if self.kill_all {
+                    let mut fail = None;
+                    for r in self.profiles.clone() {
+                        if let Err(e) = save::remove(&r.name) {
+                            fail = Some(e);
+                        }
+                    }
+                    self.profiles = save::list();
+                    self.kill_all = false;
+                    self.err = fail.unwrap_or_else(|| "Alle Spielstände sind gelöscht.".into());
+                    sfx.push("hurt");
+                } else {
+                    self.kill_all = true;
+                    self.err = format!("Alle {} Spielstände werden endgültig gelöscht. Zum Bestätigen erneut klicken.", self.profiles.len());
+                }
+            }
+            y += 24.0;
+        }
+        if !self.err.is_empty() {
+            let c = if self.kill.is_some() || self.kill_all { col::RED } else { col::BONE_DIM };
+            for (k, l) in text::wrap(art, &self.err.clone(), pw - 24.0).iter().enumerate() {
+                text::t(f, art, l, px + 12.0, y + k as f32 * 10.0, c);
+            }
+        }
+        let by = py + ph - 24.0;
+        text::t(f, art, "Löschen kann nicht rückgängig gemacht werden.", px + 12.0, by + 5.0, [143, 163, 168, 200]);
         if self.button(f, art, inp, px + pw - 102.0, by, 90.0, 17.0, "Zurück", false, true) {
             sfx.push("click");
             self.go(Screen::Main);

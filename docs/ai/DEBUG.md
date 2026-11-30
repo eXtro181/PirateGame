@@ -22,13 +22,14 @@ Feuer-IDs: `kueste hain asche asche2 frost frost2 raben raben2 mangroven mangrov
 - `&tidefront` (mit `endphase=4`: die Wasserkante steht am Spieler – Shader prüfen)
 - Filmaufnahme: `&rec=<fps>` Zeit nur per `window.__recStep` (je Schritt 1/fps s, `__recDone` zählt mit) · `&nohud` ohne Anzeige und Banner
 - `&tscale=<k>` größere Zeitschritte (bis ×12; Swiftshader zeichnet ~1 Bild/s, lange Sequenzen laufen so schneller ab)
-- `&hp=<n>` mit n Lebenspunkten beginnen (`&prolog&hp=1&pos=abgrund`: die Spinne klettert herauf und tötet mit dem ersten Hieb – echte Niederlage)
+- `&hp=<n>` mit n Lebenspunkten beginnen (`&prolog&hp=1&pos=revier`: die Spinne klettert herauf und tötet mit dem ersten Hieb – echte Niederlage)
 - `&intro` erstes Erwachen im Sarg (`&wake=<sekunde>`)
 - `&prolog` im Prolog (Stillwasser, vor dem Tresen) starten (`&prolog&intro`: mit dem Erwachen am Tresen; `&prolog&spider`: Spinne schon erschlagen;
-  `&pos=tuer|dorf|bruecke|hafen|tor|damm|galgen|steg|anleger|schlund|abgrund|schiff`: Plätze im Prolog)
+  `&pos=tuer|dorf|bruecke|hafen|tor|damm|galgen|steg|anleger|schlund|revier|abgrund|schiff`: Plätze im Prolog)
 - `&die` sofort sterben (im Prolog: Niederlagen-Sequenz)
 - `&bell` Totenglocke wie nach dem ersten Gespräch mit Klaas · `&cloth` Lenes Tuch · `&gate` Galgentor offen · `&rest` am Rastfeuer gerastet
-- `&reach` Erreichbarkeitstest der Startinsel (Flutfüllung mit der echten Kollision; Konsole `REACH ok|FEHLER …`, zuletzt `REACH ENDE …`)
+- `&reach` Erreichbarkeitstest der Startinsel (Flutfüllung mit der echten Kollision samt Sprüngen eine Ebene hinab; Konsole `REACH ok|FEHLER …`, zuletzt `REACH ENDE …`);
+  meldet auch Sackgassen: erreichbare Stellen ohne Rückweg zur Kneipentür bzw. zum Anleger (`reach_back`), mit Größe und Kachel
 - `&weaver` Geist der Weberin wie nach dem Sieg über die Spinne, `&weaver=1` gleich nach ihren Worten (mit `&prolog&spider&pos=abgrund`)
 - `&prolog&coffin=<sekunde>` Prolog-Ende am Sarg ab Sekunde n (mit `&defeat` die Niederlage; mit `&pos=abgrund` steht man gleich vor dem Sarg)
 - `&prolog&gallows=<sekunde>` Galgen-Sequenz ab Sekunde n (Stillwasser feindlich, von den Ertrunkenen erschlagen;
