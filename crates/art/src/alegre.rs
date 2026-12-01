@@ -4,6 +4,7 @@
 //! Ziegeldächern, kleine Segelboote und die Bohlen der Brücke und der runden Plattform über dem
 //! Schlund (flach; die Brücke liegt genau schräg von Südwest nach Nordost).
 
+use crate::canvas as sw_canvas;
 use crate::props::PropArt;
 use crate::rig::*;
 use std::f32::consts::{FRAC_PI_4, TAU};
@@ -56,9 +57,25 @@ fn mats(r: &mut Rig) -> M {
     }
 }
 
+/// Feinpixel je Weltpixel beim HD-Rendern (4 Abtastpunkte je Texel im Atlas)
+const SS: i32 = 4;
+
+/// HD-Bild eines Rigs (Gierwinkel `yaw`): fein gerendert, auf 2 Texel je Weltpixel verkleinert;
+/// `contour` = dünne Kontur (nahtlos gereihte Stücke ohne)
+fn hd_render(r: &Rig, yaw: f32, w: i32, h: i32, foot: i32, contour: f32) -> sw_canvas::Canvas {
+    hd_render_ss(r, yaw, w, h, foot, contour, SS)
+}
+fn hd_render_ss(r: &Rig, yaw: f32, w: i32, h: i32, foot: i32, contour: f32, ss: i32) -> sw_canvas::Canvas {
+    let c = render_oblique_hd(r, yaw, w, h, foot, ss);
+    crate::hd::finish(&c, ss / crate::hd::K, contour)
+}
+
+/// Requisite in HD; Anker in Texeln (2 je Weltpixel)
 fn prop(name: &str, r: &Rig, w: i32, h: i32, foot: i32) -> PropArt {
-    let c = render_oblique(r, 0.0, w, h, foot);
-    PropArt::new(name, c, w / 2, h - foot)
+    let tiled = name.starts_with("townWall") || name.starts_with("deck");
+    let c = hd_render(r, 0.0, w, h, foot, if tiled { 0.0 } else { 0.6 });
+    let k = crate::hd::K;
+    PropArt::new(name, c, w / 2 * k, (h - foot) * k).hd(k)
 }
 
 /// Laterne an einem Haken: Bügel, Gehäuse, Flamme
@@ -474,8 +491,8 @@ pub fn deck_plank() -> PropArt {
     for sy in [-1.0f32, 1.0] {
         r.cube(v(0.0, sy * (hw - 1.5), -0.8), v(16.0, 2.2, 2.4), m.wood);
     }
-    let c = render_oblique(&r, -FRAC_PI_4, 96, 112, 56);
-    PropArt::new("deckPlank", c, 48, 56)
+    let c = hd_render(&r, -FRAC_PI_4, 96, 112, 56, 0.0);
+    PropArt::new("deckPlank", c, 48 * crate::hd::K, 56 * crate::hd::K).hd(crate::hd::K)
 }
 
 /// Runde Plattform über dem Schlund: Bohlenscheibe (Radius `PLAT_R`), außen ein Kranz aus Balken,
@@ -499,8 +516,9 @@ pub fn deck_round() -> PropArt {
         r.dot(v(a.cos() * (rr - 12.0), a.sin() * (rr - 12.0), 1.4), 0x4A4A52, 0.0, 1);
     }
     let w = (2.0 * rr + 24.0) as i32;
-    let c = render_oblique(&r, 0.0, w, w + 8, w / 2 + 8);
-    PropArt::new("deckRound", c, w / 2, w / 2)
+    // groß und flach: direkt in Texeldichte gerendert (Überabtastung brächte hier nichts, kostete ¼ s)
+    let c = hd_render_ss(&r, 0.0, w, w + 8, w / 2 + 8, 0.0, crate::hd::K);
+    PropArt::new("deckRound", c, w / 2 * crate::hd::K, w / 2 * crate::hd::K).hd(crate::hd::K)
 }
 
 /// Pfosten des Geländers an Brücke und Plattform (Seil wird in der Welt gespannt)

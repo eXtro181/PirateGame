@@ -186,6 +186,8 @@ pub mod flags {
     pub const OUTLINE: u8 = 2;
     pub const GLOW: u8 = 4;
     pub const GHOST: u8 = 8;
+    /// HD-Sprite (2 Texel je Weltpixel): weich gefiltert statt pixelgenau (setzt `quad_spr` selbst)
+    pub const SMOOTH: u8 = 16;
     /// Spiegelung im Wasser: mit der Wasseroberfläche gemischt (nur Bodenliste)
     pub const REFLECT: u8 = 64;
     /// Spielfigur: Randlicht für die Lesbarkeit im Dunkeln
@@ -319,15 +321,17 @@ impl Frame {
         let ay = s.ay as f32 * sc * syk;
         let x0 = x - ax;
         let y0 = y - ay;
+        // HD-Sprites (k Texel je Weltpixel): Texelrechteck k-fach, weich gefiltert (Flag SMOOTH)
+        let tk = s.tk();
         let u0 = s.x as f32 / ATLAS_PX;
         let v0 = s.y as f32 / ATLAS_PX;
-        let u1 = (s.x as f32 + s.w as f32) / ATLAS_PX;
-        let mut v1 = (s.y as f32 + s.h as f32) / ATLAS_PX;
+        let u1 = (s.x as f32 + s.w as f32 * tk) / ATLAS_PX;
+        let mut v1 = (s.y as f32 + s.h as f32 * tk) / ATLAS_PX;
         let mut ev = o.ev;
         if o.cut_bottom > 0.0 {
             let cut = (s.h as f32 * o.cut_bottom).round();
             h -= cut * sc * syk;
-            v1 -= cut / ATLAS_PX;
+            v1 -= cut * tk / ATLAS_PX;
             // Höhe auf die sichtbare Unterkante (Wasserlinie) beziehen, nicht auf den verdeckten Fuß
             ev -= (cut - (s.h as f32 - s.ay as f32)).max(0.0) * sc;
         }
@@ -346,7 +350,7 @@ impl Frame {
             p,
             uv: [[ua, v0], [ub, v0], [ub, v1], [ua, v1]],
             col: o.tint,
-            ext: [s.page as u8, modes::ATLAS, 0, o.flags],
+            ext: [s.page as u8, modes::ATLAS, 0, o.flags | if s.k > 1 { flags::SMOOTH } else { 0 }],
             prm: [ev, 0.0],
             sway: o.sway,
         }
@@ -374,13 +378,13 @@ impl Frame {
         self.seq += 1;
         self.world.push((sort, self.seq, q));
     }
-    pub fn chunk(&mut self, slot: u32, x: f32, y: f32) {
+    pub fn chunk(&mut self, slot: u32, x: f32, y: f32, smooth: bool) {
         let s = CHUNK as f32;
         self.ground.push(Q {
             p: [[x, y], [x + s, y], [x + s, y + s], [x, y + s]],
             uv: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
             col: [255; 4],
-            ext: [slot as u8, modes::CHUNK, 0, 0],
+            ext: [slot as u8, modes::CHUNK, 0, if smooth { flags::SMOOTH } else { 0 }],
             prm: [0.0, 0.0],
             sway: 0,
         });
@@ -400,18 +404,19 @@ impl Frame {
         let x0 = x - ax - pad;
         let x1 = x - ax + s.w as f32 * scale + pad;
         let (yy0, yy1) = (y, y + above * scale);
+        let tk = s.tk();
         let u_min = s.x as f32 / ATLAS_PX;
-        let u_max = (s.x as f32 + s.w as f32) / ATLAS_PX;
-        let u_pad = pad_px / ATLAS_PX;
+        let u_max = (s.x as f32 + s.w as f32 * tk) / ATLAS_PX;
+        let u_pad = pad_px * tk / ATLAS_PX;
         let u0 = u_min - u_pad;
         let u1 = u_max + u_pad;
-        let v0 = (s.y as f32 + s.ay as f32) / ATLAS_PX;
-        let v1 = (s.y as f32 + s.ay as f32 - above) / ATLAS_PX;
+        let v0 = (s.y as f32 + s.ay as f32 * tk) / ATLAS_PX;
+        let v1 = (s.y as f32 + (s.ay as f32 - above) * tk) / ATLAS_PX;
         self.reflections.push(Q {
             p: [[x0, yy0], [x1, yy0], [x1, yy1], [x0, yy1]],
             uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]],
             col: tint,
-            ext: [s.page as u8, modes::ATLAS, 0, flags::REFLECT],
+            ext: [s.page as u8, modes::ATLAS, 0, flags::REFLECT | if s.k > 1 { flags::SMOOTH } else { 0 }],
             prm: [u_min, u_max],
             sway: 0,
         });

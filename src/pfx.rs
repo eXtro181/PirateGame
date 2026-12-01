@@ -315,7 +315,7 @@ impl Lib {
                 }
             }
             f.uploads.push(Upload { tex: Tex::AtlasCol, layer: self.page, x: px as u32, y: py as u32, w: pw as u32, h: ph as u32, data });
-            frames[i] = Spr { page: self.page as u16, x: (px + 1) as u16, y: (py + 1) as u16, w: bw as u16, h: bh as u16, ax: (ox - x0) as i16, ay: (oy - y0) as i16 };
+            frames[i] = Spr { page: self.page as u16, x: (px + 1) as u16, y: (py + 1) as u16, w: bw as u16, h: bh as u16, ax: (ox - x0) as i16, ay: (oy - y0) as i16, k: 1 };
             self.used += (pw * ph) as i64;
         }
         self.anims[d.px as usize] = Some(Anim { frames, dur: ms.max(1) as f32 / 1000.0, looped: lp != 0 });

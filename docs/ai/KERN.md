@@ -34,6 +34,7 @@ Meeresspinne, Mond, Ketten, Wirbel), Titelbild (`build_title`: seit Runde 14 nur
 `gfx/`: `Frame` (Sofortmodus-Zeichenlisten: Boden, Abziehbilder, y-sortierte Welt, Overlays, UI, Lichter, `Globals` – seit Runde 13 mit `fx0..fx6`,
 `tone_lo/hi`, siehe Grafik-Anleitung Kap. 19a; `world_to_screen`/`screen_to_world` wegen Diorama-Kippung und Zoom;
 Kamera auf Zielpixel gerundet, in FullHD halbe Weltpixel; `SprOpt.squash/skew` für Stauchen/Scheren; `fog_layer` mit Parallaxe; Flag `HERO` 128 = Spielfigur;
+Flag `SMOOTH` 16 setzt `quad_spr` selbst bei HD-Sprites (`Spr.k` = 2: weich gefiltert), `Frame::chunk(.., smooth)` beim Boden des Startgebiets;
 Überlagerung Modus 11 `SIL` = Silhouette hinter Verdeckern;
 die Windstärke steht auf allen vier Ecken, der Vertex-Shader schwenkt nur die oberen über `vertex_index`), `render.rs` (G-Puffer, Licht-Pass mit Punktlichtern,
 Schatten und Wolkenschatten (Rauschen als 4. Textur), Bloom, Tilt-Shift, Grading, UI), Shader `common/scene/post.wgsl`.

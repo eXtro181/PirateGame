@@ -70,16 +70,31 @@ Fuß = Mittellinie + halbe Dicke; `TILED`), `townGate` (zwei Türme mit roten Ze
 `lighthouseDark` (schwarzer Basalt, Risse, Galerie halb weggebrochen, kaltes grünes Glimmen), `cottage0..3` (Hütten mit roten Ziegeldächern, Schornstein links),
 `sailboat0/1` (Fischerboot, Segel aufgetucht bzw. rostrotes Gaffelsegel), `deckPlank` (32-px-Bohlenstück, schräg Südwest → Nordost gerendert),
 `deckRound` (runde Plattform, Radius `PLAT_R` 190), `deckPost` (Geländerpfosten). Maße (`WALL_*`, `GATE_W`, `DECK_*`, `PLAT_R`) teilt die Welt. Vorschau: `tools/dev/art alegre`.
+Alle in **HD** (1.12.): `hd_render` = `render_oblique_hd` mit `SS` 4 Feinpixeln je Weltpixel, dann `hd::finish` auf 2 Texel je Weltpixel (Kontur 0,6;
+gereihte Stücke `townWall*`/`deck*` ohne Kontur); `deckRound` direkt in Texeldichte (groß und flach). Alle zusammen ~0,45 s nativ.
 
 
 
 ## wald.rs – Waldstil des Startgebiets (Video des Nutzers, 1.12.)
 
-Grob gerastert (`up2`: jedes Bildpixel 2 × 2 Weltpixel), gedämpftes Oliv-/Teal-Grün mit Herbstgold. `cluster`: unregelmäßiges Laubbüschel aus Kreisen
-mit ausgefranstem Rand, Blattzellen (2 × 2, je ein Ton), Licht oben links, dunkle Unterkante, Goldsprenkel; `crown_acc`: erst dunkle Masse (Lücken), dann Büschel.
+**HD** (1.12., keine Pixelgrafik): Maße in Malereinheiten (1 = 2 Weltpixel), gemalt im Feinraster `S` = 8 Punkte je Einheit (4 je Weltpixel),
+`art()` verkleinert mit `hd::finish` auf 2 Texel je Weltpixel (`TU` = 4 Texel je Einheit), dünne Kontur, `PropArt::hd(2)`; alle 34 Requisiten ~0,5 s nativ.
+Gedämpftes Oliv-/Teal-Grün mit Herbstgold. `cluster`: Laubbüschel aus Kreisen, gefüllt mit einzelnen schrägen Blättern (`Leaf`, versetzte Zellen `LW`×`LH`,
+die untere Reihe liegt vorn), dunkle Spalten, Rand franst an den Blättern aus, Licht oben links, dunkle Unterkante, Gold als ganze Blätter;
+`crown_acc` malt die Büschel von vorn nach hinten (`done`-Feld, verdeckte Feinpunkte werden nicht gerechnet), danach die dunkle Masse in die Lücken.
+Helfer: `tube` (Stämme, Äste, Wurzeln), `seg`/`strokes` (Halme, Wedel, Fiedern), `disc` (Blüten), `dome`, `boulder` (Findling mit verrauschtem Umriss und Buckeln),
+`bark_tex` (Längsrillen).
 Requisiten (`all()`): `wOak0..2`, `wAutumn0/1`, `wDeadOak0`, `wBirch0/1`, `wDark0/1`, `wDeadPine0`, `wPalm0/1`, `wBush0..3`, `wFern0/1`, `wTuft0/1`, `wTuftDead`,
-`wFlower0..2`, `wCattail0/1`, `wLily0..2`, `wRock0..2`, `wStump0`. Boden: `ground_px` (Wiese mit großen Schattenflecken, „ʌ“-Büscheln, Blumen; Erdpfade
-mit dunklem Saum und Kieseln; Sand), `ground_px_dark` (Oscura: Voronoi-Felsplatten mit Rissen, Schlamm, Moos, totes Gras). Vorschau: `tools/dev/art wald`.
+`wFlower0..2`, `wCattail0/1`, `wLily0..2`, `wRock0..2`, `wStump0`. Boden (je Weltpixel, weiche Töne; der Shader filtert ihn im Startgebiet bilinear): `ground_mix` (zwei stärkste Bodenarten, weicher ausgefranster Übergang),
+`ground_px` (Wiese mit Schattenflecken, 1-px-Halmen `blades`, „ʌ“-Büscheln, Blumen; Erdpfade mit dunklem Saum und `pebbles`; Sand),
+`ground_px_dark` (Oscura: Voronoi-Felsplatten mit weichen Rissen und Lichtkante, Schlamm, Moos, totes Gras). Vorschau: `tools/dev/art wald`.
+
+## hd.rs – HD-Grafik (1.12.)
+
+`K` = 2 Texel je Weltpixel; `downsample` (Kastenfilter, Farbe linear gemittelt, deckend ab halber Deckung, Relief/Höhe umgerechnet), `finish` (+ dünne Kontur).
+HD-Bilder tragen `PropArt.k` = 2 (Bild, Anker, Kronenzeile in Texeln; `overhead()` nach `hd()` rechnet Weltpixel um); `add_prop` setzt `Atlas.k`,
+`Atlas::add_hd` legt w·k × h·k Texel ab, `Spr.k` merkt die Dichte (w, h, ax, ay bleiben Weltpixel). `rig::render_oblique_hd`: Rig vergrößert,
+Muster (`pat_off`, Maserung weich über `hq`), Verschattung und Punkte in Weltmaßen, ohne Pixelkontur.
 ## pixellab.rs – PixelLab-Grafik
 
 `pixellab.rs`: **PixelLab-Grafik** (Schädelhorn, Prolog und natürlicher Bewuchs – `plSnowPine plPine plSnowBush plCharTree` (Glut-Licht)

@@ -140,10 +140,17 @@ pub struct PropArt {
     pub overhead: Option<i32>,
     /// zusätzliche Bilder (Animation)
     pub frames: Vec<Canvas>,
+    /// Texel je Weltpixel (1 = Pixelgrafik, 2 = HD; Bild, Anker und Kronenzeile dann in Bildtexeln)
+    pub k: i32,
 }
 impl PropArt {
     pub fn new(name: &str, c: Canvas, ax: i32, ay: i32) -> Self {
-        PropArt { name: name.into(), c, ax, ay, shadow: (0.0, 0.0), circle: 0.0, boxc: (0.0, 0.0), light: None, sway: 0, overhead: None, frames: vec![] }
+        PropArt { name: name.into(), c, ax, ay, shadow: (0.0, 0.0), circle: 0.0, boxc: (0.0, 0.0), light: None, sway: 0, overhead: None, frames: vec![], k: 1 }
+    }
+    /// HD-Bild mit `k` Texeln je Weltpixel
+    pub fn hd(mut self, k: i32) -> Self {
+        self.k = k;
+        self
     }
     pub fn shadow(mut self, rx: f32, ry: f32) -> Self {
         self.shadow = (rx, ry);
@@ -165,8 +172,9 @@ impl PropArt {
         self.sway = s;
         self
     }
+    /// Kronen-/Dachzeile in Weltpixeln (bei HD-Bildern nach `hd()` aufrufen)
     pub fn overhead(mut self, y: i32) -> Self {
-        self.overhead = Some(y);
+        self.overhead = Some(y * self.k.max(1));
         self
     }
 }

@@ -67,7 +67,7 @@ Drei Grundregeln ziehen sich durch alles:
   Bei einem Bildschirm `pw × ph` gilt `k = max(min(pw,ph) / 540, 0.5)` und `low = (pw/k, ph/k)` gerundet (bei 16:9 also 960 × 540).
 - **UI-Skalierung**: `ui_scale = max(round(min(pw,ph) / 360), 1)`. UI-Koordinaten laufen in UI-Pixeln (kürzere Seite ≈ 360).
 - **FullHD-Modus**: Ab kürzerer Seite ≥ 900 px sind alle Renderziele `low × rs` mit `rs = 2` groß.
-  Die Kunst bleibt pixelgenau (Nearest-Sampling), aber Licht, Normalen, Nebel und Wasser werden doppelt so fein berechnet.
+  Die Kunst bleibt pixelgenau (Nearest-Sampling; HD-Sprites zeigen hier ihre doppelte Auflösung 1 : 1), Licht, Normalen, Nebel und Wasser werden doppelt so fein berechnet.
 - **Kamera**: Sicht = Rechteck `view = (round(cx − w/2), round(cy − h/2), w, h)` in Weltpixeln.
   Der Ursprung wird auf ganze Pixel gerundet, damit nichts flimmert.
 
@@ -191,7 +191,8 @@ Figuren und Wesen: `outline(true, 0.95)`, Bäume `0.85`.
 **Atlas** (`atlas.rs`): Seiten zu 2048 × 2048, Regalpackung (Start bei 4,4; Abstand 3 px; neue Zeile bei Überlauf; neue Seite bei vollem Blatt).
 Oben links liegt ein 2×2-weißes Texel für einfarbige Flächen.
 `add_trim` schneidet leere Ränder ab und verschiebt den Anker mit.
-Sprites tragen Seite, x, y, w, h und Anker (ax, ay = Fußpunkt).
+Sprites tragen Seite, x, y, w, h und Anker (ax, ay = Fußpunkt) in Weltpixeln sowie die Texeldichte `k`:
+**HD-Sprites** (`k` = 2, Startgebiet seit 1.12.) liegen doppelt so fein im Atlas (Texelrechteck w·k × h·k), ohne Pixelstil-Umriss.
 
 **Dynamische Bereiche**: Feste Streifen (Spieler 208 px, eigenes Schiff 300 px, aktiver Boss 1520 px,
 zusammen eine Seite) werden zur Laufzeit neu gezeichnet und als Teilbereich hochgeladen.
@@ -537,10 +538,10 @@ Je Kachel: Satz = kleinstes Eckterrain, Maske NW·8 + NE·4 + SW·2 + SE·1 aus 
 Im Bäcker: Farbe übernehmen, Relief = (Helligkeit − 0,4)·4, am Wasser dieselbe nasse Uferkante (abdunkeln ×0,62,
 etwas 203848) und dunkle Umrisslinie wie überall; das Wasser selbst bleibt das des Shaders.
 Die Insel ist flach (keine Hochland-Ebenen, keine Wege, kein prozeduraler Bewuchs, keine Boden-Deko).
-**Prolog** (Waldstil nach dem Video des Nutzers, 1.12.): statt Kacheln malt `sw_art::wald` den Boden aus den Eckwerten, grob gerastert (2 × 2 px):
+**Prolog** (Waldstil nach dem Video des Nutzers, HD seit 1.12.): statt Kacheln malt `sw_art::wald` den Boden aus den Eckwerten in weichen Tönen je Weltpixel (bilinear gefiltert, Flag 16):
 Alegre gelbgrüne Wiese mit großen dunklen Schattenflecken, Grasbüscheln und Blumen, braune Erdpfade mit dunklem Saum und Kieseln, Sand an der Küste;
 Oscura dieselbe Technik dunkel (Felsplatten mit Rissen, Schlamm am Strand, Moos, totes Gras). Wasser im Dorfgebiet türkis (Stimmung `prolog_dorf`).
-Fluss und Teich (Maske grün 80 in `build_mask`) malt `water_x` ruhig wie im Vorbild: dunkler Uferrand, heller türkiser Saum, Teal, dunkle
+Fluss und Teich (Maske grün 80 in `build_mask`) malt `water_x` ruhig wie im Vorbild in weichen Verläufen: dunkler Uferrand, heller türkiser Saum, Teal, dunkle
 Spiegelungsflecken, seltene Kräuselstriche – ohne Schaum, Kaustik und Glanz. `prolog_dorf` gedämpft (Lichtstrahlen 0,3, Sättigung 0,96, Bloom 0,45).
 Wände im Prolog: auf Alegre und am Nordstrand von Oscura erdige Hänge (`hill_pixel`); Säulenbasalt nur auf Oscura an echten Klippen (zum Meer bzw. Schlund, über mehrere Ebenen), mit hellen Kotstreifen der Seevögel
 unter den Säulenköpfen und rostgelben Flechten im oberen Drittel (kein Leuchten); einfache Geländestufen als Hang (`hill_pixel`), im Dorf als Trockenmauer
@@ -665,7 +666,7 @@ Ein Indexpuffer mit dem festen Muster `b, b+1, b+2, b, b+2, b+3` reicht für all
 Wasser bzw. Abgrund aus der Normalen-Textur), 2 einfarbige Fläche, 3 Ersatz-Wasser (wo kein Chunk liegt;
 Abgrund laut Maske), 4 Abgrund, 5 Nebelbank, 6 weicher Fleck (Schatten, Glühen), 7 Seekarte (UI), 8 Zierschrift/weiche Bilder (UI,
 eigene bilineare Mischung aus vier Texeln, vormultipliziert), 10 PixelFX-Effekt (Überlagerung, siehe Abschnitt 18).
-**Flags**: 1 Aufblitzen (Treffer), 2 Umriss (Fokus), 4 Leuchten, 8 geisterhaft, 16 grau (UI), 32 Krone ausblenden, 64 Spiegelung.
+**Flags**: 1 Aufblitzen (Treffer), 2 Umriss (Fokus), 4 Leuchten, 8 geisterhaft, 16 weich (HD-Sprite bzw. Boden des Startgebiets; in der UI: grau), 32 Krone ausblenden, 64 Spiegelung.
 
 **Sprite-Viereck** (`quad_spr`): links oben = Fuß − Anker (gespiegelt:
 Anker von rechts), optional skaliert, gedreht (um den Fuß) und unten abgeschnitten (`cut_bottom`, z. B. bis zur Hüfte im Wasser;
@@ -721,7 +722,8 @@ manche Mobil-GPUs filtern dann ungenau) – bei Repeat ist das nahtlos.
 ## 13. G-Puffer-Shader
 
 **Sprites und Chunks** (`fs_gbuf`):
-- Farbe mit Nearest aus Atlas bzw. Chunk-Feld.
+- Farbe mit Nearest aus Atlas bzw. Chunk-Feld; mit Flag 16 weich: HD-Sprites über `smooth_tex` (eigene bilineare Mischung der vier Nachbartexel,
+  Deckung weich, Farbe/Normale/Höhe nur aus deckenden Texeln), Boden-Chunks des Startgebiets über `smooth_chunk` (bilinear, solange alle vier Texel Boden sind).
   Alpha < 0,45 wird verworfen; mit Flag 2 wird ein heller **Fokus-Umriss** (FFF2CC, leuchtend) um das Sprite gezeichnet.
 - `rgb = textur × tönung`.
   Leuchten aus Alpha 0,5–0,99: `glow = rgb · (a − 0,5) · 4`.
