@@ -391,6 +391,28 @@ impl FootBridge {
         }
     }
 }
+/// Bohlen über dem Schlund (Prolog): Brücke als Strecke `a`→`b` mit halber Breite `hw`, runde
+/// Plattform mit `a == b` (Radius `hw`), eben auf Ebene `lvl`. Darauf gilt nur diese Ebene; Abgrund,
+/// Wasser und Wände darunter sperren nicht (Requisiten darauf schon).
+#[derive(Clone, Copy, Debug)]
+pub struct Deck {
+    pub a: (f32, f32),
+    pub b: (f32, f32),
+    pub hw: f32,
+    pub lvl: u8,
+}
+impl Deck {
+    /// Abstand zur Mittellinie (bzw. zur Mitte der Plattform)
+    pub fn dist(&self, x: f32, y: f32) -> f32 {
+        let (vx, vy) = (self.b.0 - self.a.0, self.b.1 - self.a.1);
+        let l2 = vx * vx + vy * vy;
+        let t = if l2 > 0.0 { (((x - self.a.0) * vx + (y - self.a.1) * vy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        (x - self.a.0 - vx * t).hypot(y - self.a.1 - vy * t)
+    }
+    pub fn on(&self, x: f32, y: f32, r: f32) -> bool {
+        self.dist(x, y) <= self.hw - r
+    }
+}
 /// Maße der Holzbrücken (halbe Länge, Bogen, halbe Deckbreite; die Kunst nutzt dieselben Werte)
 pub const FOOT_HALF: f32 = 80.0;
 pub const FOOT_H: f32 = 16.0;
@@ -561,10 +583,19 @@ pub struct World {
     pub prolog_start: (f32, f32),
     /// Prolog: vor der Kneipentür (px), Anfang der Wege
     pub prolog_door: (f32, f32),
-    /// Prolog: Dämmerung von hell (Dorf) nach dunkel (Spinnenschlund) zwischen diesen Zeilen (px)
+    /// Prolog: Dämmerung von hell (La Isla Alegre) nach dunkel (La Isla Oscura) zwischen diesen
+    /// Spalten (Welt-x, px)
     pub prolog_dusk: (f32, f32),
-    /// Prolog: Grenzen der Bereiche Dorf | Galgenweg | Spinnenschlund (px)
-    pub prolog_areas: (f32, f32),
+    /// Prolog: Grenze zwischen La Isla Alegre (westlich) und La Isla Oscura (Welt-x, px)
+    pub prolog_split: f32,
+    /// Prolog: Stadtmauer von Stillwasser (Achteck, Ecken im Uhrzeigersinn, px) – innen liegt das Dorf
+    pub prolog_town: Vec<(f32, f32)>,
+    /// Mauern als Strecken mit halber Dicke (x0, y0, x1, y1, hw; px): sperren wie eine Wand
+    pub walls: Vec<(f32, f32, f32, f32, f32)>,
+    /// Bohlen über dem Schlund (Brücke, runde Plattform): begehbar, auch über dem Abgrund
+    pub decks: Vec<Deck>,
+    /// Brücke über dem Schlund: Enden der Mittellinie (Südwest, Nordost; px)
+    pub prolog_bridge: Option<((f32, f32), (f32, f32))>,
     /// Prolog: an diesem Galgen hängt statt des mittleren Gehängten der Spieler (Galgen-Sequenz)
     pub hang_free: Option<usize>,
     /// begehbare Abbruchkante des Wrackzwingers: je 16 px ein Punkt (x, letzte begehbare Zeile),
@@ -586,7 +617,7 @@ pub struct World {
     pub prolog_arm_depth: f32,
     /// Holzbrücken der Startinsel
     pub bridges: Vec<FootBridge>,
-    /// Startinsel: Meer dunkelt zwischen diesen Welt-y ab (0, 0 = aus)
+    /// Startgebiet: Meer dunkelt zwischen diesen Welt-x ab (0, 0 = aus)
     pub prolog_sea_dark: (f32, f32),
     /// Fährmann: Stehplatz am Steg der Galgeninsel und am Anleger der Spinneninsel; die Barke an beiden
     pub prolog_ferry: [(f32, f32); 2],
@@ -600,12 +631,15 @@ pub struct World {
     pub prolog_hanged: (f32, f32),
     /// Galgen-Sequenz: Weg des Fährmanns vom Steg-Weg über die Kuppentreppe bis neben den Galgen
     pub prolog_gallows_walk: Vec<(f32, f32)>,
-    /// Spinneninsel: Laufsteg über dem Abgrund (Kopf am Rand, Fuß auf der Plattform), Plattform (x0, y0, x1, y1 px)
+    /// La Isla Oscura: Weg über die Brücke (Brückenkopf Südwest, Plattformrand Südwest, Plattformrand
+    /// Nordost, Brückenkopf Nordost), Plattform (x0, y0, x1, y1 px; rund, Mitte = Sarg)
     pub prolog_walkway: Vec<(f32, f32)>,
     pub prolog_plat: Option<(f32, f32, f32, f32)>,
     /// die PixelLab-Insel (Schädelhorn) und der Prolog: Eckterrain für Boden aus fertigen Kacheln
     pub pl: Option<PlIsle>,
     pub plp: Option<PlIsle>,
+    /// Prolog, La Isla Alegre: Boden aus dem hellen Satz (Kies – Moosgras – Waldboden)
+    pub pla: Option<PlIsle>,
     /// Prolog: Lauerplatz der Spinne in der Klippenwand, Oberkante der Wand dort, Fackeln am Sarg
     pub prolog_lurk: (f32, f32),
     pub prolog_lurk_top: f32,
@@ -695,7 +729,11 @@ impl World {
             prolog_start: (0.0, 0.0),
             prolog_door: (0.0, 0.0),
             prolog_dusk: (0.0, 1.0),
-            prolog_areas: (0.0, 0.0),
+            prolog_split: 0.0,
+            prolog_town: vec![],
+            walls: vec![],
+            decks: vec![],
+            prolog_bridge: None,
             hang_free: None,
             prolog_edge: vec![],
             prolog_foot: 0.0,
@@ -721,6 +759,7 @@ impl World {
             prolog_plat: None,
             pl: None,
             plp: None,
+            pla: None,
             prolog_lurk: (0.0, 0.0),
             prolog_lurk_top: 0.0,
             prolog_torches: vec![],
@@ -974,7 +1013,7 @@ impl World {
         self.stamp_shade();
         self.chimneys = (0..self.props.len()).filter(|&i| {
             let k = &self.props[i].kind;
-            k.starts_with("townhouse") || k == "tavern" || k == "forge"
+            k.starts_with("townhouse") || k.starts_with("cottage") || k == "tavern" || k == "forge"
         }).collect();
         let mut rng = Rng::new(9191);
         self.sea_props(&mut rng);
@@ -2058,33 +2097,32 @@ impl World {
     fn clear_prolog_coffin(&mut self) {
         let Some(ci) = self.prolog_coffin_prop else { return };
         let (x, y) = self.prolog_coffin;
-        let ar = self.arenas.get("prolog").cloned();
+        let ars: Vec<Arena> = ["prolog", "prolog2"].iter().filter_map(|k| self.arenas.get(k).cloned()).collect();
         for pi in 0..self.props.len() {
             let p = &self.props[pi];
-            if pi == ci || p.hidden || p.kind.starts_with("ferryRaft") || matches!(p.kind.as_str(), "bridgePost" | "plRowboat" | "plTorch" | "ghostShip") {
+            if pi == ci || p.hidden || p.kind.starts_with("ferryRaft") || p.kind.starts_with("lighthouse") || matches!(p.kind.as_str(), "bridgePost" | "plRowboat" | "plTorch" | "ghostShip") {
                 continue;
             }
             let (dx, dy) = (p.x - x, p.y - y);
             // Sarg und Stehplatz auf dem Anleger; das Revier der Spinne (Kampf, Weberin) samt Rand
             let near = dx.abs() < 76.0 && dy > -150.0 && dy < 90.0;
-            let (arena, cocoon) = match &ar {
-                Some(a) => {
-                    let k = ((p.x - a.x) / (a.r + 60.0)).powi(2) + ((p.y - a.y) / (a.ry + 60.0)).powi(2);
-                    // Kokons sähen dort aus wie ein eingesponnener Leichnam
-                    (k < 1.0, (p.kind == "plCocoon" || p.kind.starts_with("cocoon")) && k < 2.2)
-                }
-                None => (false, false),
-            };
+            let (mut arena, mut cocoon) = (false, false);
+            for a in &ars {
+                let k = ((p.x - a.x) / (a.r + 60.0)).powi(2) + ((p.y - a.y) / (a.ry + 60.0)).powi(2);
+                // Kokons sähen dort aus wie ein eingesponnener Leichnam
+                arena |= k < 1.0;
+                cocoon |= (p.kind == "plCocoon" || p.kind.starts_with("cocoon")) && k < 2.2;
+            }
             if near || arena || cocoon {
                 self.props[pi].hidden = true;
             }
         }
-        // zwei sehr helle Piratenfackeln links und rechts des Sargs
+        // drei sehr helle Piratenfackeln um den Sarg (links, rechts, dahinter)
         self.prolog_torches.clear();
         self.prolog_torch_props.clear();
-        for ox in [-56.0f32, 62.0] {
-            let i = self.prop_x("plTorch", x + ox, y + 8.0, |_| {});
-            self.prolog_torches.push((x + ox, y + 8.0));
+        for (ox, oy) in [(-64.0f32, 10.0f32), (66.0, 10.0), (4.0, -74.0)] {
+            let i = self.prop_x("plTorch", x + ox, y + oy, |_| {});
+            self.prolog_torches.push((x + ox, y + oy));
             self.prolog_torch_props.push(i);
         }
     }
@@ -3747,10 +3785,21 @@ impl World {
         if let Some(b) = self.bridges.iter().find(|b| b.on(x, y, 0.0)) {
             return (1 << b.lvl) | (1 << l);
         }
+        if let Some(d) = self.decks.iter().find(|d| d.on(x, y, 0.0)) {
+            return 1 << d.lvl;
+        }
         if self.stairs[idx(tx, ty)] && l > 0 {
             return (1 << l) | (1 << (l - 1));
         }
         1 << l
+    }
+    /// Steht man hier auf den Bohlen über dem Schlund?
+    pub fn on_deck(&self, x: f32, y: f32) -> bool {
+        self.decks.iter().any(|d| d.on(x, y, 0.0))
+    }
+    /// Abgrund unter den Füßen (nicht auf den Bohlen): dort stürzt man
+    pub fn abyss_at(&self, x: f32, y: f32) -> bool {
+        self.g((x / TS as f32).floor() as i32, (y / TS as f32).floor() as i32) == Mat::Abyss && !self.on_deck(x, y)
     }
     /// Kachel versperrt (nur Wasser, Abgrund, Kartenrand bzw. auf See Land)
     pub fn tile_blocks(&self, tx: i32, ty: i32, sailing: bool, _mask: u8) -> bool {
@@ -3791,9 +3840,25 @@ impl World {
         if !sailing && (self.bridge.is_some_and(|b| b.on(x, y, r)) || self.bridges.iter().any(|b| b.on(x, y, r))) {
             return false;
         }
+        // Mauern (Stadtmauer von Stillwasser): Strecken mit Dicke
+        if !sailing {
+            for &(ax, ay, bx, by, hw) in &self.walls {
+                let (vx, vy) = (bx - ax, by - ay);
+                let l2 = (vx * vx + vy * vy).max(1e-3);
+                let t = (((x - ax) * vx + (y - ay) * vy) / l2).clamp(0.0, 1.0);
+                if (x - ax - vx * t).hypot(y - ay - vy * t) < hw + r {
+                    return true;
+                }
+            }
+        }
+        // auf den Bohlen über dem Schlund zählen weder Abgrund noch Wände darunter
+        let deck = !sailing && self.decks.iter().any(|d| d.on(x, y, r));
         let mask = mask.unwrap_or(if sailing { 1 } else { self.level_mask(x, y) });
         let t = TS as f32;
         for ty in ((y - r) / t).floor() as i32..=((y + r) / t).floor() as i32 {
+            if deck {
+                break;
+            }
             for tx in ((x - r) / t).floor() as i32..=((x + r) / t).floor() as i32 {
                 if !self.tile_blocks(tx, ty, sailing, mask) {
                     continue;
@@ -3806,7 +3871,7 @@ impl World {
             }
         }
         // Höhenebenen pixelgenau: Mitte und acht Punkte auf dem Rand
-        if !sailing {
+        if !sailing && !deck {
             let rr = r.max(2.0);
             if self.px_blocks(x as i32, y as i32, mask) {
                 return true;
@@ -3959,7 +4024,8 @@ impl TerrainMap for World {
         }
     }
     fn deep_cliff(&self, tx: i32, ty: i32) -> bool {
-        inb(tx, ty) && self.zone[idx(tx, ty)] == Some(Zone::Prolog) && self.biome[idx(tx, ty)] != Biome::Hub
+        // Basalt nur auf La Isla Oscura (La Isla Alegre hat erdige Hänge, der Nordstrand auch)
+        inb(tx, ty) && self.zone[idx(tx, ty)] == Some(Zone::Prolog) && self.biome[idx(tx, ty)] != Biome::Hub && ((tx * TS) as f32) >= self.prolog_split && !self.prolog_beach(tx, ty)
     }
     fn town(&self, tx: i32, ty: i32) -> bool {
         self.in_settlement((tx * TS + TS / 2) as f32, (ty * TS + TS / 2) as f32) || self.prolog_village_at(tx, ty)
@@ -3969,7 +4035,7 @@ impl TerrainMap for World {
         if !inb(tx, ty) || self.ground[idx(tx, ty)] == Mat::Plank {
             return None;
         }
-        for p in [self.pl.as_ref(), self.plp.as_ref()].into_iter().flatten() {
+        for p in [self.pl.as_ref(), self.plp.as_ref(), self.pla.as_ref()].into_iter().flatten() {
             if let Some(c) = p.corners(tx, ty) {
                 return Some(sw_art::pixellab::ground().texel(p.base, c, px, py));
             }

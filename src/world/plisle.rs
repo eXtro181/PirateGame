@@ -243,24 +243,21 @@ impl World {
         }
     }
 
-    /// Prolog: natürlich gegliederter Boden nach den drei Bereichen – im Dorf Pflaster auf Platz
-    /// und Wegen, sonst Gras mit Moosflecken; im Galgenweg totes Moos und Fels, nach Norden noch
-    /// etwas Gras; im Spinnenschlund nackter Fels und Schlamm. Am Bach und um die Wracks Schlamm.
-    /// Benachbarte Ecken unterscheiden sich höchstens um eine Stufe (Schlamm – Fels – Moos – Gras),
-    /// sonst gäbe es keine passende Wang-Kachel.
+    /// Prolog: Boden aus PixelLab-Kacheln. La Isla Alegre bekommt den hellen Satz (Kies am Weg und
+    /// an der Küste, Moosgras im Dorf und auf Lichtungen, Waldboden im Dschungel und auf den Hügeln),
+    /// La Isla Oscura den dunklen (Schlamm am Strand, nackter Fels, selten Moos).
     pub(super) fn pl_prolog_ground(&mut self) -> PrologNature {
         let nat = self.prolog_nature();
         let (x0, y0, x1, y1) = PROLOG;
-        let d = Zone::Prolog.def();
-        let (cx, cy) = (d.cx, d.cy);
-        let (wx0, wx1, wy0) = (cx - prolog::WALL_X, cx + prolog::WALL_X, cy + prolog::WALL_Y);
-        let sq = prolog::SQUARE;
-        let wr = (cx + PROLOG_WRECKS.0, cy + PROLOG_WRECKS.1);
         let land = |w: &World, tx: i32, ty: i32| -> bool {
             inb(tx, ty) && w.zone[idx(tx, ty)] == Some(Zone::Prolog) && w.level[idx(tx, ty)] >= 1 && !matches!(w.ground[idx(tx, ty)], Mat::Water | Mat::Abyss | Mat::Plank)
         };
+        let split = self.prolog_split;
+        let d = Zone::Prolog.def();
+        let gal = (d.cx - 61, d.cy + 31);
         let (vw, vh) = (x1 - x0 + 1, y1 - y0 + 1);
-        let mut vtx = vec![NONE; (vw * vh) as usize];
+        let mut va = vec![NONE; (vw * vh) as usize];
+        let mut vo = vec![NONE; (vw * vh) as usize];
         for vy in y0..=y1 {
             for vx in x0..=x1 {
                 let tiles = [(vx - 1, vy - 1), (vx, vy - 1), (vx - 1, vy), (vx, vy)];
@@ -269,112 +266,110 @@ impl World {
                 }
                 let m = |f: fn(&PrologNature, i32, i32) -> i32| tiles.iter().map(|&(a, b)| f(&nat, a, b)).min().unwrap_or(0);
                 let (edge, creek, trail) = (m(PrologNature::edge), m(PrologNature::creek), m(PrologNature::trail));
-                let wall = (vy - wy0).min(vx - wx0).min(wx1 - vx);
                 let n1 = self.nz.fbm(vx as f32 * 0.06 + 11.0, vy as f32 * 0.06 - 4.0, 3);
                 let n2 = self.nz.fbm(vx as f32 * 0.13 - 7.0, vy as f32 * 0.13 + 2.0, 2);
-                let wreck = ((vx - wr.0) as f32).hypot((vy - wr.1) as f32 * 1.3);
-                let ry = vy - cy;
-                let square = vx >= cx + sq.0 && vx <= cx + sq.2 + 1 && vy >= cy + sq.1 && vy <= cy + sq.3 + 1;
-                let t = if square {
-                    ROCK
-                } else if (wreck < 7.0 && n2 < 0.12) || (ry >= prolog::CAVE_Y && creek <= 1) {
-                    MUD
-                } else if ry < prolog::VIL_Y {
-                    // Dorf (natürlich wie auf Hirta): Gras mit Moospolstern, moosige Bachufer, schmale
-                    // Pfade aus Fels nur in der Wegmitte, Felsköpfe an den Klippenrändern
-                    if trail == 0 || (edge <= 1 && n2 > 0.1) {
-                        ROCK
-                    } else if trail == 1 || creek <= 2 || edge <= 2 || n1 > 0.42 || wall <= 3 {
-                        MOSS
+                let i = ((vy - y0) * vw + vx - x0) as usize;
+                if ((vx * TS) as f32) < split {
+                    let hill = tiles.iter().any(|&(a, b)| inb(a, b) && self.level[idx(a, b)] >= 2);
+                    let town = self.prolog_village_at(vx, vy);
+                    let gd = ((vx - gal.0) as f32).hypot((vy - gal.1) as f32);
+                    va[i] = if trail == 0 || (town && trail <= 1 && n2 > 0.15) {
+                        SAND
+                    } else if town {
+                        if n1 > 0.38 && trail > 2 { FOREST } else { GRASS }
+                    } else if edge <= 1 && n2 > -0.1 {
+                        SAND
+                    } else if hill || (trail > 2 && edge > 2 && creek > 1 && gd > 7.0 && n1 > -0.25) {
+                        FOREST
                     } else {
-                        PGRASS
-                    }
-                } else if ry < prolog::CAVE_Y {
-                    // Galgenweg: totes Moos, Fels auf dem Weg und in Flecken; das Gras verliert sich
-                    let g = 0.25 - n1 * 0.8 + n2 * 0.3 - (ry - prolog::VIL_Y) as f32 * 0.045;
-                    if trail <= 1 || edge <= 2 || wall <= 2 || n1 > 0.34 {
-                        ROCK
-                    } else if g > 0.35 {
-                        PGRASS
-                    } else {
-                        MOSS
-                    }
-                } else if n2 < -0.12 && trail > 1 {
-                    // Spinnenschlund: nackter Fels, Schlammpfützen, selten ein Moospolster
-                    MUD
-                } else if n1 < -0.45 && trail > 2 && edge > 3 && !nat.arena(vx, vy) {
-                    MOSS
+                        GRASS
+                    };
                 } else {
-                    ROCK
-                };
-                vtx[((vy - y0) * vw + vx - x0) as usize] = t;
+                    let beach = tiles.iter().any(|&(a, b)| inb(a, b) && self.level[idx(a, b)] == 1);
+                    vo[i] = if beach {
+                        if trail <= 1 || n2 > 0.25 { ROCK } else { MUD }
+                    } else if trail <= 1 || edge <= 2 {
+                        ROCK
+                    } else if n2 < -0.18 {
+                        MUD
+                    } else if n1 < -0.4 && trail > 2 && edge > 3 && !nat.arena(vx, vy) {
+                        MOSS
+                    } else {
+                        ROCK
+                    };
+                }
             }
         }
         // höchstens eine Stufe Unterschied zu jedem Nachbarn (nur absenken)
-        loop {
-            let mut changed = false;
-            for vy in y0..=y1 {
-                for vx in x0..=x1 {
-                    let i = ((vy - y0) * vw + vx - x0) as usize;
-                    if vtx[i] == NONE {
-                        continue;
-                    }
-                    let mut lo = vtx[i];
-                    for (ox, oy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
-                        let (nx, ny) = (vx + ox - x0, vy + oy - y0);
-                        if nx < 0 || ny < 0 || nx >= vw || ny >= vh {
+        for vtx in [&mut va, &mut vo] {
+            loop {
+                let mut changed = false;
+                for vy in 0..vh {
+                    for vx in 0..vw {
+                        let i = (vy * vw + vx) as usize;
+                        if vtx[i] == NONE {
                             continue;
                         }
-                        let v = vtx[(ny * vw + nx) as usize];
-                        if v != NONE {
-                            lo = lo.min(v);
+                        let mut lo = vtx[i];
+                        for (ox, oy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                            let (nx, ny) = (vx + ox, vy + oy);
+                            if nx < 0 || ny < 0 || nx >= vw || ny >= vh {
+                                continue;
+                            }
+                            let v = vtx[(ny * vw + nx) as usize];
+                            if v != NONE {
+                                lo = lo.min(v);
+                            }
+                        }
+                        if vtx[i] > lo + 1 {
+                            vtx[i] = lo + 1;
+                            changed = true;
                         }
                     }
-                    if vtx[i] > lo + 1 {
-                        vtx[i] = lo + 1;
-                        changed = true;
-                    }
+                }
+                if !changed {
+                    break;
                 }
             }
-            if !changed {
-                break;
-            }
         }
-        let plp = PlIsle { landing: (0, 0), heart: (0, 0), x0, y0, w: vw, h: vh, vtx, base: SET_PROLOG };
+        let pla = PlIsle { landing: (0, 0), heart: (0, 0), x0, y0, w: vw, h: vh, vtx: va, base: SET_ISLE };
+        let plp = PlIsle { landing: (0, 0), heart: (0, 0), x0, y0, w: vw, h: vh, vtx: vo, base: SET_PROLOG };
         // Materialien (Schritte, Staub): Mehrheit der Ecken
         for ty in y0..y1 {
             for tx in x0..x1 {
                 if !land(self, tx, ty) {
                     continue;
                 }
-                let Some(c) = plp.corners(tx, ty) else { continue };
-                let cnt = |t: u8| c.iter().filter(|&&v| v == t).count();
-                self.ground[idx(tx, ty)] = if cnt(MUD) >= 2 {
-                    Mat::Mud
-                } else if cnt(PGRASS) >= 2 {
-                    Mat::Grass
-                } else if cnt(MOSS) >= 2 {
-                    Mat::Moss
-                } else {
-                    Mat::Rock
-                };
+                if let Some(c) = pla.corners(tx, ty) {
+                    let cnt = |t: u8| c.iter().filter(|&&v| v == t).count();
+                    self.ground[idx(tx, ty)] = if cnt(SAND) >= 2 { Mat::Sand } else if cnt(FOREST) >= 2 { Mat::Dirt } else { Mat::Grass };
+                } else if let Some(c) = plp.corners(tx, ty) {
+                    let cnt = |t: u8| c.iter().filter(|&&v| v == t).count();
+                    self.ground[idx(tx, ty)] = if cnt(MUD) >= 2 {
+                        Mat::Mud
+                    } else if cnt(PGRASS) >= 2 {
+                        Mat::Grass
+                    } else if cnt(MOSS) >= 2 {
+                        Mat::Moss
+                    } else {
+                        Mat::Rock
+                    };
+                }
             }
         }
+        self.pla = Some(pla);
         self.plp = Some(plp);
         nat
     }
 
-    /// Abstandsfelder für die Gestaltung: Rand der Platte, Bach, Wege
+    /// Abstandsfelder für die Gestaltung: Rand der Platte, Fluss, Wege; Reviere der Spinne
     fn prolog_nature(&self) -> PrologNature {
         let (x0, y0, x1, y1) = PROLOG;
         let (tw, th) = (x1 - x0 + 1, y1 - y0 + 1);
-        let d = Zone::Prolog.def();
-        let cy = d.cy as f32;
         let plate = |tx: i32, ty: i32| inb(tx, ty) && self.zone[idx(tx, ty)] == Some(Zone::Prolog) && self.level[idx(tx, ty)] >= 1;
         let creek = |tx: i32, ty: i32| plate(tx, ty) && self.ground[idx(tx, ty)] == Mat::Water;
         let edge = bfs(x0, y0, tw, th, |tx, ty| !plate(tx, ty) || self.ground[idx(tx, ty)] == Mat::Abyss);
         let creek = bfs(x0, y0, tw, th, creek);
-        let cf = (self.prolog_coffin.0 / TS as f32, self.prolog_coffin.1 / TS as f32);
         // Wege (aus `prolog_roads`): im Dorf gerade Gassen, draußen leicht geschlängelt
         let lines = self.prolog_roads();
         let mut mask = vec![false; (tw * th) as usize];
@@ -387,7 +382,7 @@ impl World {
                 for j in 0..=n {
                     let u = j as f32 / n as f32;
                     let (mut x, mut y) = (ax + (bx - ax) * u, ay + (by - ay) * u);
-                    let calm = if y < cy + prolog::VIL_Y as f32 { 0.3 } else { 1.0 };
+                    let calm = if self.prolog_village_at(x as i32, y as i32) { 0.3 } else { 1.0 };
                     let wob = ((s * 0.31 + k as f32 * 1.7).sin() * 1.0 + (s * 0.83 + k as f32).sin() * 0.5) * calm;
                     x += -(by - ay) / len * wob;
                     y += (bx - ax) / len * wob;
@@ -395,8 +390,8 @@ impl World {
                     let r = (*rad).ceil() as i32 + 1;
                     for oy in -r..=r {
                         for ox in -r..=r {
-                            let (tx, ty) = (x.floor() as i32 + ox, y.floor() as i32 + oy);
-                            if (tx as f32 + 0.5 - x).hypot(ty as f32 + 0.5 - y) <= *rad && tx >= x0 && ty >= y0 && tx <= x1 && ty <= y1 {
+                            let (tx, ty) = (x.round() as i32 + ox, y.round() as i32 + oy);
+                            if (tx as f32 - x).hypot(ty as f32 - y) <= *rad && tx >= x0 && ty >= y0 && tx <= x1 && ty <= y1 {
                                 mask[((ty - y0) * tw + tx - x0) as usize] = true;
                             }
                         }
@@ -405,22 +400,23 @@ impl World {
             }
         }
         let trail = bfs(x0, y0, tw, th, |tx, ty| mask[((ty - y0) * tw + tx - x0) as usize]);
-        PrologNature { x0, y0, tw, th, edge, creek, trail, coffin: ((cf.0) as i32, (cf.1) as i32) }
+        let ts = TS as f32;
+        let arenas = ["prolog", "prolog2"].iter().filter_map(|k| self.arenas.get(k)).map(|a| (a.x / ts, a.y / ts, a.r / ts + 1.5, a.ry / ts + 1.5)).collect();
+        PrologNature { x0, y0, tw, th, edge, creek, trail, arenas }
     }
 
-    /// Prolog: natürlicher Bewuchs je Bereich – im Dorf Gras, Farn und ein paar Laubbäume an den
-    /// Mauern, Schilf am Bach; im Galgenweg Gruppen toter, verdorrter und bleicher Bäume mit
-    /// verwelktem Gras, Dornen und dunklem Farn; im Spinnenschlund Geröll an Mauern und Klippe.
-    /// Wege, Platz, Häuser und das Revier der Spinne bleiben frei.
+    /// Prolog: natürlicher Bewuchs. La Isla Alegre: dichter Dschungel aus Palmen (an der Küste) und
+    /// Laubbäumen (landeinwärts, auf den Hügeln am dichtesten) in Gruppen, Farn und Gras darunter,
+    /// Weiden und Schilf am Fluss; im Dorf nur ein paar Gartenbäume und Blumen. La Isla Oscura: wenige
+    /// tote Bäume in Gruppen, verwelktes Gras, Dornen, Geröll an Klippe und Schlund. Wege, Plätze,
+    /// Häuser, die Mauer und die Reviere der Spinne bleiben frei.
     pub(super) fn pl_prolog_props(&mut self, nat: &PrologNature) {
-        let Some(p) = self.plp.as_ref() else { return };
-        let (x0, y0, x1, y1) = (p.x0, p.y0, p.x0 + p.w - 2, p.y0 + p.h - 2);
+        let (x0, y0, x1, y1) = PROLOG;
+        let split = self.prolog_split;
         let d = Zone::Prolog.def();
         let (cx, cy) = (d.cx, d.cy);
-        let (wx0, wx1, wy0) = (cx - prolog::WALL_X, cx + prolog::WALL_X, cy + prolog::WALL_Y);
-        let sq = prolog::SQUARE;
+        let gal = (cx - 61, cy + 31);
         let wr = (cx + PROLOG_WRECKS.0, cy + PROLOG_WRECKS.1);
-        let (vil, cave) = (cy + prolog::VIL_Y, cy + prolog::CAVE_Y);
         let mut rng = Rng::new(9_977_031);
         // schon Gesetztes (Häuser als Rechteck, alles andere als Kreis), Figuren, Fundstücke, Tür
         let mut placed: Vec<(f32, f32, f32)> = vec![];
@@ -458,22 +454,26 @@ impl World {
         for dr in &self.doors {
             placed.push((dr.out.0, dr.out.1, 40.0));
         }
-        // Terrain der Kachel (niedrigste Ecke) bzw. None, wenn dort nichts wachsen soll
-        let terr = |w: &World, tx: i32, ty: i32| -> Option<u8> {
-            let c = w.plp.as_ref()?.corners(tx, ty)?;
-            if w.level[idx(tx, ty)] < 1 || matches!(w.ground[idx(tx, ty)], Mat::Water | Mat::Plank | Mat::Abyss) {
+        let walls = self.walls.clone();
+        let near_wall = |x: f32, y: f32, r: f32| {
+            walls.iter().any(|&(ax, ay, bx, by, hw)| {
+                let (vx, vy) = (bx - ax, by - ay);
+                let t = (((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy).max(1e-3)).clamp(0.0, 1.0);
+                (x - ax - vx * t).hypot(y - ay - vy * t) < hw + r
+            })
+        };
+        // Insel und Terrain der Kachel (niedrigste Ecke) bzw. None, wo nichts wachsen soll
+        let terr = |w: &World, tx: i32, ty: i32| -> Option<(bool, u8)> {
+            if !inb(tx, ty) || w.level[idx(tx, ty)] < 1 || matches!(w.ground[idx(tx, ty)], Mat::Water | Mat::Plank | Mat::Abyss) || nat.arena(tx, ty) {
                 return None;
             }
-            if ty <= wy0 + 1 || tx <= wx0 + 1 || tx >= wx1 - 1 || nat.arena(tx, ty) {
+            if ((tx - wr.0) as f32).hypot((ty - wr.1) as f32) < 7.0 || near_wall((tx * TS + 16) as f32, (ty * TS + 16) as f32, 30.0) {
                 return None;
             }
-            if tx >= cx + sq.0 - 1 && tx <= cx + sq.2 + 1 && ty >= cy + sq.1 - 1 && ty <= cy + sq.3 + 1 {
-                return None;
+            if let Some(c) = w.pla.as_ref().and_then(|p| p.corners(tx, ty)) {
+                return Some((true, c.iter().copied().min().unwrap_or(0)));
             }
-            if ((tx - wr.0) as f32).hypot((ty - wr.1) as f32) < 8.0 {
-                return None;
-            }
-            c.iter().copied().min()
+            w.plp.as_ref().and_then(|p| p.corners(tx, ty)).map(|c| (false, c.iter().copied().min().unwrap_or(0)))
         };
         let room = |placed: &Vec<(f32, f32, f32)>, rects: &Vec<(f32, f32, f32, f32)>, x: f32, y: f32, r: f32| {
             placed.iter().all(|&(px, py, pr)| (px - x).hypot((py - y) * 1.4) >= pr + r) && rects.iter().all(|&(a, b, c, d)| x < a - r * 0.5 || x > c + r * 0.5 || y < b || y > d)
@@ -483,78 +483,94 @@ impl World {
             placed.push((x, y, r));
         };
         let at = |tx: f32, ty: f32| (tx * TS as f32, ty * TS as f32);
-        // ---- Baumgruppen: im Dorf wenige an den Mauern, im Galgenweg tote Bäume; nie auf Wegen
+        // ---- Baumgruppen: Kandidaten nach Wuchsgunst (Alegre: abseits von Weg, Dorf und Galgenplatz,
+        // auf den Hügeln und am Fluss am dichtesten; Oscura: wenige im Windschatten)
         let mut cand: Vec<(f32, i32, i32)> = vec![];
-        for ty in y0..=y1 {
-            for tx in x0..=x1 {
-                if ty >= cave {
+        for ty in y0..y1 {
+            for tx in x0..x1 {
+                let Some((alegre, _)) = terr(self, tx, ty) else { continue };
+                if nat.trail(tx, ty) < 3 || nat.edge(tx, ty) < 2 {
                     continue;
                 }
-                let Some(t) = terr(self, tx, ty) else { continue };
-                if t < MOSS || nat.edge(tx, ty) < 4 || nat.trail(tx, ty) < 5 {
-                    continue;
-                }
-                let lvl = self.level[idx(tx, ty)];
-                let mut score = self.nz.fbm(tx as f32 * 0.09 + 3.0, ty as f32 * 0.09 + 8.0, 2) * 0.6 + rng.f() * 0.2;
-                if ty < vil {
-                    // Bäume wachsen geschützt: im Bachtal, am Fuß eines Hangs (höhere Terrasse dicht
-                    // im Norden), nicht an der windigen Klippenkante und nur wenige im Dorf selbst
-                    if (2..=8).contains(&nat.creek(tx, ty)) {
-                        score += 0.55;
+                let town = self.prolog_village_at(tx, ty);
+                let mut score = self.nz.fbm(tx as f32 * 0.09 + 3.0, ty as f32 * 0.09 + 8.0, 2) * 0.6 + rng.f() * 0.25;
+                if alegre {
+                    if town {
+                        score -= 0.6;
                     }
-                    if (2..=6).any(|k| inb(tx, ty - k) && self.level[idx(tx, ty - k)] > lvl) {
-                        score += 0.4;
+                    if self.level[idx(tx, ty)] >= 2 {
+                        score += 0.5;
                     }
-                    if nat.edge(tx, ty) <= 6 && lvl >= 2 {
-                        score -= 0.9;
+                    if (2..=6).contains(&nat.creek(tx, ty)) {
+                        score += 0.3;
                     }
-                    if self.prolog_village_at(tx, ty) {
-                        score -= 0.3;
+                    if ((tx - gal.0) as f32).hypot((ty - gal.1) as f32) < 9.0 {
+                        score -= 1.0;
                     }
-                } else if (3..=9).contains(&nat.creek(tx, ty)) {
-                    score += 0.2;
+                } else if nat.edge(tx, ty) < 5 {
+                    score -= 0.4;
                 }
                 cand.push((score, tx, ty));
             }
         }
         cand.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-        let mut groves: Vec<(i32, i32)> = vec![];
-        let (mut n_vil, mut n_dark) = (0, 0);
+        let mut groves: Vec<(i32, i32, bool)> = vec![];
+        let (mut n_town, mut n_dark) = (0, 0);
         for &(_, tx, ty) in &cand {
-            let v = ty < vil;
-            if (v && n_vil >= 7) || (!v && n_dark >= 6) {
+            let alegre = ((tx * TS) as f32) < split;
+            let town = alegre && self.prolog_village_at(tx, ty);
+            if (town && n_town >= 3) || (!alegre && n_dark >= 7) {
                 continue;
             }
-            if groves.iter().all(|&(gx, gy)| ((gx - tx) as f32).hypot((gy - ty) as f32) >= 10.0) {
-                groves.push((tx, ty));
-                if v {
-                    n_vil += 1;
-                } else {
+            let gap = if !alegre { 11.0 } else if town { 8.0 } else { 4.6 };
+            if groves.iter().all(|&(gx, gy, _)| ((gx - tx) as f32).hypot((gy - ty) as f32) >= gap) {
+                groves.push((tx, ty, alegre));
+                if town {
+                    n_town += 1;
+                }
+                if !alegre {
                     n_dark += 1;
                 }
             }
+            if groves.len() > 150 {
+                break;
+            }
         }
-        for &(gx, gy) in &groves {
-            let v = gy < vil;
-            let n_trees = if v { rng.int(2, 3) } else { rng.int(2, 4) };
+        let mut n_trees = 0;
+        for &(gx, gy, alegre) in &groves {
+            let town = alegre && self.prolog_village_at(gx, gy);
+            let coast = nat.edge(gx, gy) <= 7;
+            let want = if town { 1 } else if alegre { rng.int(2, 4) } else { rng.int(2, 3) };
             let mut n = 0;
-            for _ in 0..n_trees * 6 {
-                if n >= n_trees {
+            for _ in 0..want * 6 {
+                if n >= want {
                     break;
                 }
-                let (a, r) = (rng.f() * std::f32::consts::TAU, rng.f().sqrt() * 3.4);
+                let (a, r) = (rng.f() * std::f32::consts::TAU, rng.f().sqrt() * if alegre { 2.6 } else { 3.2 });
                 let (fx, fy) = (gx as f32 + 0.5 + a.cos() * r, gy as f32 + 0.5 + a.sin() * r * 0.8);
                 let (tx, ty) = (fx.floor() as i32, fy.floor() as i32);
-                if terr(self, tx, ty).is_none() || nat.trail(tx, ty) < 3 || !self.free_t(tx, ty, 0) {
+                if terr(self, tx, ty).is_none() || nat.trail(tx, ty) < 2 || !self.free_t(tx, ty, 0) {
                     continue;
                 }
                 let (x, y) = at(fx, fy);
-                if !room(&placed, &rects, x, y, 34.0) {
+                if !room(&placed, &rects, x, y, 26.0) {
                     continue;
                 }
                 let roll = rng.f();
-                let kind = if v {
-                    if roll < 0.4 { "plOak" } else if roll < 0.7 { "plTree" } else if roll < 0.88 { "plLeafTree" } else { "plCypress" }
+                let kind = if alegre {
+                    if (coast && roll < 0.75) || roll < 0.22 {
+                        "plPalm"
+                    } else if (2..=4).contains(&nat.creek(tx, ty)) && roll < 0.55 {
+                        "plWillow"
+                    } else if roll < 0.5 {
+                        "plLeafTree"
+                    } else if roll < 0.75 {
+                        "plTree"
+                    } else if roll < 0.92 {
+                        "plOak"
+                    } else {
+                        "plCypress"
+                    }
                 } else if roll < 0.34 {
                     "plDeadTree"
                 } else if roll < 0.56 {
@@ -565,12 +581,14 @@ impl World {
                     "plGhostTree"
                 };
                 let flip = rng.chance(0.5);
-                put(self, &mut placed, kind, x, y, 34.0, flip);
+                put(self, &mut placed, kind, x, y, 26.0, flip);
                 n += 1;
+                n_trees += 1;
             }
-            // Unterholz: im Dorf Farn und Gras, im Galgenweg verwelktes Gras, Dornen, dunkler Farn
-            for _ in 0..rng.int(6, 11) {
-                let (a, r) = (rng.f() * std::f32::consts::TAU, 1.4 + rng.f() * 4.0);
+            // Unterholz: Farn, Gras, Blumen (Alegre) bzw. Verwelktes, Dornen, dunkler Farn (Oscura)
+            let under = if town { rng.int(1, 3) } else if alegre { rng.int(5, 9) } else { rng.int(4, 8) };
+            for _ in 0..under {
+                let (a, r) = (rng.f() * std::f32::consts::TAU, 1.2 + rng.f() * 3.4);
                 let (fx, fy) = (gx as f32 + 0.5 + a.cos() * r, gy as f32 + 0.5 + a.sin() * r * 0.8);
                 let (tx, ty) = (fx.floor() as i32, fy.floor() as i32);
                 if terr(self, tx, ty).is_none() || nat.trail(tx, ty) < 2 {
@@ -578,14 +596,14 @@ impl World {
                 }
                 let (x, y) = at(fx, fy);
                 let roll = rng.f();
-                let (kind, rad) = if v {
-                    if roll < 0.5 { ("plFern", 14.0) } else { ("plGrass", 11.0) }
+                let (kind, rad) = if alegre {
+                    if roll < 0.5 { ("plFern", 13.0) } else if roll < 0.85 { ("plGrass", 10.0) } else { ("plFlowers", 10.0) }
                 } else if roll < 0.4 {
-                    ("plGrassDead", 11.0)
+                    ("plGrassDead", 10.0)
                 } else if roll < 0.62 {
-                    ("plThorns", 14.0)
+                    ("plThorns", 13.0)
                 } else if roll < 0.85 {
-                    ("plFernDark", 14.0)
+                    ("plFernDark", 13.0)
                 } else {
                     ("plMushrooms", 10.0)
                 };
@@ -595,64 +613,49 @@ impl World {
                 }
             }
         }
-        // ---- Schilf an beiden Ufern des Bachs (im Spinnenschlund nur vereinzelt)
-        for ty in y0..=y1 {
-            for tx in x0..=x1 {
+        // ---- Schilf und Gras an beiden Ufern des Flusses
+        for ty in y0..y1 {
+            for tx in x0..x1 {
                 if nat.creek(tx, ty) != 1 || terr(self, tx, ty).is_none() || nat.trail(tx, ty) < 2 {
                     continue;
                 }
                 let roll = rng.f();
-                if roll > if ty >= cave { 0.15 } else { 0.42 } {
+                if roll > 0.4 {
                     continue;
                 }
                 let (x, y) = at(tx as f32 + 0.3 + rng.f() * 0.4, ty as f32 + 0.3 + rng.f() * 0.4);
-                let (kind, rad) = if roll < 0.32 { ("plReeds", 12.0) } else if ty < vil { ("plGrass", 10.0) } else { ("plGrassDead", 10.0) };
+                let (kind, rad) = if roll < 0.3 { ("plReeds", 11.0) } else { ("plGrass", 10.0) };
                 if room(&placed, &rects, x, y, rad) {
                     let flip = rng.chance(0.5);
                     put(self, &mut placed, kind, x, y, rad, flip);
                 }
             }
         }
-        // ---- Grasbüschel in Flecken: im Dorf grün, im Galgenweg verwelkt, dazu fahle Blumen
-        for ty in y0..=y1 {
-            for tx in x0..=x1 {
-                if ty >= cave {
+        // ---- Büschel in Flecken: Alegre grün (im Dorf an Mauern und Häusern), Oscura verwelkt
+        for ty in y0..y1 {
+            for tx in x0..x1 {
+                let Some((alegre, t)) = terr(self, tx, ty) else { continue };
+                if nat.trail(tx, ty) < 2 {
                     continue;
                 }
-                let Some(t) = terr(self, tx, ty) else { continue };
-                if t < MOSS || nat.trail(tx, ty) < 2 {
-                    continue;
-                }
-                let patch = self.nz.fbm(tx as f32 * 0.17 - 2.0, ty as f32 * 0.17 + 5.0, 2) + if t == PGRASS { 0.12 } else { 0.0 };
-                if ty < vil {
-                    // Büschel sammeln sich, wo es geschützt und feucht ist: am Hangfuß, über einer
-                    // Kante, am Wegrand, am Bach – auf der offenen Weide nur vereinzelt
-                    let lvl = self.level[idx(tx, ty)];
-                    let foot = (1..=2).any(|k| inb(tx, ty - k) && self.level[idx(tx, ty - k)] > lvl);
-                    let brink = (1..=4).any(|k| inb(tx, ty + k) && self.level[idx(tx, ty + k)] < lvl);
-                    let mut pr = 0.025;
-                    if foot || brink {
-                        pr += 0.3;
-                    }
-                    if (2..=3).contains(&nat.trail(tx, ty)) {
-                        pr += 0.12;
-                    }
-                    if (2..=4).contains(&nat.creek(tx, ty)) {
-                        pr += 0.3;
-                    }
-                    if rng.f() > pr * (0.7 + patch.max(-0.5)) {
-                        continue;
-                    }
-                } else if patch < 0.24 || rng.f() > 0.4 {
+                let patch = self.nz.fbm(tx as f32 * 0.17 - 2.0, ty as f32 * 0.17 + 5.0, 2);
+                let pr = if alegre {
+                    if t == SAND { 0.02 } else if self.prolog_village_at(tx, ty) { 0.05 } else { 0.07 + patch.max(0.0) * 0.25 }
+                } else if patch > 0.24 {
+                    0.25
+                } else {
+                    0.0
+                };
+                if rng.f() > pr {
                     continue;
                 }
                 let (x, y) = at(tx as f32 + rng.f(), ty as f32 + rng.f());
-                let (kind, rad) = if ty < vil {
-                    if patch > 0.45 && rng.chance(0.18) { ("plFern", 14.0) } else if patch > 0.3 && rng.chance(0.12) { ("plFlowers", 11.0) } else { ("plGrass", 11.0) }
+                let (kind, rad) = if alegre {
+                    if patch > 0.4 && rng.chance(0.25) { ("plFlowers", 10.0) } else if rng.chance(0.2) { ("plFern", 13.0) } else { ("plGrass", 10.0) }
                 } else if patch > 0.48 && rng.chance(0.18) {
-                    ("plFlowersGhost", 11.0)
+                    ("plFlowersGhost", 10.0)
                 } else {
-                    ("plGrassDead", 11.0)
+                    ("plGrassDead", 10.0)
                 };
                 if room(&placed, &rects, x, y, rad) {
                     let flip = rng.chance(0.5);
@@ -660,51 +663,38 @@ impl World {
                 }
             }
         }
-        // ---- Felsbrocken an der Klippe und am Fuß der Mauern (im Spinnenschlund dichter)
+        // ---- Felsbrocken an Klippe und Schlund (Oscura dicht, Alegre an der Küste vereinzelt)
         let mut rocks: Vec<(i32, i32)> = vec![];
-        for ty in y0..=y1 {
-            for tx in x0..=x1 {
-                let Some(t) = terr(self, tx, ty) else { continue };
-                let wall = (ty - wy0).min(tx - wx0).min(wx1 - tx);
-                let chance = if ty >= cave { 0.12 } else if ty >= vil { 0.06 } else { 0.03 };
-                if t != ROCK || !(nat.edge(tx, ty) <= 4 || wall <= 4) || nat.trail(tx, ty) < 3 || rng.f() > chance {
+        for ty in y0..y1 {
+            for tx in x0..x1 {
+                let Some((alegre, _)) = terr(self, tx, ty) else { continue };
+                let chance = if alegre { 0.02 } else { 0.1 };
+                if nat.edge(tx, ty) > 4 || nat.trail(tx, ty) < 3 || rng.f() > chance {
                     continue;
                 }
-                let gap = if ty >= cave { 6.0 } else { 9.0 };
+                let gap = if alegre { 10.0 } else { 6.0 };
                 if rocks.iter().any(|&(rx, ry)| ((rx - tx) as f32).hypot((ry - ty) as f32) < gap) || !self.free_t(tx, ty, 1) {
                     continue;
                 }
                 let (x, y) = at(tx as f32 + 0.5, ty as f32 + 0.5);
-                if !room(&placed, &rects, x, y, 28.0) {
+                if !room(&placed, &rects, x, y, 26.0) {
                     continue;
                 }
                 rocks.push((tx, ty));
                 let flip = rng.chance(0.5);
-                put(self, &mut placed, if rng.chance(0.6) { "plBoulder" } else { "plRocksP" }, x, y, 28.0, flip);
+                put(self, &mut placed, if alegre { if rng.chance(0.5) { "plDriftwood" } else { "plBoulder" } } else if rng.chance(0.6) { "plBoulder" } else { "plRocksP" }, x, y, 26.0, flip);
                 for _ in 0..rng.int(1, 3) {
                     let (ox, oy) = (rng.range(-1.6, 1.6), rng.range(-1.0, 1.2));
                     let (x2, y2) = (x + ox * TS as f32, y + oy * TS as f32);
                     let (t2x, t2y) = ((x2 / TS as f32) as i32, (y2 / TS as f32) as i32);
                     if terr(self, t2x, t2y).is_some() && room(&placed, &rects, x2, y2, 12.0) {
                         let flip = rng.chance(0.5);
-                        let small = if t2y < vil { "plGrass" } else if t2y < cave { "plGrassDead" } else { "plRocks" };
-                        put(self, &mut placed, if rng.chance(0.5) { "plRocks" } else { small }, x2, y2, 12.0, flip);
+                        put(self, &mut placed, if alegre { "plGrass" } else { "plRocks" }, x2, y2, 12.0, flip);
                     }
                 }
             }
         }
-        bevy::log::info!("Prolog-Bewuchs: {} Baumgruppen, {} Pflanzen und Steine, {} Felsgruppen", groves.len(), placed.len(), rocks.len());
-        // ---- Spuren der Spinne am Rand ihres Reviers: zwei tote Bäume voller Netze, Eier am Abbruch
-        let (fcx, fcy) = nat.coffin;
-        for (ox, oy, kind) in [(-20, -7, "plWebTree"), (-23, -2, "plWebTree"), (-21, 1, "plEggs")] {
-            let (tx, ty) = (fcx + ox, fcy + oy);
-            if inb(tx, ty) && self.level[idx(tx, ty)] >= 1 && !matches!(self.ground[idx(tx, ty)], Mat::Water | Mat::Abyss) {
-                let (x, y) = at(tx as f32 + 0.5, ty as f32 + 0.5);
-                if room(&placed, &rects, x, y, 20.0) {
-                    put(self, &mut placed, kind, x, y, 20.0, ox % 2 == 0);
-                }
-            }
-        }
+        bevy::log::info!("Prolog-Bewuchs: {} Baumgruppen, {} Bäume, {} Pflanzen und Steine, {} Felsgruppen", groves.len(), n_trees, placed.len(), rocks.len());
     }
 }
 
@@ -717,8 +707,8 @@ pub struct PrologNature {
     edge: Vec<i32>,
     creek: Vec<i32>,
     trail: Vec<i32>,
-    /// Sarg (Kachel): das Revier der Spinne davor bleibt frei
-    coffin: (i32, i32),
+    /// Reviere der Spinne an den Brückenköpfen (Kacheln: Mitte, Halbachsen) – bleiben frei
+    arenas: Vec<(f32, f32, f32, f32)>,
 }
 
 impl PrologNature {
@@ -730,11 +720,11 @@ impl PrologNature {
             f[(y * self.tw + x) as usize]
         }
     }
-    /// Abstand zum Rand der Felsplatte (Meer, Abgrund)
+    /// Abstand zum Rand der Platte (Meer, Abgrund)
     pub fn edge(&self, tx: i32, ty: i32) -> i32 {
         self.get(&self.edge, tx, ty)
     }
-    /// Abstand zum Bach (Wasser auf der Platte)
+    /// Abstand zum Fluss (Wasser auf der Platte)
     pub fn creek(&self, tx: i32, ty: i32) -> i32 {
         self.get(&self.creek, tx, ty)
     }
@@ -742,10 +732,9 @@ impl PrologNature {
     pub fn trail(&self, tx: i32, ty: i32) -> i32 {
         self.get(&self.trail, tx, ty)
     }
-    /// Revier der Spinne vor dem Sarg (wie `clear_prolog_coffin`, etwas größer)
+    /// in einem Revier der Spinne (vor den Brückenköpfen)?
     pub fn arena(&self, tx: i32, ty: i32) -> bool {
-        let (dx, dy) = (tx - self.coffin.0, ty - self.coffin.1);
-        (-19..=6).contains(&dx) && (-11..=4).contains(&dy)
+        self.arenas.iter().any(|&(ax, ay, rx, ry)| ((tx as f32 + 0.5 - ax) / rx).powi(2) + ((ty as f32 + 0.5 - ay) / ry).powi(2) < 1.0)
     }
 }
 

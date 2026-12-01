@@ -78,14 +78,14 @@ pub fn night_k(t: f32) -> f32 {
 }
 
 impl Game {
-    /// Galgen, an dem der Leichnam hängt: der zum Dorf nächste des Galgenwegs
+    /// Galgen, an dem der Leichnam hängt: der Galgen auf dem Galgenplatz von La Isla Alegre
     fn gallows_prop(&self) -> Option<usize> {
-        let (_, ay) = self.world.prolog_areas;
+        let ax = self.world.prolog_split;
         self.world
             .props
             .iter()
             .enumerate()
-            .filter(|(_, p)| p.kind.starts_with("gallows") && !p.hidden && self.world.zone_at(p.x, p.y) == Zone::Prolog && p.y < ay)
+            .filter(|(_, p)| p.kind.starts_with("gallows") && !p.hidden && self.world.zone_at(p.x, p.y) == Zone::Prolog && p.x < ax)
             .min_by(|a, b| a.1.y.total_cmp(&b.1.y))
             .map(|(i, _)| i)
     }
@@ -156,7 +156,7 @@ impl Game {
         }
         if crossed(NIGHT0) {
             self.sfx("bell");
-            self.ui.whisper("… die Nacht sinkt über die Galgeninsel …");
+            self.ui.whisper("… die Nacht sinkt über den Galgenplatz …");
         }
         if !spider_alive {
             return if t >= FADE_END { Step::End } else { Step::Go };

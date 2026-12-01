@@ -19,6 +19,7 @@ pub mod summon;
 pub mod hostile;
 pub mod prolog;
 mod crossing;
+pub mod schlund;
 pub mod look;
 pub mod feel;
 pub mod sealife;
@@ -209,6 +210,9 @@ pub struct Game {
     pub fade_in: Option<f32>,
     pub prolog_hint: u8,
     pub skitter_t: f32,
+    /// Prolog: die Spinne unter der Brücke (Kriechen) und ihr Aufstieg am Brückenkopf
+    pub crawl: schlund::Crawl,
+    pub rise: Option<schlund::Rise>,
     /// Klänge mit eigener Lautstärke (Schritte der Spinne)
     pub sfx_vol: Vec<(&'static str, f32)>,
     /// Klänge an einem Ort (Lautstärke, Stereo-Panorama)
@@ -392,6 +396,8 @@ impl Game {
             fade_in: None,
             prolog_hint: 0,
             skitter_t: 0.0,
+            crawl: Default::default(),
+            rise: None,
             sfx_vol: vec![],
             sfx_pan: vec![],
             webs: vec![],
@@ -502,12 +508,12 @@ impl Game {
             sb.state = BS::Dead;
             sb.hidden = true;
         } else if g.world.prolog_lurk.0 > 0.0 {
-            // lauert von Anfang an sichtbar in der Klippenwand beim Wasserfall
+            // krabbelt von Anfang an sichtbar kopfüber unter der Brücke über dem Schlund
             sb.home = g.world.prolog_lurk;
             sb.a.x = sb.home.0;
             sb.a.y = sb.home.1;
             sb.hidden = false;
-            sb.climb = 1.0;
+            sb.under = true;
         }
         g.bosses.push(sb);
         // Sarg und Fackeln am Wasserfall gibt es erst, wenn der Kampf entschieden ist
@@ -1112,7 +1118,7 @@ impl Game {
                     self.interact(art);
                 }
                 let p = &self.player;
-                if p.state == PS::Free && !self.world.blocked(p.a.x, p.a.y, 4.0, false, None) && self.world.g((p.a.x / TS as f32) as i32, (p.a.y / TS as f32) as i32) != Mat::Abyss {
+                if p.state == PS::Free && !self.world.blocked(p.a.x, p.a.y, 4.0, false, None) && !self.world.abyss_at(p.a.x, p.a.y) {
                     self.last_safe = (p.a.x, p.a.y);
                 }
             }
@@ -1160,7 +1166,7 @@ impl Game {
             // in den Abgrund gestürzt?
             if !self.sailing && self.player.state != PS::Dead && self.player.state != PS::Roll {
                 let (x, y) = (self.player.a.x, self.player.a.y);
-                if self.world.g((x / TS as f32) as i32, (y / TS as f32) as i32) == Mat::Abyss {
+                if self.world.abyss_at(x, y) {
                     self.player.hp = 0.0;
                     self.sfx("hurt");
                     self.player_died();
@@ -1376,8 +1382,8 @@ impl Game {
                         // die Spinne – einspinnen, zum Sarg auf dem Abgrund-Steg schleifen, hinein, Arme
                         self.gallows_night = true;
                         self.cutscene = None;
-                        // der Fährmann legt den Leichnam vor dem Laufsteg ab (sonst im Revier der Spinne)
-                        let at = self.world.prolog_walkway.first().map(|h| (h.0 - 40.0, h.1 - 50.0)).or_else(|| self.world.arenas.get("prolog").map(|a| (a.x, a.y - a.ry * 0.4)));
+                        // der Fährmann legt den Leichnam vor dem Brückenkopf ab (sonst im Revier der Spinne)
+                        let at = self.world.prolog_walkway.last().map(|h| (h.0 + 70.0, h.1 - 70.0)).or_else(|| self.world.arenas.get("prolog").map(|a| (a.x, a.y - a.ry * 0.4)));
                         if let Some((x, y)) = at {
                             self.player.a.x = x;
                             self.player.a.y = y;
@@ -1701,12 +1707,11 @@ impl Game {
     }
 
     fn update_boss_arena(&mut self) {
-        // Prolog: betritt man das Revier der Spinne (vor ihrem Versteck in der Wand des Schlunds),
-        // klettert sie herauf und greift an – unabhängig davon, wo der Sarg steht
+        // Prolog: nähert man sich einem Brückenkopf über dem Schlund (oder betritt die Bohlen),
+        // huscht die Spinne unter der Brücke herbei, springt herauf und greift an
         if self.save.prolog && !self.save.spider && !self.sailing && self.cutscene.is_none() {
             if let Some(si) = self.bosses.iter().position(|b| b.key == "spider") {
-                let near = self.world.arenas.get("prolog").is_some_and(|a| ((self.player.a.x - a.x) / a.r).hypot((self.player.a.y - a.y) / a.ry) < 1.0);
-                if self.bosses[si].state == BS::Dormant && near && self.player.state != PS::Dead {
+                if self.bosses[si].state == BS::Dormant && self.player.state != PS::Dead && self.spider_wake(si) {
                     self.boss_activate(si);
                     self.shake(8.0);
                 }
@@ -1981,7 +1986,7 @@ impl Game {
         let sub = format!("Salz in den Adern · −{} % Leben", self.save.salt * 5);
         self.ui.banner("DU BIST ERTRUNKEN", &sub, "death", 3.4);
         let (x, y) = (self.player.a.x, self.player.a.y);
-        let safe = if !self.world.blocked(x, y, 4.0, false, None) && self.world.g((x / TS as f32) as i32, (y / TS as f32) as i32) != Mat::Abyss { (x, y) } else { self.last_safe };
+        let safe = if !self.world.blocked(x, y, 4.0, false, None) && !self.world.abyss_at(x, y) { (x, y) } else { self.last_safe };
         if self.save.inf_pearls.is_none() && !self.save.prolog {
             // der alte Fleck war noch nicht geholt: der alte Leichnam steht als Wiedergänger auf
             if let Some(old) = self.save.stain.take().filter(|o| o.pearls > 0) {

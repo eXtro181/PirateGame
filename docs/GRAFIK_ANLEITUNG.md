@@ -537,9 +537,9 @@ Je Kachel: Satz = kleinstes Eckterrain, Maske NW·8 + NE·4 + SW·2 + SE·1 aus 
 Im Bäcker: Farbe übernehmen, Relief = (Helligkeit − 0,4)·4, am Wasser dieselbe nasse Uferkante (abdunkeln ×0,62,
 etwas 203848) und dunkle Umrisslinie wie überall; das Wasser selbst bleibt das des Shaders.
 Die Insel ist flach (keine Hochland-Ebenen, keine Wege, kein prozeduraler Bewuchs, keine Boden-Deko).
-**Prolog**: dieselbe Technik mit einer Kette aus drei Sätzen (Schlamm ↔ Schieferfels ↔ totes Moos ↔ dunkles Gras,
-alle um 20 % aufgehellt) auf allen drei Prolog-Inseln (Ebene ≥ 1, ohne Wasser, Abgrund und Planken).
-Wände im Prolog (natürlich, Vorbild Hirta): Säulenbasalt nur an echten Klippen (zum Meer bzw. Abgrund, über mehrere Ebenen), mit hellen Kotstreifen der Seevögel
+**Prolog**: dieselbe Technik; La Isla Alegre nutzt den hellen Satz von Schädelhorn (Kies ↔ Moosgras ↔ Waldboden, `World.pla`), La Isla Oscura die
+Kette Schlamm ↔ Schieferfels ↔ totes Moos ↔ dunkles Gras (alle um 20 % aufgehellt, `World.plp`) – je Ebene ≥ 1, ohne Wasser, Abgrund und Planken.
+Wände im Prolog: auf Alegre und am Nordstrand von Oscura erdige Hänge (`hill_pixel`); Säulenbasalt nur auf Oscura an echten Klippen (zum Meer bzw. Schlund, über mehrere Ebenen), mit hellen Kotstreifen der Seevögel
 unter den Säulenköpfen und rostgelben Flechten im oberen Drittel (kein Leuchten); einfache Geländestufen als Hang (`hill_pixel`), im Dorf als Trockenmauer
 und an der Bucht als Kaimauer (`masonry_pixel`, `TerrainMap::town` = `prolog_village_at`). Bäche und Teiche auf Terrassen bekommen in der Wassermaske
 Uferabstand ≥ 150 und Tiefe ≥ 110 (`build_mask`): klares, dunkleres Wasser ohne Brandungsringe.
@@ -854,11 +854,11 @@ Lichtfaktor 1, Strahlen 0,5.
 
 **Übergänge**: Die aktuelle Stimmung läuft jedes Bild mit `t = min(dt·1,5, 1)` auf die Zielstimmung zu.
 In Seegebieten wird die Gebietsstimmung nach Nähe zur offenen See gemischt.
-Im Prolog mischt sich Stillwasser → Spinneninsel nach der Zeile des Spielers (`prolog_dark`:
-Glättung `t²(3 − 2t)` über `World.prolog_dusk`, vom Südrand des Dorfs bis zur Spinneninsel); die Nebelschicht folgt mit (Farbe C4D4DE → 70828E, Deckkraft 14 → 70).
-Unabhängig vom Standort färbt `Globals.sea_dark` (x, y = Welt-y von–bis, z = Stärke) das Meer nach Süden hin schwarz (`water_x`: Farbe × 0,09/0,1/0,13, Leuchten × 0,15);
+Im Prolog mischt sich La Isla Alegre → La Isla Oscura nach der Spalte des Spielers (`prolog_dark`:
+Glättung `t²(3 − 2t)` über `World.prolog_dusk`, von der Ostküste Alegres bis zur Westküste Oscuras); die Nebelschicht folgt mit (Farbe C4D4DE → 70828E, Deckkraft 14 → 70).
+Unabhängig vom Standort färbt `Globals.sea_dark` (x, y = Welt-x von–bis, z = Stärke) das Meer nach Osten hin schwarz (`water_x`: Farbe × 0,09/0,1/0,13, Leuchten × 0,15);
 `sea_dark.w` = 1 färbt die Himmelsspiegelung blau (× 0,42/0,62/1) und kappt sie bei 0,32 statt 0,52 – sonst wüsche der helle Morgen das Meer grauweiß aus:
-um die Dorfinsel klares Blau, ab der Galgeninsel immer dunkler, um die Spinneninsel tintenschwarz.
+um La Isla Alegre klares Blau, über dem Wasser dazwischen immer dunkler, um La Isla Oscura tintenschwarz.
 
 **Übersetzung in die Shader-Werte** (`apply`, „Düster“-Option in Klammern):
 ```

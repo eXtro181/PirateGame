@@ -750,7 +750,7 @@ fn bottle_ship() -> Canvas {
 }
 
 /// Requisiten, die nahtlos aneinanderstoßen (ein Umriss je Stück gäbe Fugen): ohne Pixelstil
-const TILED: [&str; 6] = ["fortWall", "highWall", "ringWall", "battlement", "fenceH", "bridge"];
+const TILED: [&str; 8] = ["fortWall", "highWall", "ringWall", "battlement", "fenceH", "bridge", "townWall", "deck"];
 
 fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
     let style = a.style;
@@ -1141,6 +1141,15 @@ pub fn build(frame: &mut Frame) -> Art {
                 list.extend([wt::boat_house(i), wt::stern_house(i), wt::wreck_wall(i), wt::mast_gallows(i)]);
             }
             list.extend(wt::ferry_raft());
+        }
+        // La Isla Alegre und La Isla Oscura (30.11.)
+        {
+            use sw_art::alegre as al;
+            for k in 0..4 {
+                list.push(al::town_wall(k));
+                list.push(al::cottage(k));
+            }
+            list.extend([al::town_gate(), al::river_arch(0), al::river_arch(1), al::lighthouse_rw(), al::lighthouse_dark(), al::sailboat(0), al::sailboat(1), al::deck_plank(), al::deck_round(), al::deck_post()]);
         }
         for i in 0..3 {
             list.push(stc::mast_pillar(i));

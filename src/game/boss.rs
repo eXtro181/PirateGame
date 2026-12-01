@@ -119,6 +119,10 @@ pub struct Boss {
     /// Meeresspinne an der Klippenwand: 0 = auf der Platte, 1 = an der Wand (Kopf oben),
     /// 2 = an der Wand kopfüber hinab
     pub climb: f32,
+    /// Meeresspinne kopfüber unter der Brücke über dem Schlund (schläft bzw. huscht zum Brückenkopf)
+    pub under: bool,
+    /// Sprunghöhe beim Satz auf den Rand (px, nur für die Zeichnung)
+    pub hop: f32,
     /// Haltung: füllt sich mit Treffern; voll = der Boss taumelt (Gegenstoß möglich)
     pub posture: f32,
     /// Zeit seit dem letzten Treffer (danach erholt sich die Haltung)
@@ -288,6 +292,8 @@ impl Boss {
             h: 100.0,
             cine: false,
             climb: 0.0,
+            under: false,
+            hop: 0.0,
             posture: 0.0,
             posture_t: 0.0,
         };
@@ -338,13 +344,15 @@ impl Boss {
         self.a.x = self.home.0;
         self.a.y = self.home.1;
         if self.key == "spider" {
-            // lauert wieder in der Klippenwand
+            // krabbelt wieder kopfüber unter der Brücke
             self.el = "spider";
             self.name = SPIDER_NAME.into();
             self.atk = None;
             self.set_body(false);
             self.hidden = false;
-            self.climb = 1.0;
+            self.climb = 0.0;
+            self.under = true;
+            self.hop = 0.0;
             return;
         }
         if self.key == "captain" {
@@ -383,6 +391,14 @@ impl Game {
         b.state = BS::Intro;
         b.st_t = 0.0;
         let (x, y, el) = (b.a.x, b.a.y, b.el);
+        if b.under {
+            // die Meeresspinne unter der Brücke: kein Aufleuchten, nur das Klicken vieler Beine;
+            // Name und Auftritt erst, wenn sie oben auf dem Rand landet (`spider_rise`)
+            self.sfx("skitter");
+            self.boss = Some(i);
+            self.boss_ghost = self.bosses[i].hp;
+            return;
+        }
         self.fx.rise(part(el), x, y, 24, 60.0, Some(kind_col(part(el))));
         let k = match el {
             "fire" => Px::Pillar,
@@ -470,6 +486,24 @@ impl Game {
                 if b.climb > 0.0 {
                     b.a.anim = "cast";
                     b.a.frame = b.a.at * 0.7;
+                }
+                return;
+            }
+            BS::Intro if b.key == "spider" && (b.under || self.rise.is_some()) => {
+                // unter der Brücke zum Kopf huschen, mit einem Satz herauf auf den Rand
+                if self.spider_rise(b, dt) {
+                    b.a.face(px - b.a.x, py - b.a.y);
+                    b.a.anim = "idle";
+                    self.shake(14.0);
+                    self.sfx("roar");
+                    self.ui.banner(&b.name, "Wächterin des Wrackzwingers", "boss", 3.0);
+                    self.boss_intro_t = 2.6;
+                    self.look.zoom_in(1.12, 2.2);
+                    self.shockwave(b.a.x, b.a.y - 20.0, 0.9);
+                    self.fx.burst("dust", b.a.x, b.a.y, 16, BurstOpt { speed: Some(170.0), up: Some(60.0), ..Default::default() });
+                    self.fx.px.play(Px::Slam, b.a.x, b.a.y + 4.0).scale(1.9).tint([210, 230, 215, 255]);
+                    Self::boss_idle(b);
+                    b.pause = 1.0;
                 }
                 return;
             }

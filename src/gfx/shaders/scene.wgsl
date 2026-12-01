@@ -224,9 +224,9 @@ fn water_x(p_in: vec2<f32>, shore_in: f32, depth_in: f32) -> GOut {
         let glint = step(0.985, gl) * (0.5 + 0.5 * sin(t * 6.0 + p.x));
         em += G.water_c.rgb * glint * 0.8;
     }
-    // Startinsel: nach Süden (zur Spinneninsel) wird das Meer fast schwarz
+    // Startgebiet: nach Osten (zu La Isla Oscura) wird das Meer fast schwarz
     if (G.sea_dark.z > 0.0) {
-        let kd = smoothstep(G.sea_dark.x, G.sea_dark.y, p.y) * G.sea_dark.z;
+        let kd = smoothstep(G.sea_dark.x, G.sea_dark.y, p.x) * G.sea_dark.z;
         c = mix(c, c * vec3<f32>(0.09, 0.1, 0.13), kd);
         em = em * (1.0 - kd * 0.85);
     }

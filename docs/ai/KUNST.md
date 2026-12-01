@@ -62,6 +62,16 @@ Entwurf 4: `lighthouseTavern` (Rundturm aus Bruchstein, 4 Geschosse, Glockenstub
 `ferryRaft0..8` (Fährfloß: sieben Stämme, zwei Querbalken mit Tauwerk, Bohlen, Stakenhalter mit Laterne; neun Kurse wie die Schiffe, `render_oblique`, Fuß = Wasserlinie).
 Vorschau: `tools/dev/art wrecktown`.
 
+## alegre.rs – La Isla Alegre und La Isla Oscura (30.11.)
+
+`townWall0..3` (Stadtmauer: Sockel, Mauerkörper, Abdeckplatte, Zinnen beidseits im 16-px-Raster, Moos, Ranken; O–W 64 px, schräg/N–S 32 px, `render_oblique` gedreht;
+Fuß = Mittellinie + halbe Dicke; `TILED`), `townGate` (zwei Türme mit roten Zeltdächern, Torbogen mit Zinnen, Banner, Laternen; Lücke 100 px für `galgentor`),
+`riverArch0/1` (Flussbogen O–W bzw. schräg mit Wassergitter), `lighthouseRW` (rot-weiß geringelt, Galerie, heller Laternenraum, Licht 900 px),
+`lighthouseDark` (schwarzer Basalt, Risse, Galerie halb weggebrochen, kaltes grünes Glimmen), `cottage0..3` (Hütten mit roten Ziegeldächern, Schornstein links),
+`sailboat0/1` (Fischerboot, Segel aufgetucht bzw. rostrotes Gaffelsegel), `deckPlank` (32-px-Bohlenstück, schräg Südwest → Nordost gerendert),
+`deckRound` (runde Plattform, Radius `PLAT_R` 190), `deckPost` (Geländerpfosten). Maße (`WALL_*`, `GATE_W`, `DECK_*`, `PLAT_R`) teilt die Welt. Vorschau: `tools/dev/art alegre`.
+
+
 ## pixellab.rs – PixelLab-Grafik
 
 `pixellab.rs`: **PixelLab-Grafik** (Schädelhorn, Prolog und natürlicher Bewuchs – `plSnowPine plPine plSnowBush plCharTree` (Glut-Licht)

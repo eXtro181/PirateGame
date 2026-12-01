@@ -65,18 +65,19 @@ kein Gegner, nicht angreifbar.
 ## game/gallows.rs – Galgen-Sequenz
 
 `game/gallows.rs` (**Galgen-Sequenz**, Nutzerwunsch 8.11.):
-Wer in Stillwasser (Dorf nördlich von `prolog_areas.0` samt Kneipe, `TOWN` „stillwasser“, `hostile.rs: prolog_town`) einen Ertrunkenen schlägt,
+Wer in Stillwasser (in der Stadtmauer, `World::prolog_town_at`, samt Kneipe; `TOWN` „stillwasser“, `hostile.rs: prolog_town`) einen Ertrunkenen schlägt,
 bringt das Dorf gegen sich auf (Banner „STILLWASSER ERHEBT SICH“, nicht gespeichert, `end_prolog` vergisst es):
 die Ertrunkenen werden zu `drownMobA/B/C` (Leben 440–520, Schaden 40–54, meergrün getönte Mob-Bögen).
 Tötet einen die Meute (`Game.folk_kill`, gesetzt über `cur_folk` in `update_enemy`), beginnt statt der Sarg-Niederlage `Cut::Gallows` (`start_gallows`;
-Zeitplan `DRAG_T` … `END`): schwarz, man hängt am Galgen auf der Kuppe der Galgeninsel (`gallows_prop`; dessen mittlerer Gehängter fehlt über `World.hang_free`;
+Zeitplan `DRAG_T` … `END`): schwarz, man hängt am Galgen auf dem Galgenplatz vor dem Tor (`gallows_prop`: westlich von `prolog_split`; mittlerer Gehängter fehlt über `World.hang_free`;
 gezeichnet wird das Leichen-Bild der Spielfigur um 90° aufgerichtet, ohne Waffe, pendelnd), darunter acht Ertrunkene mit Fackeln (`draw_gallows`),
 Nacht (Lichtstimmung „galgen“, `night_k`; danach `Game.gallows_night`), die Menge geht, der Fährmann kommt den Weg `World.prolog_gallows_walk` herauf
-(über die Kuppentreppe), schneidet den Strick durch, der Leichnam fällt, er hebt ihn auf (Abblende) → `Step::Coffin`:
-Ablegen vor dem Laufsteg (`World.prolog_walkway[0]`, `Q_ACROSS` gesetzt) → `start_coffin(true)`.
-Der Schleifweg (`Drag`) führt über den Laufsteg (Kopf → Fuß), nie quer über den Abgrund; die Spinne steigt über die Westkante der Plattform hinab (`World.prolog_plat`).
-Lange Schleifwege (über `HOP_LEN` 1300 px) und Leichen jenseits des Abgrunds (`drag_cut_off`) blenden kurz nach Beginn des Schleifens ab und springen
-auf dem Weg auf `HOP_NEAR` 460 px an den Sarg heran bzw. an den Stegkopf (`coffin_hop_at`, `Game.coffin_hop`); wer in den Abgrund stürzt, wird von `last_safe` geholt.
+(die Straße von den Stegen herauf), schneidet den Strick durch, der Leichnam fällt, er hebt ihn auf (Abblende) → `Step::Coffin`:
+Ablegen jenseits des Brückenkopfs Nordost (`World.prolog_walkway[3]`, `Q_ACROSS` gesetzt) → `start_coffin(true)`.
+Der Schleifweg (`Drag`, Weg aus `World::deck_route`) führt über den näheren Brückenkopf und die Brücke zur Plattform, nie quer über den Schlund;
+die Spinne steigt über die Ostkante der Plattform hinab (dort kreuzt ihr Weg die Brücke nicht) (`World.prolog_plat`).
+Lange Schleifwege (über `HOP_LEN` 1300 px) blenden kurz nach Beginn des Schleifens ab und springen auf dem Weg auf `HOP_NEAR` 460 px an den Sarg heran
+(`coffin_hop_at`, `Game.coffin_hop`); wer in den Abgrund stürzt (`World::abyss_at`, nicht auf den Bohlen), wird von `last_safe` geholt.
 Ohne lebende Spinne endet die Sequenz mit Abblenden (`Step::End` → `end_prolog`).
 Während Galgen- und Sarg-Sequenz kein Ortsname.
 
@@ -91,11 +92,11 @@ Wiederbeleben im Prolog löscht `Q_ACROSS` (man erwacht diesseits).
 
 ## game/prolog.rs – Prolog-Stimmung
 
-`game/prolog.rs` (**Prolog-Stimmung**, 8.11.): `prolog_dark` (0 im Dorf und in der Kneipe, 1 auf der Spinneninsel,
-weich über `World.prolog_dusk`) mischt die Lichtstimmung `prolog_dorf` → `prolog` (in der Kneipe `kneipe`) und den Nebel (`draw.rs`);
-Ortsnamen der Bereiche `AREAS` mit etwas Spiel an den Grenzen (`prolog_area_now`, `Game.prolog_area`, `place_name`);
+`game/prolog.rs` (**Prolog-Stimmung**, 8.11.): `prolog_dark` (0 auf La Isla Alegre und in der Kneipe, 1 auf La Isla Oscura,
+weich nach Welt-x über `World.prolog_dusk`) mischt die Lichtstimmung `prolog_dorf` → `prolog` (in der Kneipe `kneipe`) und den Nebel (`draw.rs`);
+Ortsnamen der Bereiche `AREAS` (Stillwasser, La Isla Alegre, La Isla Oscura, Der Schlund; `World::prolog_area_of`) mit etwas Spiel an den Grenzen (`prolog_area_now`, `Game.prolog_area`, `place_name`);
 Musik `prolog_music` (Dorf „leine“, Dunkel „tiefe“, nach der zweiten Vorahnung Stille); `update_prolog`:
-solange die Spinne lauert, Schritte je nach Abstand zum Lauerplatz (ab 1700 px;
+solange die Spinne unter der Brücke krabbelt (`update_spider_crawl`), Schritte je nach Abstand zu ihr (ab 1700 px;
 Lautstärke 0,06–0,86, alle 5,5–0,9 s) und drei Vorahnungen (`HINTS`, je Schwelle einmal, `Game.prolog_hint`).
 
 ## game/hostile.rs – feindliche Siedlungen
@@ -128,10 +129,10 @@ Niederlage = die Spinne spinnt die Leiche zu einem weißen Kokon ein (`x:wrapH`/
 schleift ihn an einem Faden hinter sich her zum Sarg (`Drag`:
 Weg zuletzt quer über das Kopfende, `RUN_Y` 100 px nördlich des Sargfußes, Fadenlänge `DRAG_LEN` 135 px – der Kokon bleibt hinter ihrem Hinterleib sichtbar –,
 95 px/s; Kokon-Requisiten der Insel im weiten Umkreis des Kampfes und am Todesort werden verborgen, sonst sähe man einen „liegen bleiben“), dreht sich um,
-hebt ihn mit den Vorderbeinen hinein, schiebt den Deckel zu, huscht am Kopfende vorbei zur Kante westlich des Sargs (östlich verdeckte sie der Wasserfall) und
-klettert kopfüber die Klippe hinab ins Schwarze (`Boss.climb` 2 + Ausblenden); erst danach zwei Riesenarme aus der Tiefe (`arm_path`:
+hebt ihn mit den Vorderbeinen hinein, schiebt den Deckel zu, huscht am Kopfende vorbei zur Ostkante der Plattform und
+klettert kopfüber hinab ins Schwarze des Schlunds (`Boss.climb` 2 + Ausblenden); erst danach zwei Riesenarme südöstlich aus dem Schlund (`arm_path`, abseits der Brücke:
 Catmull-Rom vom schwarzen Grund über die Klippe, Umschlingung um den Sarg, Leuchtpunkte), Sarg wird hinabgezogen; Kamera per `cam_hold`, Spinne per `Boss.cine`;
-die zwei Fackeln am Sarg geben sehr helles Licht (seit Runde 14 etwas gedämpft, Farbe 1,7/0,96/0,42
+die drei Fackeln am Sarg geben sehr helles Licht (seit Runde 14 etwas gedämpft, Farbe 1,7/0,96/0,42
 – mit Augen-Anpassung und Streulicht-Hof überstrahlten sie sonst die ganze Szene), der offene Sarg ein warmes.
 **Sarg, Deckel und Fackeln** (`prolog_coffin_prop`, `prolog_torch_props`) sind verborgen, solange der Kampf nicht entschieden ist (`prolog_coffin_props`);
 beim Sieg (1,4 s nach dem Tod der Spinne) bzw. zu Beginn der Niederlage erscheinen sie (`reveal_prolog_coffin`/`coffin_reveal`:
@@ -152,8 +153,9 @@ NPCs, Wanderer, Geschosse, Schaden; Hiebe, Treffer, Paraden, Schüsse und Tode l
 ## game/boss.rs – Könige, Malakor zu Fuß, Meeresspinne
 
 `boss.rs` (4 Könige × 2 Phasen + Malakor zu Fuß `mega` + die **Riesige Meeresspinne** `spider` im Prolog
-– lauert von Anfang an sichtbar in der Klippenwand (`Boss.climb` 1, Kletterbilder „cast“:
-Rücken zur Kamera, Kopf oben), kommt man dem Sarg auf 400 px nahe, klettert sie in `SPIDER_CLIMB` 2,2 s herauf und springt mit Aufschlag auf die Platte;
+– krabbelt von Anfang an kopfüber unter der Brücke über dem Schlund (`Boss.under`, `game/schlund.rs`: `Game.crawl`, 36 px/s, Pausen, Klicken in der Nähe);
+kommt man einem Brückenkopf auf 300 px nahe (oder betritt die Bohlen bzw. ein Revier), huscht sie darunter zu diesem Kopf (`spider_wake`, `Game.rise`, 300 px/s)
+und springt in hohem Bogen (`Boss.hop`, 0,9 s) dahinter auf den Rand – erst dann Name, Kinobalken und Brüllen; ihr Revier ist das an diesem Kopf (`Boss.arena`);
 Elementeffekte `el_fx`: Feuerring/Flammensäule, Frostnova/Eissplitter, Blitzschlag, Erdstachel, Geysir, Säure;
 die Spinne **schleudert Netze** (`AK::Volley` → drei `Shot`s „web“ im hohen Bogen mit Faden vom Maul, entfalten sich im Flug; beim Aufschlag `web_lands`:
 Volltreffer spinnt ein (`Game.web_t` 1,25 s, Angriff/Ausweichen reißt los), sonst bleibt ein Netz kleben (`WebPatch`, `WEB_LIFE` 7 s, verlangsamt auf 42 %,
