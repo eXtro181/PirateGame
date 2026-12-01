@@ -164,10 +164,12 @@ pub struct Rig {
     /// HD-Überabtastung (Feinpixel je Weltpixel, 0/1 = aus): Muster, Verschattung und Punkte
     /// bleiben in Weltmaßen, die feine Kontur entfällt (`render_oblique_hd`)
     hd: f32,
+    /// Comic/Tusche: Schattierung in flachen Stufen (nur HD)
+    toon: bool,
 }
 impl Default for Rig {
     fn default() -> Self {
-        Rig { mats: vec![], prims: vec![], dots: vec![], group: 0, clip: (f32::MIN, f32::MAX), water: None, hd: 0.0 }
+        Rig { mats: vec![], prims: vec![], dots: vec![], group: 0, clip: (f32::MIN, f32::MAX), water: None, hd: 0.0, toon: false }
     }
 }
 
@@ -561,6 +563,11 @@ pub fn render_oblique(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32) -> Canvas 
 /// Muster und Verschattung in Weltmaßen), ohne Pixelkontur. Ergebnis im Feinraster (`ss`-fach groß),
 /// danach mit `hd::finish` auf die Texeldichte des Atlas verkleinern.
 pub fn render_oblique_hd(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ss: i32) -> Canvas {
+    render_oblique_hd_style(rig, yaw, w, h, foot, ss, false)
+}
+
+/// Wie `render_oblique_hd`; `toon` = Comic/Tusche: Licht und Muster in vier flachen Stufen
+pub fn render_oblique_hd_style(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ss: i32, toon: bool) -> Canvas {
     let mut r = rig.clone();
     let k = ss as f32;
     r.scale(k);
@@ -569,6 +576,7 @@ pub fn render_oblique_hd(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ss: i32
     }
     r.water = rig.water.map(|wl| wl * k);
     r.hd = k;
+    r.toon = toon;
     render_full(&r, yaw, w * ss, h * ss, foot * ss, true)
 }
 
@@ -824,7 +832,12 @@ fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) ->
                     }
                 }
             }
-            let mut col = pick(&m.pal, (vv / nn).clamp(0.0, 1.0));
+            let mut tv = (vv / nn).clamp(0.0, 1.0);
+            if rig.toon {
+                // Comic: vier flache Stufen (Mitte je Stufe)
+                tv = ((tv * 4.0).floor().min(3.0) + 0.5) / 4.0;
+            }
+            let mut col = pick(&m.pal, tv);
             if spec_boost > 0.01 {
                 col = shade(col, 1.0 + spec_boost);
             }

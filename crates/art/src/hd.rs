@@ -74,3 +74,32 @@ pub fn finish(c: &Canvas, d: i32, contour: f32) -> Canvas {
     }
     o
 }
+
+/// Comic/Tusche: verkleinern und außen eine Tuschkontur (1 Texel, fast schwarz) um alles Deckende
+pub fn finish_ink(c: &Canvas, d: i32) -> Canvas {
+    let mut o = downsample(c, d);
+    let ink = [0x14, 0x11, 0x18, 255];
+    let mut add = Vec::new();
+    for y in 0..o.h {
+        for x in 0..o.w {
+            if o.a(x, y) != 0 {
+                continue;
+            }
+            for (dx, dy) in [(0, -1), (-1, 0), (1, 0), (0, 1)] {
+                if o.a(x + dx, y + dy) != 0 {
+                    let j = o.idx(x + dx, y + dy);
+                    add.push((o.idx(x, y), o.rel[j] * 0.5, o.up[j], o.ev[j]));
+                    break;
+                }
+            }
+        }
+    }
+    for (i, r, u, e) in add {
+        o.col[i] = ink;
+        o.rel[i] = r;
+        o.up[i] = u;
+        o.ev[i] = e;
+    }
+    o
+}
+

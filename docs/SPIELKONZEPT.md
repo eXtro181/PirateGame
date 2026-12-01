@@ -28,7 +28,8 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
 1. **Dark Fantasy**: gedämpftes Licht, Lichtinseln aus Feuern und Laternen, Nebel, Stimmung je Gebiet.
 2. **Soulslike-Kampf**: Ausdauer, Rolle, Parieren, schwere Bosse mit zwei Gestalten, Tod mit Perlenfleck.
 3. **Seefahrt**: eigenes Schiff mit Crew, Breitseiten, Seeungeheuer und Geisterschiffe.
-4. **Handgemachter Look aus Code**: HD-Pixelart mit Licht, Höhe und 3D-Wirkung, vollständig prozedural; das Startgebiet (La Isla Alegre und Oscura) seit 1.12. in hochauflösender Grafik ohne Pixelraster.
+4. **Handgemachter Look aus Code**: HD-Pixelart mit Licht, Höhe und 3D-Wirkung, vollständig prozedural;
+   das Startgebiet (La Isla Alegre und Oscura) seit 1.12. in hochauflösender Comic-/Tuschegrafik (Tuschkonturen, flache Farbstufen, Schraffur im Schatten).
 
 ---
 

@@ -538,7 +538,7 @@ Je Kachel: Satz = kleinstes Eckterrain, Maske NW·8 + NE·4 + SW·2 + SE·1 aus 
 Im Bäcker: Farbe übernehmen, Relief = (Helligkeit − 0,4)·4, am Wasser dieselbe nasse Uferkante (abdunkeln ×0,62,
 etwas 203848) und dunkle Umrisslinie wie überall; das Wasser selbst bleibt das des Shaders.
 Die Insel ist flach (keine Hochland-Ebenen, keine Wege, kein prozeduraler Bewuchs, keine Boden-Deko).
-**Prolog** (Waldstil nach dem Video des Nutzers, HD seit 1.12.): statt Kacheln malt `sw_art::wald` den Boden aus den Eckwerten in weichen Tönen je Weltpixel (bilinear gefiltert, Flag 16):
+**Prolog** (Waldstil nach dem Video des Nutzers, HD-Comic seit 1.12., Abschnitt 19e): statt Kacheln malt `sw_art::wald` den Boden aus den Eckwerten in flachen Stufen je Weltpixel (bilinear gefiltert, Flag 16):
 Alegre gelbgrüne Wiese mit großen dunklen Schattenflecken, Grasbüscheln und Blumen, braune Erdpfade mit dunklem Saum und Kieseln, Sand an der Küste;
 Oscura dieselbe Technik dunkel (Felsplatten mit Rissen, Schlamm am Strand, Moos, totes Gras). Wasser im Dorfgebiet türkis (Stimmung `prolog_dorf`).
 Fluss und Teich (Maske grün 80 in `build_mask`) malt `water_x` ruhig wie im Vorbild in weichen Verläufen: dunkler Uferrand, heller türkiser Saum, Teal, dunkle
@@ -1248,6 +1248,18 @@ Hash über zurückgefaltete Zellen (`c mod 256`), sonst verliert der Sinus bei g
 von 14 Weltpixeln in Sonnenrichtung (auf dem Bildschirm). Wo Kronen und Dächer das Licht verdecken, bleiben Bahnen im Dunst dunkel.
 
 **Prüfen**: `tools/dev/shot` mit den Zonen `start=kueste|hain|raben|frost|asche|mangroven`, dazu `&sail`, `&prolog&pos=dorf`, `&pos=mid12`, `&day=0.5`.
+
+---
+
+## 19e. Comic/Tusche im Startgebiet (1.12.)
+
+`Game::draw` setzt im Prolog `hd3.z` = 1 (Stärke; sonst setzt `main.rs` jedes Bild 0). Im Licht-Pass (`fs_light`):
+- **Lichtstufen**: Helligkeit des Lichts auf drei harte Stufen (Mitte je Stufe, Kanten schmal geglättet), Glanz als harte Spitzlichter.
+- **Schraffur**: im Kernschatten diagonale Striche im Weltraster (`fract((x + y)/4)`), bis −50 %.
+- **Tuschkonturen** (`ink_edge`, Farbe 050407): Aufragendes (Art > 0,9) gegen Boden/Wasser innen `rs` px, außen `rs` px; Laub nur außen;
+  Kanten, an denen die Bodenzeile `y/rs + Höhe` um mehr als 7 Weltpixel springt (Näheres vor Fernerem); leuchtende Stellen bleiben frei.
+- **Wasser** in sechs flachen Helligkeitsstufen; das gemalte Teich-/Flusswasser (`water_x`) mit harten Stufen und Tuschlinie am Ufer.
+Die Kunst des Startgebiets liefert flache Stufen und eigene Tuschlinien (`wald::pk`, `hd::finish_ink`, Rig `toon`), siehe `docs/ai/KUNST.md`.
 
 ---
 
