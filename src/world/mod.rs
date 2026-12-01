@@ -4030,6 +4030,9 @@ impl TerrainMap for World {
     fn town(&self, tx: i32, ty: i32) -> bool {
         self.in_settlement((tx * TS + TS / 2) as f32, (ty * TS + TS / 2) as f32) || self.prolog_village_at(tx, ty)
     }
+    fn comic(&self) -> bool {
+        self.pla.is_some()
+    }
     fn art_px(&self, px: i32, py: i32) -> Option<sw_art::color::Rgba> {
         let (tx, ty) = (px.div_euclid(TS), py.div_euclid(TS));
         if !inb(tx, ty) || self.ground[idx(tx, ty)] == Mat::Plank {

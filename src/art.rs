@@ -90,6 +90,10 @@ pub struct Art {
     pub pages: u32,
     /// PixelFX-Effekte (eigene Atlasseite hinter den festen Seiten, werden in den ersten Bildern gebacken)
     pub pfx: crate::pfx::Lib,
+    /// Comic/Tusche-Fassungen der Requisiten des Startgebiets (`hd::comicize`, 2 Texel je Weltpixel)
+    pub comic_props: HashMap<String, PropDef>,
+    /// im Startgebiet gesetzt: `prop` liefert dann die Comic-Fassung, wo es eine gibt
+    pub comic: std::sync::atomic::AtomicBool,
 }
 
 /// Ein reservierter Atlasbereich, dessen Inhalt zur Laufzeit neu gezeichnet und hochgeladen wird.
@@ -695,6 +699,11 @@ impl Art {
         self.map.contains_key(name)
     }
     pub fn prop(&self, name: &str) -> Option<&PropDef> {
+        if self.comic.load(std::sync::atomic::Ordering::Relaxed) {
+            if let Some(d) = self.comic_props.get(name) {
+                return Some(d);
+            }
+        }
         self.props.get(name)
     }
 }
@@ -749,10 +758,59 @@ fn bottle_ship() -> Canvas {
     c
 }
 
+/// Requisiten des Startgebiets, die zusätzlich eine Comic/Tusche-Fassung bekommen (`hd::comicize`);
+/// die eigens in HD gemalten (Wald, Stadtmauer, Leuchttürme, Hütten …) brauchen keine
+const PROLOG_COMIC: &[&str] = &[
+    "anchorDeco", "barrels", "bellMast", "bellyRib", "bench", "bombs", "bridgePost", "bullets", "buried0", "buried1", "cannon",
+    "coffinBones0", "coffinEmpty", "crates", "flag", "footBridge80", "footBridgeNS80", "gallows0", "galgentor", "gibbet0", "grave0",
+    "grave1", "graveOpen0", "lamppost", "laundry", "mastGallows0", "mastGallows1", "nets", "pearls", "porthole", "sitDead0",
+    "sitDead1", "skullpile", "spiderWebG0", "spiderWebG1", "stall0", "stall1", "table", "tavern", "torch", "well", "wardPost",
+    "ghostShip", "ferryRaft0", "ferryRaft1", "ferryRaft2", "ferryRaft3", "ferryRaft4", "ferryRaft5", "ferryRaft6", "ferryRaft7",
+    "ferryRaft8", "cocoon0", "cocoon1", "spiderWeb0", "spiderWeb1", "wreckTavern", "boatHouse0", "boatHouse1", "sternHouse0",
+    "sternHouse1", "wreckWall0", "wreckWall1", "lighthouseTavern", "mastPost", "plAnchor", "plBones", "plCargoWeb", "plCocoon",
+    "plEggs", "plFirePit", "plGlowShroom", "plMast", "plMushrooms", "plRocksP", "plRowboat", "plSkeleton", "plSkullTotem",
+    "plTorch", "plWeb", "plWebTree", "plWreckA", "plWreckB", "plBoulder", "plCargo", "plCypress", "plDeadTree", "plDriftwood",
+    "plFern", "plFlowersGhost", "plGhostTree", "plPalm", "plRocks", "plRuinArch", "plThorns", "plWreckBow", "tvChairN", "tvChairS",
+    "tvChairW", "tvCounter", "tvHearth", "tvKegs", "tvLamp", "tvNotice", "tvPost", "tvRug", "tvShelf0", "tvShelf1", "tvStool",
+    "tvTable0", "tvTable1",
+];
+
+thread_local! {
+    /// beim Aufbau gesammelte Comic-Fassungen (gehen am Ende nach `Art::comic_props`)
+    static COMIC: std::cell::RefCell<HashMap<String, PropDef>> = std::cell::RefCell::new(HashMap::new());
+}
+
 /// Requisiten, die nahtlos aneinanderstoßen (ein Umriss je Stück gäbe Fugen): ohne Pixelstil
 const TILED: [&str; 8] = ["fortWall", "highWall", "ringWall", "battlement", "fenceH", "bridge", "townWall", "deck"];
 
 fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
+    // Startgebiet: Comic/Tusche-Fassung aus dem rohen Bild (vor dem Pixelstil)
+    let comic = if pa.k == 1 && PROLOG_COMIC.contains(&pa.name.as_str()) {
+        let mut cp = PropArt::new(&pa.name, sw_art::hd::comicize(&pa.c), pa.ax * 2, pa.ay * 2).hd(2);
+        cp.shadow = pa.shadow;
+        cp.circle = pa.circle;
+        cp.boxc = pa.boxc;
+        cp.light = pa.light;
+        cp.sway = pa.sway;
+        cp.overhead = pa.overhead.map(|o| o * 2);
+        Some(cp)
+    } else {
+        None
+    };
+    let name = pa.name.clone();
+    add_prop_one(a, props, pa);
+    if let Some(cp) = comic {
+        let mut tmp = HashMap::new();
+        add_prop_one(a, &mut tmp, cp);
+        if let Some(mut d) = tmp.remove(&name) {
+            // Flammenbilder der Pixelfassung mitbenutzen
+            d.frames = props.get(&name).map(|o| o.frames.clone()).unwrap_or_default();
+            COMIC.with(|m| m.borrow_mut().insert(name, d));
+        }
+    }
+}
+
+fn add_prop_one(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
     let style = a.style;
     if TILED.iter().any(|t| pa.name.starts_with(t)) {
         a.style = false;
@@ -1485,6 +1543,8 @@ pub fn build(frame: &mut Frame) -> Art {
         frame.uploads.push(Upload { tex: Tex::AtlasNrm, layer: i as u32, x: 0, y: 0, w: PAGE as u32, h: PAGE as u32, data: pg.nrm });
     }
     let mut art = Art {
+        comic_props: COMIC.with(|m| std::mem::take(&mut *m.borrow_mut())),
+        comic: std::sync::atomic::AtomicBool::new(false),
         map,
         props,
         chars: chs,

@@ -211,7 +211,7 @@ impl Game {
 
     pub(super) fn draw_ferry(&self, art: &Art, f: &mut Frame) {
         let Some(Cut::Ferry { t }) = self.cutscene else { return };
-        let (Some(box_), Some(lid)) = (art.props.get("coffinEmpty").map(|p| &p.spr), art.map.get("x:lid")) else { return };
+        let (Some(box_), Some(lid)) = (art.prop("coffinEmpty").map(|p| &p.spr), art.map.get("x:lid")) else { return };
         let (beach, gate) = self.world.ferry_pts;
         let sea = self.ferry_sea();
         // die Augen des Kraken aus der Glutwacht öffnen sich unter dem Absetzpunkt

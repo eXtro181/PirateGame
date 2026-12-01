@@ -121,6 +121,8 @@ impl Game {
     pub fn draw(&mut self, art: &Art, f: &mut Frame, dt: f32) {
         // Licht und Stimmung der Zone
         env::apply(&self.env_cur, &mut f.g, self.opt.dark, self.opt.exposure, self.opt.fx_high);
+        // Startgebiet: Comic/Tusche-Fassungen der Requisiten zeichnen
+        art.comic.store(self.zone_key == Zone::Prolog, std::sync::atomic::Ordering::Relaxed);
         // Startinsel: um La Isla Alegre blaues Meer, nach Osten (La Isla Oscura) fast schwarz
         if self.zone_key == Zone::Prolog && self.world.prolog_sea_dark.1 > 0.0 {
             let (a, b) = self.world.prolog_sea_dark;
