@@ -72,6 +72,14 @@ Fuß = Mittellinie + halbe Dicke; `TILED`), `townGate` (zwei Türme mit roten Ze
 `deckRound` (runde Plattform, Radius `PLAT_R` 190), `deckPost` (Geländerpfosten). Maße (`WALL_*`, `GATE_W`, `DECK_*`, `PLAT_R`) teilt die Welt. Vorschau: `tools/dev/art alegre`.
 
 
+
+## wald.rs – Waldstil des Startgebiets (Video des Nutzers, 1.12.)
+
+Grob gerastert (`up2`: jedes Bildpixel 2 × 2 Weltpixel), gedämpftes Oliv-/Teal-Grün mit Herbstgold. `cluster`: unregelmäßiges Laubbüschel aus Kreisen
+mit ausgefranstem Rand, Blattzellen (2 × 2, je ein Ton), Licht oben links, dunkle Unterkante, Goldsprenkel; `crown_acc`: erst dunkle Masse (Lücken), dann Büschel.
+Requisiten (`all()`): `wOak0..2`, `wAutumn0/1`, `wDeadOak0`, `wBirch0/1`, `wDark0/1`, `wDeadPine0`, `wPalm0/1`, `wBush0..3`, `wFern0/1`, `wTuft0/1`, `wTuftDead`,
+`wFlower0..2`, `wCattail0/1`, `wLily0..2`, `wRock0..2`, `wStump0`. Boden: `ground_px` (Wiese mit großen Schattenflecken, „ʌ“-Büscheln, Blumen; Erdpfade
+mit dunklem Saum und Kieseln; Sand), `ground_px_dark` (Oscura: Voronoi-Felsplatten mit Rissen, Schlamm, Moos, totes Gras). Vorschau: `tools/dev/art wald`.
 ## pixellab.rs – PixelLab-Grafik
 
 `pixellab.rs`: **PixelLab-Grafik** (Schädelhorn, Prolog und natürlicher Bewuchs – `plSnowPine plPine plSnowBush plCharTree` (Glut-Licht)

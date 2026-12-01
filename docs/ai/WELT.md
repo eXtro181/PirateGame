@@ -92,10 +92,11 @@ flach (kein Hochland, keine Wege, kein `scatter`, keine Boden-Deko), `pl_ground`
 `pl_props` (Ruinenbogen, Feuerstelle, Schädelpfähle, Ladung, Wrackbug, Ruderboot, Bewuchs nach Terrain);
 der Boden-Bäcker holt die Farbe über `TerrainMap::art_px`.
 **Prolog** ebenso, natürlich gegliedert: `prolog_nature` (Abstandsfelder: Rand, Fluss, Wege aus `prolog_roads`; Reviere der Spinne),
-`pl_prolog_ground`: La Isla Alegre aus dem hellen Satz (`World.pla`: Kies auf Wegen und an der Küste, Moosgras im Dorf, Waldboden im Dschungel und auf den Hügeln),
-La Isla Oscura aus dem dunklen (`World.plp`: Schlamm am Strand, nackter Fels, selten Moos); Nachbarecken höchstens eine Stufe auseinander.
-`pl_prolog_props`: auf Alegre dichter Dschungel in Gruppen (Palmen an der Küste, Laubbäume landeinwärts, Weiden am Fluss, Farn und Gras darunter),
-im Dorf höchstens drei Gartenbäume; auf Oscura wenige tote Bäume, verwelktes Gras, Dornen, Geröll an Klippe und Schlund. Frei bleiben Wege, Mauer, Häuser, Reviere.
+`pl_prolog_ground` setzt nur Eckwerte; gemalt wird prozedural im Waldstil (`sw_art::wald`, `art_px`): Alegre (`World.pla`, `G_PATH/G_MEADOW/G_SHADE/G_SAND`)
+mit `ground_px`, Oscura (`World.plp`, Schlamm/Fels/Moos/totes Gras, Nachbarecken höchstens eine Stufe auseinander) mit `ground_px_dark`.
+`pl_prolog_props` (Waldstil-Requisiten `w*`): auf Alegre dichter Wald in Gruppen (Palmen an der Küste, Birken am Fluss, Eichen mit Herbstgold, dunkle Bäume,
+Herbstbäume, Büsche, Farn, Büschel, Blumen, Rohrkolben, Seerosen auf Fluss und Teich), im Dorf höchstens drei Gartenbäume;
+auf Oscura tote, aschgraue Bäume, totes Gras, dunkler Farn, Dornen, Geröll an Klippe und Schlund. Frei bleiben Wege, Mauer, Häuser, Reviere.
 Gestaltet in `world/prolog.rs` (siehe unten).
 
 ## world/prolog.rs – Dorf und Inseln

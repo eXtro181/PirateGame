@@ -4035,7 +4035,19 @@ impl TerrainMap for World {
         if !inb(tx, ty) || self.ground[idx(tx, ty)] == Mat::Plank {
             return None;
         }
-        for p in [self.pl.as_ref(), self.plp.as_ref(), self.pla.as_ref()].into_iter().flatten() {
+        // La Isla Alegre: Waldstil nach dem Video des Nutzers (prozedural aus den Eckwerten)
+        if let Some(p) = self.pla.as_ref() {
+            if p.corners(tx, ty).is_some() {
+                return sw_art::wald::ground_px(px, py, &|x, y| p.corners(x, y));
+            }
+        }
+        // La Isla Oscura: derselbe Malstil, dunkel (Schlamm, Fels, Moos, totes Gras)
+        if let Some(p) = self.plp.as_ref() {
+            if p.corners(tx, ty).is_some() {
+                return sw_art::wald::ground_px_dark(px, py, &|x, y| p.corners(x, y));
+            }
+        }
+        if let Some(p) = self.pl.as_ref() {
             if let Some(c) = p.corners(tx, ty) {
                 return Some(sw_art::pixellab::ground().texel(p.base, c, px, py));
             }

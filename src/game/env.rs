@@ -299,23 +299,23 @@ pub fn env(zone: &str, sailing_open_sea: bool) -> Env {
         // kaum Nebel, blaugrünes Wasser im Bach; das Dorf der Ertrunkenen ahnt nichts
         "prolog_dorf" => Env {
             rays: 1.0,
-            ambient: l(0xC8D2DC, 1.8),
+            ambient: l(0xC8D2DC, 1.6),
             sky: 0.85,
             sun: l(0xFFE6BC, 1.9),
             sun_dir: n3([-0.5, -0.35, 0.8]),
             shadow: 0.5,
             fog: l(0xA8BCC8, 1.0),
             fog_k: 0.02,
-            lift: [0.05, 0.05, 0.055],
-            gain: [1.18, 1.15, 1.08],
-            sat: 1.08,
+            lift: [0.04, 0.045, 0.05],
+            gain: [1.1, 1.08, 1.02],
+            sat: 1.05,
             bloom: 0.7,
             vignette: 0.6,
-            // ein klares, blaues Meer um die Dorfinsel (nach Süden schwärzt `sea_dark` es ein)
-            // dunkler als anderswo: das helle Morgenlicht (Umgebung ×1,8) hebt es auf ein klares Blau
-            water_a: l(0x163E66, 1.0),
-            water_b: l(0x081E3C, 1.0),
-            water_c: l(0xD4E6EE, 1.0),
+            // klares, türkisblaues Wasser wie der Teich im Vorbild des Nutzers (nach Osten schwärzt
+            // `sea_dark` es ein); dunkler gewählt: das helle Morgenlicht (Umgebung ×1,8) hebt es an
+            water_a: l(0x1C5A6C, 1.0),
+            water_b: l(0x0A2A40, 1.0),
+            water_c: l(0xC8E6E6, 1.0),
             // Laternen brennen am Tag nur schwach
             light_k: 0.4,
             tone_lo: [0.98, 1.0, 1.03],

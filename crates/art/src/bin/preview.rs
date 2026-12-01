@@ -704,6 +704,23 @@ fn main() {
             }
             save_lit(&bg, &format!("{out}/alegre.png"), 1);
         }
+        "wald" => {
+            // Waldstil nach dem Video des Nutzers (1.12.)
+            let mut bg = bake_chunk(&Flat(Biome::Coast, Mat::Grass), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);
+            let all = sw_art::wald::all();
+            let (mut x, mut y, mut row_h) = (20, 20, 0);
+            for pa in &all {
+                if x + pa.c.w > 1270 {
+                    x = 20;
+                    y += row_h + 10;
+                    row_h = 0;
+                }
+                bg.place(&pa.c, x + pa.ax, y + pa.ay, pa.ax, pa.ay);
+                x += pa.c.w + 6;
+                row_h = row_h.max(pa.c.h);
+            }
+            save_lit(&bg, &format!("{out}/wald.png"), 1);
+        }
         "fort" => {
             use sw_art::structures::*;
             let mut bg = bake_chunk(&Flat(Biome::Fire, Mat::Cobble), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);
