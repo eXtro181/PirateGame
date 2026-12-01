@@ -688,7 +688,7 @@ impl Art {
     pub fn spr(&self, name: &str) -> Spr {
         self.map.get(name).copied().unwrap_or_else(|| {
             warn!("Sprite fehlt: {name}");
-            Spr { page: 0, x: 0, y: 0, w: 1, h: 1, ax: 0, ay: 0 }
+            Spr { page: 0, x: 0, y: 0, w: 1, h: 1, ax: 0, ay: 0, k: 1 }
         })
     }
     pub fn has(&self, name: &str) -> bool {
@@ -757,11 +757,17 @@ fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
     if TILED.iter().any(|t| pa.name.starts_with(t)) {
         a.style = false;
     }
+    if pa.k > 1 {
+        a.style = false;
+        a.k = pa.k;
+    }
     let spr = a.add_trim(&format!("p:{}", pa.name), &pa.c, pa.ax, pa.ay);
+    a.k = 1;
     // Flammenbilder bleiben weich (sie leuchten)
     a.style = false;
-    // Kronenzeile relativ zum beschnittenen Bild
-    let trim_top = pa.ay - spr.ay as i32;
+    // Kronenzeile relativ zum beschnittenen Bild (in Weltpixeln)
+    let kk = pa.k.max(1);
+    let trim_top = (pa.ay as f32 / kk as f32).round() as i32 - spr.ay as i32;
     let frames = pa
         .frames
         .iter()
@@ -772,7 +778,8 @@ fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
         })
         .collect();
     a.style = style;
-    let big = if pa.boxc.0 > 0.0 && pa.c.h > 120 { Some((pa.c.w as f32, pa.c.h as f32 * 0.8)) } else { None };
+    let (cw, ch) = (pa.c.w / kk, pa.c.h / kk);
+    let big = if pa.boxc.0 > 0.0 && ch > 120 { Some((cw as f32, ch as f32 * 0.8)) } else { None };
     props.insert(
         pa.name.clone(),
         PropDef {
@@ -783,7 +790,7 @@ fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
             boxc: pa.boxc,
             light: pa.light,
             sway: pa.sway,
-            overhead: pa.overhead.map(|o| o - trim_top),
+            overhead: pa.overhead.map(|o| (o as f32 / kk as f32).round() as i32 - trim_top),
             big,
         },
     );

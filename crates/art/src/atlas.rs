@@ -14,6 +14,15 @@ pub struct Spr {
     /// Ankerpunkt (Fuß) relativ zur linken oberen Ecke
     pub ax: i16,
     pub ay: i16,
+    /// Texel je Weltpixel (0/1 = Pixelgrafik, 2 = HD: doppelt so fein gespeichert, weich gefiltert);
+    /// w, h, ax, ay bleiben in Weltpixeln, das Texelrechteck ist w·k × h·k groß
+    pub k: u8,
+}
+impl Spr {
+    /// Texeldichte (mindestens 1)
+    pub fn tk(&self) -> f32 {
+        self.k.max(1) as f32
+    }
 }
 
 pub struct Page {
@@ -53,6 +62,9 @@ pub struct Atlas {
     /// Bilder beim Einfügen in den Pixelstil umsetzen (`pixstyle`): Welt-Grafik ja, Oberfläche,
     /// Schrift und fertige PixelLab-Bilder nein
     pub style: bool,
+    /// Texeldichte der nächsten Bilder (1 = Pixelgrafik; 2 = HD, Bild liegt doppelt so fein vor,
+    /// Anker in Bildtexeln; ohne Pixelstil)
+    pub k: i32,
 }
 
 impl Default for Atlas {
@@ -63,7 +75,7 @@ impl Default for Atlas {
 
 impl Atlas {
     pub fn new() -> Self {
-        let mut a = Atlas { pages: vec![Page::new()], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: PAGE, page_h: PAGE, style: false };
+        let mut a = Atlas { pages: vec![Page::new()], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: PAGE, page_h: PAGE, style: false, k: 1 };
         // weißes Texel für Flächen
         for j in 0..2 {
             for i in 0..2 {
@@ -75,14 +87,14 @@ impl Atlas {
     }
     /// Arbeitsatlas in genau passender Streifengröße `(w, h)` – spart bis zu 33 MB pro Umbau.
     pub fn with_size(w: i32, h: i32) -> Self {
-        Atlas { pages: vec![Page::with_size(w, h)], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: w, page_h: h, style: false }
+        Atlas { pages: vec![Page::with_size(w, h)], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: w, page_h: h, style: false, k: 1 }
     }
     pub fn get(&self, name: &str) -> Spr {
         match self.map.get(name) {
             Some(s) => *s,
             None => {
                 eprintln!("Sprite fehlt: {name}");
-                Spr { page: 0, x: 0, y: 0, w: 1, h: 1, ax: 0, ay: 0 }
+                Spr { page: 0, x: 0, y: 0, w: 1, h: 1, ax: 0, ay: 0, k: 1 }
             }
         }
     }
@@ -121,6 +133,9 @@ impl Atlas {
     }
     /// Sprite einfügen; (ax, ay) = Fußpunkt.
     pub fn add(&mut self, name: &str, c: &Canvas, ax: i32, ay: i32) -> Spr {
+        if self.k > 1 {
+            return self.add_hd(name, c, ax, ay);
+        }
         if self.style {
             // Pixelstil: Umriss rundherum, Fußpunkt rückt um (1, 1)
             let sc = crate::pixstyle::pixel_style(c);
@@ -147,7 +162,36 @@ impl Atlas {
                 pg.nrm[o..o + 4].copy_from_slice(&nn);
             }
         }
-        let s = Spr { page: pi as u16, x: px as u16, y: py as u16, w: c.w as u16, h: c.h as u16, ax: ax as i16, ay: ay as i16 };
+        let s = Spr { page: pi as u16, x: px as u16, y: py as u16, w: c.w as u16, h: c.h as u16, ax: ax as i16, ay: ay as i16, k: 1 };
+        self.map.insert(name.to_string(), s);
+        s
+    }
+    /// HD-Bild (Texeldichte `self.k`): Platz für ein Vielfaches von k, Höhen in Weltpixel umgerechnet,
+    /// Anker (in Bildtexeln) auf Weltpixel gerundet
+    fn add_hd(&mut self, name: &str, c: &Canvas, ax: i32, ay: i32) -> Spr {
+        let k = self.k;
+        let (w, h) = ((c.w + k - 1) / k, (c.h + k - 1) / k);
+        assert!(w * k <= self.lim && h * k <= self.page_h, "zu groß: {name}");
+        let (pi, px, py) = self.place(w * k, h * k);
+        let nk = self.nk;
+        let pg = &mut self.pages[pi];
+        let pw = pg.w;
+        pg.dirty = true;
+        for y in 0..c.h {
+            for x in 0..c.w {
+                let i = c.idx(x, y);
+                if c.col[i][3] == 0 {
+                    continue;
+                }
+                let o = (((py + y) * pw + px + x) * 4) as usize;
+                let (cc, mut nn) = encode_px(c, x, y, nk, Some(ay));
+                nn[2] = (nn[2] as f32 / k as f32).round() as u8;
+                pg.col[o..o + 4].copy_from_slice(&cc);
+                pg.nrm[o..o + 4].copy_from_slice(&nn);
+            }
+        }
+        let r = |v: i32| (v as f32 / k as f32).round() as i16;
+        let s = Spr { page: pi as u16, x: px as u16, y: py as u16, w: w as u16, h: h as u16, ax: r(ax), ay: r(ay), k: k as u8 };
         self.map.insert(name.to_string(), s);
         s
     }
@@ -155,6 +199,9 @@ impl Atlas {
     pub fn add_trim(&mut self, name: &str, c: &Canvas, ax: i32, ay: i32) -> Spr {
         match c.bounds() {
             Some((x0, y0, x1, y1)) => {
+                // HD: Beschnitt auf das Texelraster k ausrichten (Anker bleibt ganzzahlig in Weltpixeln)
+                let k = self.k.max(1);
+                let (x0, y0) = (x0 - x0.rem_euclid(k), y0 - y0.rem_euclid(k));
                 let cc = c.crop(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
                 // (der Fußpunkt steht schon richtig im Eintrag, im Pixelstil um (1, 1) verschoben)
                 self.add(name, &cc, ax - x0, ay - y0)

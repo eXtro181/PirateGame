@@ -161,10 +161,13 @@ pub struct Rig {
     clip: (f32, f32),
     /// Wasserlinie: alles darunter wird nicht gezeichnet
     pub water: Option<f32>,
+    /// HD-Überabtastung (Feinpixel je Weltpixel, 0/1 = aus): Muster, Verschattung und Punkte
+    /// bleiben in Weltmaßen, die feine Kontur entfällt (`render_oblique_hd`)
+    hd: f32,
 }
 impl Default for Rig {
     fn default() -> Self {
-        Rig { mats: vec![], prims: vec![], dots: vec![], group: 0, clip: (f32::MIN, f32::MAX), water: None }
+        Rig { mats: vec![], prims: vec![], dots: vec![], group: 0, clip: (f32::MIN, f32::MAX), water: None, hd: 0.0 }
     }
 }
 
@@ -423,10 +426,32 @@ pub fn dir_yaw(dir: &str) -> f32 {
     }
 }
 
-fn pat_off(p: Pat, q: V3) -> f32 {
+/// Zufallswert je Gitterzelle; in HD (`sm`) weich zwischen den Zellen gemischt (Wertrauschen), damit
+/// Maserung und Fell keine Blöcke im feinen Raster bilden
+#[inline]
+fn hq(x: f32, y: f32, s: i32, sm: bool) -> f32 {
+    if !sm {
+        return h01(x as i32, y as i32, s);
+    }
+    let (x0, y0) = (x.floor(), y.floor());
+    let (fx, fy) = (x - x0, y - y0);
+    let (ix, iy) = (x0 as i32, y0 as i32);
+    let (sx, sy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+    let a = h01(ix, iy, s) + (h01(ix + 1, iy, s) - h01(ix, iy, s)) * sx;
+    let b = h01(ix, iy + 1, s) + (h01(ix + 1, iy + 1, s) - h01(ix, iy + 1, s)) * sx;
+    a + (b - a) * sy
+}
+
+fn pat_off(p: Pat, q: V3, sm: bool) -> f32 {
     match p {
         Pat::Plain => 0.0,
-        Pat::Grain => (h01((q[0] * 1.3) as i32, (q[2] * 1.3 + q[1]) as i32, 7) - 0.5) * 0.7,
+        Pat::Grain => {
+            if sm {
+                (hq(q[0] * 0.9, (q[2] + q[1]) * 2.6, 7, true) - 0.5) * 0.6 + (hq(q[0] * 2.4, (q[2] + q[1]) * 4.0, 8, true) - 0.5) * 0.3
+            } else {
+                (h01((q[0] * 1.3) as i32, (q[2] * 1.3 + q[1]) as i32, 7) - 0.5) * 0.7
+            }
+        }
         Pat::Scales(s) => {
             let row = (q[2] / s).floor();
             let u = q[0] / s + if (row as i32) % 2 == 0 { 0.0 } else { 0.5 } + q[1] / s * 0.5;
@@ -461,7 +486,7 @@ fn pat_off(p: Pat, q: V3) -> f32 {
         Pat::Planks(s) => {
             let f = q[2] / s;
             let fr = f - f.floor();
-            let grain = (h01((q[0] * 0.35) as i32, f.floor() as i32 * 31 + (q[1] * 0.2) as i32, 3) - 0.5) * 0.6;
+            let grain = (hq(q[0] * 0.35, f.floor() * 31.0 + q[1] * 0.2, 3, sm) - 0.5) * 0.6;
             if fr < 0.14 {
                 -1.4
             } else {
@@ -485,11 +510,11 @@ fn pat_off(p: Pat, q: V3) -> f32 {
         Pat::Deck(s) => {
             let f = q[0] / s;
             let fr = f - f.floor();
-            let seam = ((q[1] / (s * 9.0) + f.floor() * 0.37).fract() < 0.03) as i32 as f32;
+            let seam = ((q[1] / (s * 9.0) + f.floor() * 0.37).rem_euclid(1.0) < 0.03) as i32 as f32;
             if fr < 0.16 {
                 -1.2
             } else {
-                (h01(f.floor() as i32, (q[1] * 0.2) as i32, 9) - 0.5) * 0.5 - seam
+                (hq(f.floor(), q[1] * 0.2, 9, sm) - 0.5) * 0.5 + if sm { (hq(q[0] * 3.0, q[1] * 0.9, 10, true) - 0.5) * 0.25 } else { 0.0 } - seam
             }
         }
         Pat::Rivets(s) => {
@@ -502,7 +527,7 @@ fn pat_off(p: Pat, q: V3) -> f32 {
             }
         }
         Pat::Fur(s) => {
-            let k = h01((q[0] * 1.1) as i32, (q[2] / s * 2.0 + q[1] * 0.3) as i32, 5);
+            let k = hq(q[0] * 1.1, q[2] / s * 2.0 + q[1] * 0.3, 5, sm);
             (k - 0.5) * 1.2
         }
     }
@@ -530,6 +555,21 @@ pub fn render_yaw(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32) -> Canvas {
 /// Requisiten, die zum Kachelraster passen müssen.
 pub fn render_oblique(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32) -> Canvas {
     render_full(rig, yaw, w, h, foot, true)
+}
+
+/// Wie `render_oblique`, aber in HD: mit `ss` Feinpixeln je Weltpixel gerendert (Formen vergrößert,
+/// Muster und Verschattung in Weltmaßen), ohne Pixelkontur. Ergebnis im Feinraster (`ss`-fach groß),
+/// danach mit `hd::finish` auf die Texeldichte des Atlas verkleinern.
+pub fn render_oblique_hd(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ss: i32) -> Canvas {
+    let mut r = rig.clone();
+    let k = ss as f32;
+    r.scale(k);
+    for d in r.dots.iter_mut() {
+        d.size = ((d.size as f32) * k).round().max(1.0) as _;
+    }
+    r.water = rig.water.map(|wl| wl * k);
+    r.hd = k;
+    render_full(&r, yaw, w * ss, h * ss, foot * ss, true)
 }
 
 fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) -> Canvas {
@@ -605,7 +645,9 @@ fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) ->
                                 let qc = (l0[0] / rx).powi(2) + (l0[1] / ry).powi(2) - 1.0;
                                 let disc = qb * qb - qa * qc;
                                 if disc >= 0.0 {
-                                    let t = (-qb + disc.sqrt()) / qa;
+                                    // stabile Form (große Radien im HD-Raster: keine Auslöschung)
+                                    let sq = disc.sqrt();
+                                    let t = if qb <= 0.0 { (-qb + sq) / qa } else { qc / (-qb - sq) };
                                     let lh = [l0[0] + lb[0] * t, l0[1] + lb[1] * t, l0[2] + lb[2] * t];
                                     if lh[2] >= 0.0 && lh[2] <= hh {
                                         let nl = norm([lh[0] / (rx * rx), lh[1] / (ry * ry), 0.0]);
@@ -663,7 +705,8 @@ fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) ->
                             if disc < 0.0 {
                                 None
                             } else {
-                                let t = (-b2 + disc.sqrt()) / a2;
+                                let sq = disc.sqrt();
+                                let t = if b2 <= 0.0 { (-b2 + sq) / a2 } else { c2 / (-b2 - sq) };
                                 let qh = [q0[0] + qb[0] * t, q0[1] + qb[1] * t, q0[2] + qb[2] * t];
                                 let nl = [qh[0] / r[0], qh[1] / r[1], qh[2] / r[2]];
                                 let n = norm(add(add(mulv(aw[0], nl[0]), mulv(aw[1], nl[1])), mulv(aw[2], nl[2])));
@@ -722,6 +765,7 @@ fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) ->
     }
 
     // ---------------- Schattieren
+    let hk = rig.hd.max(1.0);
     let mut cv = Canvas::new(w, h);
     let mut dmin = f32::MAX;
     for hh in buf.iter().flatten() {
@@ -739,18 +783,18 @@ fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) ->
             let bounce = ns[1].max(0.0) * 0.08 * (1.0 - l.max(0.0));
             let rim = (1.0 - ns[2].max(0.0)).powi(2) * (0.07 + (-ns[0] - ns[1]).max(0.0) * 0.10);
             let nn = (m.pal.len() as f32 - 1.0).max(1.0);
-            let mut vv = (wrap * 0.82 + 0.08 + bounce + rim + m.bias) * nn + pat_off(m.pat, hh.q) * 0.85 + (bayer(x, y) - 0.5) * 0.06;
+            let mut vv = (wrap * 0.82 + 0.08 + bounce + rim + m.bias) * nn + pat_off(m.pat, mulv(hh.q, 1.0 / hk), hk > 1.0) * 0.85 + (bayer(x, y) - 0.5) * 0.06;
             // Höhlenschatten: nähere Teile ringsum verschatten Ansätze, Spalten und Kehlen
             let mut occ = 0.0;
             for (dx, dy) in [(2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, 2), (2, -2), (-2, -2), (3, 0), (-3, 0), (0, 3), (0, -3)] {
-                let (xx, yy) = (x + dx, y + dy);
+                let (xx, yy) = (x + (dx as f32 * hk) as i32, y + (dy as f32 * hk) as i32);
                 if xx < 0 || yy < 0 || xx >= w || yy >= h {
                     continue;
                 }
                 if let Some(o) = &buf[(yy * w + xx) as usize] {
                     let dd = o.d - hh.d;
-                    if dd > 1.5 {
-                        occ += (dd / 6.0).min(1.0);
+                    if dd > 1.5 * hk {
+                        occ += (dd / (6.0 * hk)).min(1.0);
                     }
                 }
             }
@@ -773,7 +817,7 @@ fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) ->
                     }
                     if let Some(o) = &buf[(yy * w + xx) as usize] {
                         let other_part = o.g != hh.g || o.m != hh.m;
-                        if (other_part && o.d > hh.d + 1.2) || o.d > hh.d + 5.0 {
+                        if (other_part && o.d > hh.d + 1.2 * hk) || o.d > hh.d + 5.0 * hk {
                             vv -= 1.35;
                             break;
                         }
@@ -826,7 +870,9 @@ fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) ->
     }
     cv.cur_up = 255;
     cv.cur_spec = 0;
-    cv.outline(true, 0.72);
+    if rig.hd <= 1.0 {
+        cv.outline(true, 0.72);
+    }
     cv.fill_ev();
     cv
 }

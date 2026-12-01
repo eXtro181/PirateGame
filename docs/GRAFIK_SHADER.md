@@ -206,18 +206,17 @@ fn water_x(p_in: vec2<f32>, shore_in: f32, depth_in: f32) -> GOut {
     // Fluss und Teich der Startinsel (Maske grün ≈ 0,31): ruhiges, gemaltes Wasser wie im Vorbild –
     // dunkler Uferrand, heller türkiser Saum, Teal, dunkle Spiegelungen, wenige Kräuselstriche
     if (m.g > 0.15 && m.g < 0.5) {
-        let q = floor(p_in * 0.5) * 2.0 + 1.0;
-        let refl = noise_at(q * 0.016 + vec2<f32>(t * 0.015, 0.0)).r;
-        let rip = noise_at(vec2<f32>(floor(q.x / 6.0) * 0.37 + t * 0.35, q.y * 0.11)).g;
+        // HD (1.12.): weiche Verläufe statt Pixelstufen
+        let refl = noise_at(p_in * 0.016 + vec2<f32>(t * 0.015, 0.0)).r;
+        let rip = noise_at(vec2<f32>(p_in.x * 0.06 + t * 0.35, p_in.y * 0.11)).g;
         let shallow = G.water_a.rgb * 2.05;
         let mid = G.water_a.rgb * 1.45;
         let deep = G.water_a.rgb * 0.95 + G.water_b.rgb * 0.45;
-        var pc = deep;
-        if (shore < 0.42) { pc = mid; }
-        if (shore < 0.19) { pc = shallow; }
-        if (refl < 0.38 && shore > 0.16) { pc = pc * 0.74; }
-        if (shore < 0.05) { pc = G.water_b.rgb * 0.55 + vec3<f32>(0.03, 0.025, 0.0); }
-        if (rip > 0.93 && shore > 0.1) { pc = pc + vec3<f32>(0.06, 0.1, 0.1); }
+        var pc = mix(shallow, mid, smoothstep(0.13, 0.25, shore));
+        pc = mix(pc, deep, smoothstep(0.34, 0.5, shore));
+        pc = pc * (1.0 - 0.26 * (1.0 - smoothstep(0.3, 0.46, refl)) * smoothstep(0.12, 0.2, shore));
+        pc = mix(G.water_b.rgb * 0.55 + vec3<f32>(0.03, 0.025, 0.0), pc, smoothstep(0.02, 0.07, shore));
+        pc = pc + vec3<f32>(0.06, 0.1, 0.1) * smoothstep(0.9, 0.97, rip) * smoothstep(0.08, 0.14, shore);
         o.alb = vec4<f32>(pc, 1.0);
         o.nrm = vec4<f32>(0.5, 0.5, 0.0, 0.25);
         o.emi = vec4<f32>(0.0, 0.0, 0.0, 0.0);
@@ -415,6 +414,62 @@ fn sample_nrm(uv: vec2<f32>, layer: u32, chunk: bool) -> vec4<f32> {
     return vec4<f32>(n, c.b, c.a);
 }
 
+// HD-Sprites (Flag 16, 2 Texel je Weltpixel): eigene bilineare Mischung (WebGL erlaubt nur einen
+// Sampler je Textur). Deckung weich aus den vier Nachbartexeln; Farbe, Normale und Höhe nur aus den
+// deckenden, so bleibt der Rand sauber und ohne Pixeltreppen.
+struct HdTex {
+    c: vec4<f32>,
+    n: vec4<f32>,
+}
+fn smooth_tex(uv: vec2<f32>, layer: u32) -> HdTex {
+    let dim = vec2<f32>(textureDimensions(t_acol).xy);
+    let px = uv * dim - 0.5;
+    let fr = fract(px);
+    let b = (floor(px) + 0.5) / dim;
+    let d = 1.0 / dim;
+    let l = i32(layer);
+    let b10 = b + vec2<f32>(d.x, 0.0);
+    let b01 = b + vec2<f32>(0.0, d.y);
+    let b11 = b + d;
+    let c00 = textureSampleLevel(t_acol, s_near, b, l, 0.0);
+    let c10 = textureSampleLevel(t_acol, s_near, b10, l, 0.0);
+    let c01 = textureSampleLevel(t_acol, s_near, b01, l, 0.0);
+    let c11 = textureSampleLevel(t_acol, s_near, b11, l, 0.0);
+    let w = vec4<f32>((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y);
+    let wo = w * step(vec4<f32>(0.45), vec4<f32>(c00.a, c10.a, c01.a, c11.a));
+    let cov = wo.x + wo.y + wo.z + wo.w;
+    var o: HdTex;
+    if (cov < 0.5) {
+        o.c = vec4<f32>(0.0);
+        o.n = vec4<f32>(0.5, 0.5, 0.0, 0.0);
+        return o;
+    }
+    o.c = (c00 * wo.x + c10 * wo.y + c01 * wo.z + c11 * wo.w) / cov;
+    o.n = (textureSampleLevel(t_anrm, s_near, b, l, 0.0) * wo.x + textureSampleLevel(t_anrm, s_near, b10, l, 0.0) * wo.y
+        + textureSampleLevel(t_anrm, s_near, b01, l, 0.0) * wo.z + textureSampleLevel(t_anrm, s_near, b11, l, 0.0) * wo.w) / cov;
+    return o;
+}
+// Weicher Boden (Startgebiet, Flag 16 am Chunk): Farbe bilinear, solange alle vier Texel Boden sind
+// (Wasser und Abgrund tragen ihre Art in der Normalen-Textur und bleiben pixelgenau)
+fn smooth_chunk(uv: vec2<f32>, layer: u32) -> vec4<f32> {
+    let dim = vec2<f32>(textureDimensions(t_ccol).xy);
+    let px = uv * dim - 0.5;
+    let fr = fract(px);
+    let lo = 0.5 / dim;
+    let hi = 1.0 - lo;
+    let b = clamp((floor(px) + 0.5) / dim, lo, hi);
+    let b1 = clamp(b + 1.0 / dim, lo, hi);
+    let l = i32(layer);
+    let c00 = textureSampleLevel(t_ccol, s_near, b, l, 0.0);
+    let c10 = textureSampleLevel(t_ccol, s_near, vec2<f32>(b1.x, b.y), l, 0.0);
+    let c01 = textureSampleLevel(t_ccol, s_near, vec2<f32>(b.x, b1.y), l, 0.0);
+    let c11 = textureSampleLevel(t_ccol, s_near, b1, l, 0.0);
+    if (min(min(c00.a, c10.a), min(c01.a, c11.a)) < 0.45) {
+        return textureSampleLevel(t_ccol, s_near, uv, l, 0.0);
+    }
+    return mix(mix(c00, c10, fr.x), mix(c01, c11, fr.x), fr.y);
+}
+
 @fragment
 fn fs_gbuf(v: VOut) -> GOut {
     var o: GOut;
@@ -459,7 +514,18 @@ fn fs_gbuf(v: VOut) -> GOut {
         uv.x -= wob / 2048.0;
         if (uv.x < v.prm.x || uv.x > v.prm.y) { discard; }
     }
-    var c = sample_sprite(uv, v.ext.x, chunk);
+    let hd = (flags & 16u) != 0u;
+    var c: vec4<f32>;
+    var hn = vec4<f32>(0.5, 0.5, 0.0, 0.0);
+    if (hd && !chunk) {
+        let hs = smooth_tex(uv, v.ext.x);
+        c = hs.c;
+        hn = hs.n;
+    } else if (hd) {
+        c = smooth_chunk(uv, v.ext.x);
+    } else {
+        c = sample_sprite(uv, v.ext.x, chunk);
+    }
     if (chunk && c.a < 0.45) {
         // Wasser und Abgrund im Boden-Chunk: Art und Uferabstand stehen in der Normalen-Textur
         let wn = nrm_texel(uv, v.ext.x, true);
@@ -488,7 +554,10 @@ fn fs_gbuf(v: VOut) -> GOut {
         }
         discard;
     }
-    var n = sample_nrm(uv, v.ext.x, chunk);
+    var n = hn;
+    if (!hd || chunk) {
+        n = sample_nrm(uv, v.ext.x, chunk);
+    }
     if (G.hd3.x > 0.5) {
         if (chunk) {
             // FullHD: feine Bodenstruktur (Körnung, kleine Unebenheiten) in der Normale, ortsfest in der Welt

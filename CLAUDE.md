@@ -4,7 +4,8 @@ Kurzfassung für jede Sitzung (Stand 14.11.2026). Alles Weitere steht in `docs/a
 nie auf Verdacht ganze Dateien lesen. Diese Datei wird in jeder Sitzung ganz geladen: kurz halten (unter 12 000 Zeichen).
 
 ## Projekt
-- Soulslike-Piratenspiel im Browser, HD-Pixelart im HD-2D-Look. **Rust/Bevy 0.16**, eigener wgpu-Renderer (WebGL2/wasm).
+- Soulslike-Piratenspiel im Browser, HD-Pixelart im HD-2D-Look; das Startgebiet seit 1.12. in HD-Grafik ohne Pixelraster (Nutzerwunsch).
+  **Rust/Bevy 0.16**, eigener wgpu-Renderer (WebGL2/wasm).
 - Paket heißt weiter `schwarzwasser` (alter Name, Wasm-Dateien `schwarzwasser*`).
 - Alle Grafik, Musik und Klänge entstehen beim Start aus Code (`crates/art`, `src/synth.rs`). Ausnahmen: PixelLab-PNGs in `crates/art/assets/pixellab/`,
   Hauptmenü-Video `public/menu.webm`/`.mp4`, -Lied `public/menu-lied.mp3` und Filmsequenz `public/intro.mp4` (Nutzerwunsch).
@@ -68,7 +69,7 @@ nie auf Verdacht ganze Dateien lesen. Diese Datei wird in jeder Sitzung ganz gel
 | Ideenvorrat (Grafik, Animation, Mechanik, Geschichte) | `Fable52.md` im Wurzelordner | |
 
 ## Harte Fallstricke
-- **Atlas**: 6,70 von 7 Seiten belegt, wächst bei Bedarf (laut Nutzer kein Grenzproblem) – nach großen neuen Teilen `smoke` prüfen.
+- **Atlas**: 7,61 von 8 Seiten belegt, wächst bei Bedarf (laut Nutzer kein Grenzproblem) – nach großen neuen Teilen `smoke` prüfen.
 - **Texturfelder nie mit einer durch 6 teilbaren Ebenenzahl** (WebGL hält sie für Würfel-Felder: Sprites fehlen, Boden schwarz).
 - **Boss-Bereich** fasst nur eine Atlasseite: Holländer (`build_malakor`) und Meeresspinne (`build_seabed`) nie zusammen laden
   („Bereich zu klein“ = Sprites unsichtbar). Die Streifen `PLAYER_STRIP` + `SHIP_STRIP` + `BOSS_STRIP` müssen zusammen genau eine Seite ergeben.

@@ -1,12 +1,11 @@
-//! Waldstil nach dem Video des Nutzers (1.12.): sattes, malerisches Pixel-Grün in grober Rasterung
-//! (jedes Bildpixel wird 2 × 2 Weltpixel groß, wie im Vorbild). Bäume mit Kronen aus vielen
-//! Büscheln (Licht oben links, dunkle Unterseite, Herbstgold dazwischen), Birken mit weißem
-//! Stamm, dunkle Bäume, Palmen, runde Büsche, Farne, Grasbüschel, Blumen, Rohrkolben, Seerosen,
-//! bemooste Steine, Baumstümpfe. Dunkle Varianten (`dark = true`) für La Isla Oscura.
+//! Waldstil des Startgebiets in HD (1.12.): sattes, malerisches Grün nach dem Video des Nutzers,
+//! im Feinraster (4 Punkte je Weltpixel) gemalt und mit 2 Texeln je Weltpixel gespeichert (keine Pixelgrafik).
+//! Bäume mit Kronen aus vielen Büscheln einzelner Blätter (Licht oben links, dunkle Unterseite,
+//! Herbstgold dazwischen), Birken, dunkle Bäume, Palmen, Büsche, Farne, Gras, Blumen, Rohrkolben,
+//! Seerosen, bemooste Steine, Baumstümpfe. Dunkle Varianten (`dark = true`) für La Isla Oscura.
 
-use crate::canvas::Canvas;
+use crate::canvas::{Canvas, LIGHT};
 use crate::color::*;
-use crate::flora::roots;
 use crate::noise::*;
 use crate::props::PropArt;
 
@@ -46,69 +45,287 @@ pub fn stone() -> Vec<Rgba> {
     pal(&[0x1E2224, 0x2C3234, 0x3C4244, 0x4E5454, 0x646A66, 0x7E8278])
 }
 
-/// Grobe Rasterung: jedes Pixel wird zu 2 × 2 (Relief und Höhe mit)
-pub fn up2(c: &Canvas) -> Canvas {
-    let mut o = Canvas::new(c.w * 2, c.h * 2);
-    o.standing = c.standing;
-    for y in 0..c.h {
-        for x in 0..c.w {
-            let i = c.idx(x, y);
-            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                let j = o.idx(x * 2 + dx, y * 2 + dy);
-                o.col[j] = c.col[i];
-                o.rel[j] = c.rel[i] * 2.0;
-                o.emi[j] = c.emi[i];
-                o.up[j] = c.up[i];
-                o.ev[j] = if c.ev[i] < 0.0 { -1.0 } else { c.ev[i] * 2.0 };
+// ---------------------------------------------------------------- HD-Malen
+// Alle Maße unten in Malereinheiten (1 Einheit = 2 Weltpixel). Gemalt wird in einem Feinraster mit
+// `S` Punkten je Einheit (vierfach je Weltpixel), danach auf 2 Texel je Weltpixel verkleinert.
+
+/// Feinpunkte je Malereinheit
+const S: f32 = 8.0;
+const SI: i32 = 8;
+/// Verkleinerung des Feinrasters auf die Texeldichte des Atlas
+const DOWN: i32 = 2;
+/// Texel je Malereinheit im Atlas
+const TU: f32 = (SI / DOWN) as f32;
+/// Blattgröße im Laub (Breite, Höhe; Einheiten)
+const LW: f32 = 1.6;
+const LH: f32 = 1.1;
+
+/// Feine Malfläche für `w` × `h` Einheiten
+fn hd_canvas(w: i32, h: i32) -> Canvas {
+    Canvas::new(w * SI, h * SI)
+}
+/// Feinpixel → Einheiten (Pixelmitte)
+#[inline]
+fn fu(x: i32, y: i32) -> (f32, f32) {
+    ((x as f32 + 0.5) / S, (y as f32 + 0.5) / S)
+}
+
+/// Fertige Requisite: verkleinern, dünne Kontur, Anker (Einheiten) in Texel
+fn art(name: &str, c: Canvas, ax: f32, ay: f32) -> PropArt {
+    let o = crate::hd::finish(&c, DOWN, 0.8);
+    PropArt::new(name, o, (ax * TU).round() as i32, (ay * TU).round() as i32).hd(crate::hd::K)
+}
+
+/// Gerader, sich verjüngender Strich von a nach b (Breiten w0 → w1), Ton aus der Rampe von v0 nach v1,
+/// quer leicht gewölbt (Licht von links oben)
+#[allow(clippy::too_many_arguments)]
+fn seg(c: &mut Canvas, a: (f32, f32), b: (f32, f32), w0: f32, w1: f32, p: &[Rgba], v0: f32, v1: f32, rel: f32) {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let l2 = (dx * dx + dy * dy).max(1e-4);
+    let ln = l2.sqrt();
+    let (nx, ny) = (-dy / ln, dx / ln);
+    let r = w0.max(w1) * 0.5 + 0.1;
+    let x0 = ((a.0.min(b.0) - r) * S).floor() as i32;
+    let x1 = ((a.0.max(b.0) + r) * S).ceil() as i32;
+    let y0 = ((a.1.min(b.1) - r) * S).floor() as i32;
+    let y1 = ((a.1.max(b.1) + r) * S).ceil() as i32;
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let (fx, fy) = fu(x, y);
+            let t = (((fx - a.0) * dx + (fy - a.1) * dy) / l2).clamp(0.0, 1.0);
+            let (qx, qy) = (fx - a.0 - dx * t, fy - a.1 - dy * t);
+            let rr = (w0 + (w1 - w0) * t) * 0.5;
+            let d2 = qx * qx + qy * qy;
+            if d2 > rr * rr {
+                continue;
+            }
+            let side = ((qx * nx + qy * ny) / rr.max(0.05)).clamp(-1.0, 1.0);
+            let lit = (nx * side * LIGHT[0] + ny * side * LIGHT[1]) * 0.18;
+            let nz = (1.0 - side * side).max(0.0).sqrt();
+            c.put(x, y, pick(p, (v0 + (v1 - v0) * t + lit).clamp(0.0, 1.0)), (rel + nz * rr) * S);
+        }
+    }
+}
+/// Röhre entlang eines Pfades (Einheiten; Stämme, Äste, Wurzeln): Breite w0 → w1 über die ganze
+/// Länge, zylindrisch ausgeleuchtet wie `Canvas::tube`, aber je Feinpixel nur einmal je Stück gerechnet
+#[allow(clippy::too_many_arguments)]
+fn tube(c: &mut Canvas, path: &[(f32, f32)], w0: f32, w1: f32, p: &[Rgba], hgt: f32, base: f32) {
+    let mut acc = vec![0.0f32];
+    for i in 1..path.len() {
+        let d = ((path[i].0 - path[i - 1].0).powi(2) + (path[i].1 - path[i - 1].1).powi(2)).sqrt();
+        acc.push(acc[i - 1] + d);
+    }
+    let len = acc.last().copied().unwrap_or(1.0).max(1e-3);
+    for i in 1..path.len() {
+        let (a, b) = (path[i - 1], path[i]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l2 = (dx * dx + dy * dy).max(1e-6);
+        let sl = l2.sqrt();
+        let (nx, ny) = (-dy / sl, dx / sl);
+        let (ta, tb) = (acc[i - 1] / len, acc[i] / len);
+        let r = w0.max(w1) * 0.5 + 0.1;
+        for y in ((a.1.min(b.1) - r) * S).floor() as i32..=((a.1.max(b.1) + r) * S).ceil() as i32 {
+            for x in ((a.0.min(b.0) - r) * S).floor() as i32..=((a.0.max(b.0) + r) * S).ceil() as i32 {
+                let (fx, fy) = fu(x, y);
+                let f = (((fx - a.0) * dx + (fy - a.1) * dy) / l2).clamp(0.0, 1.0);
+                let (qx, qy) = (fx - a.0 - dx * f, fy - a.1 - dy * f);
+                let t = ta + (tb - ta) * f;
+                let rr = (w0 + (w1 - w0) * t) * 0.5;
+                if qx * qx + qy * qy > rr * rr {
+                    continue;
+                }
+                let side = ((qx * nx + qy * ny) / rr.max(0.05)).clamp(-1.0, 1.0);
+                let lit = nx * side * LIGHT[0] + ny * side * LIGHT[1];
+                let nzz = (1.0 - side * side).max(0.0).sqrt();
+                let spec_lobe = (lit * 0.7 + nzz * 0.6).max(0.0).powi(4) * 0.12;
+                let v = (lit * 0.76 + nzz * 0.54) * 0.62 + 0.34 + (1.0 - nzz) * 0.07 + spec_lobe;
+                c.put(x, y, pick(p, v.clamp(0.0, 1.0)), (base + hgt * nzz * rr) * S);
             }
         }
     }
-    o
+}
+/// Polylinie aus `seg`-Stücken (Breite und Ton laufen über die ganze Länge)
+#[allow(clippy::too_many_arguments)]
+fn strokes(c: &mut Canvas, pts: &[(f32, f32)], w0: f32, w1: f32, p: &[Rgba], v0: f32, v1: f32, rel: f32) {
+    let n = (pts.len() - 1).max(1) as f32;
+    for i in 1..pts.len() {
+        let (t0, t1) = ((i - 1) as f32 / n, i as f32 / n);
+        seg(c, pts[i - 1], pts[i], w0 + (w1 - w0) * t0, w0 + (w1 - w0) * t1, p, v0 + (v1 - v0) * t0, v0 + (v1 - v0) * t1, rel);
+    }
+}
+/// Gefüllte Scheibe (Blüten, Beeren) mit Kugelschattierung
+fn disc(c: &mut Canvas, cx: f32, cy: f32, r: f32, col: Rgba, rel: f32) {
+    for y in ((cy - r) * S).floor() as i32..=((cy + r) * S).ceil() as i32 {
+        for x in ((cx - r) * S).floor() as i32..=((cx + r) * S).ceil() as i32 {
+            let (fx, fy) = fu(x, y);
+            let (dx, dy) = ((fx - cx) / r, (fy - cy) / r);
+            let d2 = dx * dx + dy * dy;
+            if d2 > 1.0 {
+                continue;
+            }
+            let nz = (1.0 - d2).sqrt();
+            let l = dx * LIGHT[0] + dy * LIGHT[1] + nz * LIGHT[2];
+            c.put(x, y, shade(col, 0.72 + l * 0.42), (rel + nz * r) * S);
+        }
+    }
+}
+/// Kuppel in Einheiten (wie `Canvas::dome`, im Feinraster)
+#[allow(clippy::too_many_arguments)]
+fn dome(c: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, p: &[Rgba], hgt: f32, base: f32, dith: f32, bias: f32) {
+    c.dome(cx * S, cy * S, rx * S, ry * S, p, hgt * S, base * S, dith, bias);
+}
+/// Rinde: Längsrillen und Flecken auf allem, was schon gemalt ist (vor dem Laub aufrufen)
+fn bark_tex(c: &mut Canvas, seed: i32, k: f32) {
+    for y in 0..c.h {
+        for x in 0..c.w {
+            let i = c.idx(x, y);
+            if c.col[i][3] == 0 {
+                continue;
+            }
+            let (fx, fy) = fu(x, y);
+            let n = vn(fx * 1.5, fy * 0.2, seed + 31) * 0.65 + vn(fx * 3.4, fy * 0.7, seed + 37) * 0.35;
+            c.col[i] = shade(c.col[i], 1.0 + (n - 0.5) * k);
+        }
+    }
 }
 
-/// Ein Laubbüschel wie im Vorbild: unregelmäßiger Klumpen aus einigen Kreisen mit ausgefranstem
-/// Rand, je Pixel Blattrauschen; hell oben links, dunkle Unterkante; Lichtsprenkel in `accent`
+/// Ein Blatt im Laub: Mitte (Einheiten), Achse, Halbachsen, Ton, Zufall für Rand und Herbstgold
+#[derive(Clone, Copy)]
+struct Leaf {
+    x: f32,
+    y: f32,
+    ca: f32,
+    sa: f32,
+    len: f32,
+    wid: f32,
+    tone: f32,
+    jit: f32,
+    acc: f32,
+}
+impl Leaf {
+    /// Lage von (fx, fy) im Blatt: (Eiform-Maß < 1 = im Blatt, längs, quer)
+    #[inline]
+    fn at(&self, fx: f32, fy: f32) -> (f32, f32, f32) {
+        let (dx, dy) = (fx - self.x, fy - self.y);
+        let a = (dx * self.ca + dy * self.sa) / self.len;
+        let b = (dy * self.ca - dx * self.sa) / self.wid;
+        let bb = b / (1.0 - 0.3 * a);
+        (a * a + bb * bb, a, b)
+    }
+}
+
+/// Ein Laubbüschel wie im Vorbild, in HD: unregelmäßiger Klumpen aus einigen Kreisen, gefüllt mit
+/// einzelnen schräg liegenden Blättern (versetzte Zellen, je Blatt eigene Lage, Größe und Ton; die
+/// untere Reihe liegt vorn), dunkle Spalten dazwischen; der Rand franst an den Blättern aus. Hell oben
+/// links, dunkle Unterkante, Lichtsaum oben; Herbstgold in `accent` als einzelne helle Blätter
 #[allow(clippy::too_many_arguments)]
-fn cluster(c: &mut Canvas, cx: f32, cy: f32, r: f32, p: &[Rgba], accent: Option<&[Rgba]>, acc_k: f32, seed: i32, rel: f32) {
+fn cluster(c: &mut Canvas, done: &mut [bool], cx: f32, cy: f32, r: f32, p: &[Rgba], accent: Option<&[Rgba]>, acc_k: f32, seed: i32, rel: f32) {
     let k = 3 + (h01(seed, 1, 2) * 3.0) as i32;
     let subs: Vec<(f32, f32, f32)> = (0..k)
         .map(|i| {
             let a = h01(i, seed, 3) * std::f32::consts::TAU;
             let d = r * 0.42 * h01(i, seed, 4);
-            (cx + a.cos() * d, cy + a.sin() * d * 0.8, r * (0.52 + 0.26 * h01(i, seed, 5)))
+            (cx + a.cos() * d, cy + a.sin() * d * 0.8, 1.0 / (r * (0.52 + 0.26 * h01(i, seed, 5))).powi(2))
         })
         .collect();
-    let inside = |x: i32, y: i32| -> bool {
-        let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-        subs.iter().any(|&(sx, sy, sr)| ((fx - sx).powi(2) + ((fy - sy) / 0.86).powi(2)).sqrt() < sr * (0.8 + h01(x, y, seed + 11) * 0.38))
+    // Blätter der Zellen im Umkreis vorab
+    let (r0, r1) = (((cy - r * 1.3) / LH).floor() as i32 - 1, ((cy + r * 1.3) / LH).ceil() as i32 + 2);
+    let (c0, c1) = (((cx - r * 1.4) / LW).floor() as i32 - 2, ((cx + r * 1.4) / LW).ceil() as i32 + 2);
+    let nc = (c1 - c0 + 1) as usize;
+    let mut cells = Vec::with_capacity(nc * (r1 - r0 + 1) as usize);
+    for ri in r0..=r1 {
+        let off = if ri & 1 == 1 { 0.5 } else { 0.0 };
+        for ci in c0..=c1 {
+            let hx = |k: i32| h01(ci, ri, seed + k);
+            let ang = (hx(17) - 0.5) * 1.2 + if hx(29) < 0.5 { 0.4 } else { -0.4 };
+            cells.push(Leaf {
+                x: (ci as f32 + 0.5 - off + (hx(19) - 0.5) * 0.35) * LW,
+                y: (ri as f32 + 0.5 + (hx(23) - 0.5) * 0.3) * LH,
+                ca: ang.cos(),
+                sa: ang.sin(),
+                len: LW * (0.5 + hx(31) * 0.22),
+                wid: LH * (0.44 + hx(37) * 0.14),
+                tone: hx(7) - 0.5,
+                jit: hx(11),
+                acc: hx(13),
+            });
+        }
+    }
+    let cell = |ci: i32, ri: i32| -> &Leaf { &cells[(ri - r0) as usize * nc + (ci - c0) as usize] };
+    // vorderstes Blatt unter (fx, fy): erst die Reihe darunter (liegt vorn), dann die eigene Zelle,
+    // dann der Nachbar zur Seite; sonst Spalt (eigene Zelle)
+    let leaf_hit = |fx: f32, fy: f32| -> (&Leaf, bool, f32, f32, f32) {
+        let ri = (fy / LH).floor() as i32;
+        let gx = fx / LW + if ri & 1 == 1 { 0.5 } else { 0.0 };
+        let ci = gx.floor() as i32;
+        let gb = fx / LW + if (ri + 1) & 1 == 1 { 0.5 } else { 0.0 };
+        let own = cell(ci, ri);
+        for l in [cell(gb.floor() as i32, ri + 1), own, cell(if gx - (ci as f32) < 0.5 { ci - 1 } else { ci + 1 }, ri)] {
+            let (q, a, b) = l.at(fx, fy);
+            if q < 1.0 {
+                return (l, true, q, a, b);
+            }
+        }
+        (own, false, 2.0, 0.0, 0.0)
     };
-    let (x0, x1) = ((cx - r * 1.4) as i32, (cx + r * 1.4) as i32 + 1);
-    let (y0, y1) = ((cy - r * 1.3) as i32, (cy + r * 1.3) as i32 + 1);
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            if !inside(x, y) {
+    // Abstand zur Klumpenmitte (1 = Rand des nächsten Teilkreises, quadriert)
+    let m2 = |fx: f32, fy: f32| -> f32 { subs.iter().map(|&(sx, sy, ir2)| ((fx - sx).powi(2) + ((fy - sy) / 0.86).powi(2)) * ir2).fold(f32::MAX, f32::min) };
+    let (x0, x1) = (((cx - r * 1.4) * S) as i32, ((cx + r * 1.4) * S) as i32 + 1);
+    let (y0, y1) = (((cy - r * 1.3) * S) as i32, ((cy + r * 1.3) * S) as i32 + 1);
+    let bw = (x1 - x0 + 1) as usize;
+    // Deckung je Feinpixel erst bei Bedarf (0 = offen, 1 = draußen, 2 = drin): verdeckte Stellen
+    // (vorn liegt schon ein Büschel) werden gar nicht gerechnet
+    let mut mask = vec![0u8; bw * (y1 - y0 + 1) as usize];
+    let inside_at = |x: i32, y: i32| -> bool {
+        let (fx, fy) = fu(x, y);
+        let m = m2(fx, fy);
+        m < 0.64 || {
+            let (l, hit, ..) = leaf_hit(fx, fy);
+            hit && m < (0.84 + l.jit * 0.36).powi(2)
+        }
+    };
+    let ins = |x: i32, y: i32, mask: &mut Vec<u8>| -> bool {
+        if x < x0 || x > x1 || y < y0 || y > y1 {
+            return false;
+        }
+        let i = (y - y0) as usize * bw + (x - x0) as usize;
+        if mask[i] == 0 {
+            mask[i] = if inside_at(x, y) { 2 } else { 1 };
+        }
+        mask[i] == 2
+    };
+    let (below, above) = ((0.9 * S) as i32, (0.7 * S) as i32);
+    for y in y0.max(0)..=y1.min(c.h - 1) {
+        for x in x0.max(0)..=x1.min(c.w - 1) {
+            let di = (y * c.w + x) as usize;
+            if done[di] || !ins(x, y, &mut mask) {
                 continue;
             }
-            let (dx, dy) = ((x as f32 + 0.5 - cx) / r, (y as f32 + 0.5 - cy) / r);
-            // Blätter als versetzte Zellen (3 × 2 px): je Blatt ein eigener Ton, oben heller
-            let row = y.rem_euclid(2);
-            let (lx, ly) = ((x + (y.div_euclid(2) & 1)).div_euclid(2), y.div_euclid(2));
-            let leafn = h01(lx, ly, seed + 7) - 0.5 + (h01(x, y, seed + 9) - 0.5) * 0.5;
-            let l = -dx * 0.5 - dy * 0.8 + 0.08 + leafn * 0.62 + if row == 0 { 0.05 } else { -0.05 };
-            let mut i = if l > 0.6 && row == 0 { 5 } else if l > 0.28 { 4 } else if l > -0.04 { 3 } else if l > -0.4 { 2 } else { 1 };
-            // Unterkante im Schatten, ganz oben ein Lichtsaum
-            if !inside(x, y + 1) {
-                i = i.min(1);
-            } else if !inside(x, y - 1) && dy < -0.2 {
-                i = (i + 1).min(5);
+            let (fx, fy) = fu(x, y);
+            let (dx, dy) = ((fx - cx) / r, (fy - cy) / r);
+            let (l, hit, q, _a, b) = leaf_hit(fx, fy);
+            let mut v = -dx * 0.5 - dy * 0.8 + 0.08 + l.tone * 0.55;
+            if hit {
+                // Blatt: zur Lichtseite heller, Mittelrippe, dunklerer Blattrand
+                v += -b * l.ca * 0.1 + (0.14 - b.abs()).max(0.0) * 0.45 - (q - 0.7).max(0.0) * 0.3 + 0.04;
+            } else {
+                // Spalt zwischen den Blättern
+                v -= 0.34;
             }
-            let mut col = p[i];
+            let mut t = (0.62 + (v - 0.12) * 0.62).clamp(0.1, 1.0);
+            if !ins(x, y + below, &mut mask) {
+                t = t.min(0.2);
+            } else if dy < -0.2 && !ins(x, y - above, &mut mask) {
+                t = (t + 0.17).min(1.0);
+            }
+            let mut col = pick(p, t);
             if let Some(ac) = accent {
-                if i >= 3 && h01(lx, ly, seed + 13) < acc_k {
-                    col = ac[(i + 1).min(5) - 1];
+                if hit && t >= 0.45 && l.acc < acc_k {
+                    col = pick(ac, (t * 0.92 + 0.08).min(1.0));
                 }
             }
-            c.put(x, y, col, rel + (1.0 - dx * dx - dy * dy).max(0.0).sqrt() * r * 0.5);
+            c.put(x, y, col, (rel + (1.0 - dx * dx - dy * dy).max(0.0).sqrt() * r * 0.5 + (1.0 - q).max(0.0) * 0.35) * S);
+            done[di] = true;
         }
     }
 }
@@ -134,16 +351,6 @@ fn crown_acc(c: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, pals: &[(&[Rgba
         }
         pals[0].0
     };
-    // dunkle Masse
-    let base = pals[0].0;
-    for y in (cy - ry - 2.0) as i32..=(cy + ry + 2.0) as i32 {
-        for x in (cx - rx - 2.0) as i32..=(cx + rx + 2.0) as i32 {
-            let (dx, dy) = ((x as f32 + 0.5 - cx) / (rx * 0.9), (y as f32 + 0.5 - cy) / (ry * 0.88));
-            if dx * dx + dy * dy < 1.0 - h01(x, y, seed + 3) * 0.08 {
-                c.put(x, y, if h01(x, y, seed + 5) < 0.2 { base[1] } else { base[0] }, 2.0);
-            }
-        }
-    }
     let mut pts: Vec<(f32, f32, f32, i32)> = Vec::new();
     let ring = (count as f32 * 0.45) as i32;
     for i in 0..ring {
@@ -157,10 +364,26 @@ fn crown_acc(c: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, pals: &[(&[Rgba
         let r = size * (0.8 + h01(i, seed, 8) * 0.5);
         pts.push((cx + a.cos() * rx * d, cy + a.sin() * ry * d, r, ring + i));
     }
-    pts.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+    // von vorn (unten) nach hinten: jedes Feinpixel bekommt das vorderste Büschel
+    pts.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+    let mut done = vec![false; (c.w * c.h) as usize];
     for &(x, y, r, i) in &pts {
         let rel_y = (y - cy) / ry;
-        cluster(c, x, y, r, pick_pal(i), accent, acc_k, seed * 100 + i, 3.0 + (1.0 - rel_y) * 4.0);
+        cluster(c, &mut done, x, y, r, pick_pal(i), accent, acc_k, seed * 100 + i, 3.0 + (1.0 - rel_y) * 4.0);
+    }
+    // dunkle Masse mit weich gewelltem Rand in den Lücken zwischen den Büscheln
+    let base = pals[0].0;
+    for y in (((cy - ry - 2.0) * S) as i32).max(0)..=(((cy + ry + 2.0) * S) as i32).min(c.h - 1) {
+        for x in (((cx - rx - 2.0) * S) as i32).max(0)..=(((cx + rx + 2.0) * S) as i32).min(c.w - 1) {
+            if done[(y * c.w + x) as usize] {
+                continue;
+            }
+            let (fx, fy) = fu(x, y);
+            let (dx, dy) = ((fx - cx) / (rx * 0.9), (fy - cy) / (ry * 0.88));
+            if dx * dx + dy * dy < 1.0 - vn(fx * 0.9, fy * 0.9, seed + 3) * 0.12 {
+                c.put(x, y, pick(base, 0.06 + vn(fx * 0.7, fy * 0.7, seed + 5) * 0.22), 2.0 * S);
+            }
+        }
     }
 }
 
@@ -172,14 +395,27 @@ fn stem(c: &mut Canvas, x: f32, foot: f32, top: f32, w: f32, p: &[Rgba], seed: i
             (x + lean * t * t + (t * 3.0 + seed as f32).sin() * 0.6, foot + (top - foot) * t)
         })
         .collect();
-    c.tube(&path, w, w * 0.6, p, 0.6, 0.0);
+    tube(c, &path, w, w * 0.6, p, 0.6, 0.0);
 }
 
-fn tree_art(name: &str, c: Canvas, foot: i32, crown_bottom: i32, trunk_r: f32) -> PropArt {
-    let o = up2(&c);
-    let (ax, ay) = (o.w / 2, foot * 2);
-    let mut pa = PropArt::new(name, o, ax, ay).shadow(c.w as f32 * 0.62, 10.0).circle(trunk_r).sway(16);
-    pa.overhead = Some(crown_bottom * 2);
+/// Wurzelanläufe am Stammfuß
+fn roots(c: &mut Canvas, cx: f32, foot: f32, spread: f32, p: &[Rgba], n: i32, seed: i32) {
+    for i in 0..n {
+        let dir = (i as f32 / (n - 1).max(1) as f32 - 0.5) * 2.0;
+        let len = spread * (0.6 + h01(i, seed, 1) * 0.5);
+        let path: Vec<(f32, f32)> = (0..=8)
+            .map(|k| {
+                let t = k as f32 / 8.0;
+                (cx + dir * len * t, foot - 6.0 + t * 6.0 + (t * 4.0 + i as f32).sin() * 1.5 + if dir.abs() < 0.3 { t * 5.0 } else { 0.0 })
+            })
+            .collect();
+        tube(c, &path, 6.0 - dir.abs() * 1.5, 1.5, p, 0.5, 0.0);
+    }
+}
+
+fn tree_art(name: &str, c: Canvas, w: i32, foot: i32, crown_bottom: i32, trunk_r: f32) -> PropArt {
+    let mut pa = art(name, c, w as f32 / 2.0, foot as f32).shadow(w as f32 * 0.62, 10.0).circle(trunk_r).sway(16);
+    pa.overhead = Some((crown_bottom as f32 * TU) as i32);
     pa
 }
 
@@ -187,7 +423,7 @@ fn tree_art(name: &str, c: Canvas, foot: i32, crown_bottom: i32, trunk_r: f32) -
 /// `dark` = tote, aschgraue Variante
 pub fn oak(name: &str, seed: i32, autumn: f32, dark: bool) -> PropArt {
     let (w, h) = (92, 76);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let cx = w as f32 / 2.0;
     let foot = h - 4;
     let (lf, bk) = if dark { (leaf_dead(), bark_dead()) } else { (leaf(), bark()) };
@@ -197,12 +433,15 @@ pub fn oak(name: &str, seed: i32, autumn: f32, dark: bool) -> PropArt {
     stem(&mut c, cx, foot as f32, ccy + 8.0, 7.0, &bk, seed, (h01(seed, 3, 1) - 0.5) * 4.0);
     // Äste in die Krone
     for s in [-1.0f32, 1.0] {
-        let path: Vec<(f32, f32)> = (0..=6).map(|i| {
-            let t = i as f32 / 6.0;
-            (cx + s * t * 16.0, ccy + 22.0 - t * 12.0 - t * t * 4.0)
-        }).collect();
-        c.tube(&path, 2.6, 1.2, &bk, 0.5, 1.0);
+        let path: Vec<(f32, f32)> = (0..=6)
+            .map(|i| {
+                let t = i as f32 / 6.0;
+                (cx + s * t * 16.0, ccy + 22.0 - t * 12.0 - t * t * 4.0)
+            })
+            .collect();
+        tube(&mut c, &path, 2.6, 1.2, &bk, 0.5, 1.0);
     }
+    bark_tex(&mut c, seed, 0.6);
     let mut pals: Vec<(&[Rgba], f32)> = vec![(&lf, 1.0 - autumn * 0.6)];
     if !dark && autumn > 0.4 {
         pals.push((&g, autumn * 0.45));
@@ -210,267 +449,377 @@ pub fn oak(name: &str, seed: i32, autumn: f32, dark: bool) -> PropArt {
     }
     let acc = if dark || autumn <= 0.0 { None } else { Some(&g[..]) };
     crown_acc(&mut c, cx, ccy, 40.0, 26.0, &pals, acc, autumn * 0.55, seed, 30, 7.5);
-    c.outline(true, 0.95);
-    tree_art(name, c, foot, (ccy + 22.0) as i32, 6.0)
+    tree_art(name, c, w, foot, (ccy + 22.0) as i32, 6.0)
 }
 
 /// Birke: schlanker weißer Stamm mit schwarzen Querrissen, lockere hellgrüne Krone
 pub fn birch(name: &str, seed: i32) -> PropArt {
     let (w, h) = (58, 100);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let cx = w as f32 / 2.0;
     let foot = h - 4;
     let bb = birch_bark();
     let lean = (h01(seed, 5, 1) - 0.5) * 8.0;
     stem(&mut c, cx, foot as f32, 18.0, 4.0, &bb, seed, lean);
-    // schwarze Querrisse
-    for i in 0..14 {
+    bark_tex(&mut c, seed, 0.12);
+    // schwarze Querrisse, zur Mitte hin dicker
+    let dark = hex(0x1A1A1C);
+    for i in 0..18 {
         let t = 0.08 + h01(i, seed, 2) * 0.82;
         let y = foot as f32 + (18.0 - foot as f32) * t;
-        let x = cx + lean * t * t;
-        let len = 1 + (h01(i, seed, 3) * 3.0) as i32;
-        for k in 0..len {
-            let xx = (x - 2.0 + h01(i, seed, 4) * 2.0) as i32 + k;
-            if c.a(xx, y as i32) > 0 {
-                c.set(xx, y as i32, hex(0x1A1A1C));
+        let x = cx + lean * t * t - 2.2 + h01(i, seed, 4) * 2.4;
+        let len = 1.2 + h01(i, seed, 3) * 2.6;
+        let th = 0.35 + h01(i, seed, 6) * 0.4;
+        for yy in (y * S) as i32..((y + th) * S) as i32 {
+            for xx in (x * S) as i32..((x + len) * S) as i32 {
+                let k = ((xx as f32 / S - x) / len * 2.0 - 1.0).abs();
+                let yk = (yy as f32 / S - y) / th;
+                if yk < 1.0 - k * k * 0.8 && c.a(xx, yy) > 0 {
+                    c.set(xx, yy, dark);
+                }
             }
         }
     }
     let bl = birch_leaf();
     let g = gold();
     crown(&mut c, cx + lean * 0.7, 30.0, 22.0, 24.0, &[(&bl, 0.85), (&g, 0.15)], seed, 14, 7.5);
-    c.outline(true, 0.9);
-    tree_art(name, c, foot, 52, 4.0)
+    tree_art(name, c, w, foot, 52, 4.0)
 }
 
 /// Dunkler Baum: hoch, aus übereinander gestaffelten Büschelringen, nach oben schmaler
 pub fn dark_tree(name: &str, seed: i32, dead: bool) -> PropArt {
     let (w, h) = (66, 100);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let cx = w as f32 / 2.0;
     let foot = h - 4;
     let (lf, bk) = if dead { (leaf_dead(), bark_dead()) } else { (leaf_dark(), bark()) };
     roots(&mut c, cx, foot as f32, 7.0, &bk, 4, seed);
     stem(&mut c, cx, foot as f32, 30.0, 4.5, &bk, seed, 0.0);
+    bark_tex(&mut c, seed, 0.6);
     for (k, (yy, rx, ry)) in [(64.0f32, 28.0f32, 13.0f32), (48.0, 24.0, 13.0), (33.0, 19.0, 12.0), (20.0, 13.0, 10.0)].into_iter().enumerate() {
         crown(&mut c, cx, yy, rx, ry, &[(&lf, 1.0)], seed + k as i32 * 17, 9, 7.0 - k as f32 * 0.6);
     }
-    c.outline(true, 0.9);
-    tree_art(name, c, foot, 76, 5.0)
+    tree_art(name, c, w, foot, 76, 5.0)
 }
 
 /// Palme: geschwungener Ringstamm, Kokosnüsse, gefiederte Wedel in den Farben des Vorbilds
 pub fn palm(name: &str, seed: i32) -> PropArt {
     let (w, h) = (70, 90);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let cx = w as f32 / 2.0;
     let foot = h - 3;
     let wood = bark();
     let lean = if seed % 2 == 0 { 1.0 } else { -1.0 };
-    let path: Vec<(f32, f32)> = (0..=12).map(|i| {
-        let t = i as f32 / 12.0;
-        (cx + lean * t * t * 12.0, foot as f32 - t * 58.0)
-    }).collect();
-    c.tube(&path, 4.6, 3.2, &wood, 0.6, 0.0);
-    for (i, &(x, y)) in path.iter().enumerate() {
-        if i % 2 == 0 {
-            for k in -3..=3 {
-                c.tint(x as i32 + k, y as i32, wood[1], 0.5);
+    let path: Vec<(f32, f32)> = (0..=12)
+        .map(|i| {
+            let t = i as f32 / 12.0;
+            (cx + lean * t * t * 12.0, foot as f32 - t * 58.0)
+        })
+        .collect();
+    tube(&mut c, &path, 4.6, 3.2, &wood, 0.6, 0.0);
+    // Ringe: dunkle, nach unten gewölbte Bänder
+    for y in 0..c.h {
+        for x in 0..c.w {
+            if c.a(x, y) == 0 {
+                continue;
+            }
+            let (fx, fy) = fu(x, y);
+            let t = ((foot as f32 - fy) / 58.0).clamp(0.0, 1.0);
+            let mx = cx + lean * t * t * 12.0;
+            let q = (fy + ((fx - mx) / 2.3).powi(2) * 0.6) / 2.4;
+            let fr = q - q.floor();
+            if fr < 0.22 {
+                c.tint(x, y, wood[0], 0.55 - fr * 1.5);
+            } else if fr > 0.85 {
+                c.tint(x, y, wood[4], 0.25);
             }
         }
     }
     let (tx, ty) = *path.last().unwrap();
     for k in 0..3 {
-        c.dome(tx - 2.0 + k as f32 * 2.0, ty + 3.0, 2.0, 2.0, &bark()[..4], 1.0, 3.0, 0.4, 0.0);
+        dome(&mut c, tx - 2.0 + k as f32 * 2.0, ty + 3.0, 2.0, 2.0, &bark()[..4], 1.0, 3.0, 0.4, 0.0);
     }
     let lp = leaf();
     let n = 9;
     for i in 0..n {
         let a = -std::f32::consts::PI + (i as f32 + 0.5) * std::f32::consts::PI / (n as f32 - 1.0) * 1.15 - 0.1;
         let len = 24.0 + h01(i, seed, 4) * 8.0;
-        for t in 0..(len as i32) {
-            let tf = t as f32;
-            let x = tx + a.cos() * tf;
-            let y = ty + a.sin() * tf * 0.5 + tf * tf * 0.022;
-            let wd = (1.0 - tf / len) * 3.6 + 0.6;
-            for s in -(wd as i32)..=(wd as i32) {
-                if s != 0 && (t + s.abs()) % 3 == 0 {
-                    continue;
-                }
-                let v = 0.62 - (s as f32 / wd.max(1.0)) * 0.28 - tf / len * 0.25 + if s == 0 { 0.18 } else { 0.0 };
-                let px = x - a.sin() * s as f32 * 0.6;
-                let py = y + a.cos().abs() * s as f32 * 0.6 + s.abs() as f32 * 0.5;
-                c.put(px as i32, py as i32, pick(&lp, v), 4.0 - s.abs() as f32 * 0.4);
+        let at = |tf: f32| -> (f32, f32) { (tx + a.cos() * tf, ty + a.sin() * tf * 0.5 + tf * tf * 0.022) };
+        // Fiederblättchen beidseits, nach hinten geneigt, zur Spitze kürzer
+        let mut tf = 1.5;
+        while tf < len {
+            let (x, y) = at(tf);
+            let (x2, y2) = at(tf + 1.0);
+            let (ux, uy) = ((x2 - x), (y2 - y));
+            let ul = (ux * ux + uy * uy).sqrt().max(0.01);
+            let (ux, uy) = (ux / ul, uy / ul);
+            let wd = (1.0 - tf / len) * 4.2 + 0.8;
+            for s in [-1.0f32, 1.0] {
+                let (px, py) = (x + (-uy * s) * wd + ux * wd * 0.55, y + (ux * s) * wd * 0.6 + wd * 0.45 + ux * wd * 0.2);
+                let v = 0.6 - tf / len * 0.25 + if s < 0.0 { 0.06 } else { -0.08 };
+                seg(&mut c, (x, y), (px, py), 0.75, 0.2, &lp, v + 0.08, v - 0.12, 3.2);
             }
+            tf += 0.85;
         }
+        let pts: Vec<(f32, f32)> = (0..=8).map(|k| at(len * k as f32 / 8.0)).collect();
+        strokes(&mut c, &pts, 0.8, 0.25, &lp, 0.8, 0.55, 4.0);
     }
-    c.outline(true, 0.9);
-    tree_art(name, c, foot, 36, 4.0)
+    tree_art(name, c, w, foot, 36, 4.0)
 }
 
 /// Runder Busch (Rampen nach Gewicht), wahlweise mit kleinen Blüten
 pub fn bush(name: &str, seed: i32, pals: &[(&[Rgba], f32)], bloom: Option<Rgba>) -> PropArt {
     let (w, h) = (40, 30);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let cx = w as f32 / 2.0;
     crown(&mut c, cx, 16.0, 17.0, 11.0, pals, seed, 12, 6.0);
     if let Some(b) = bloom {
-        for i in 0..9 {
-            let (x, y) = ((cx - 13.0 + h01(i, seed, 2) * 26.0) as i32, (6.0 + h01(i, seed, 3) * 14.0) as i32);
-            if c.a(x, y) > 0 {
-                c.set(x, y, b);
-                c.spec(x, y, 60);
+        for i in 0..14 {
+            let (x, y) = (cx - 13.0 + h01(i, seed, 2) * 26.0, 6.0 + h01(i, seed, 3) * 14.0);
+            if c.a((x * S) as i32, (y * S) as i32) > 0 {
+                c.cur_spec = 60;
+                for k in 0..4 {
+                    let a = k as f32 * 1.57 + h01(i, seed, 4);
+                    disc(&mut c, x + a.cos() * 0.4, y + a.sin() * 0.35, 0.42, b, 6.0);
+                }
+                disc(&mut c, x, y, 0.22, hex(0xF4E6A0), 6.4);
+                c.cur_spec = 0;
             }
         }
     }
-    c.outline(true, 0.9);
-    let o = up2(&c);
-    PropArt::new(name, o, w, (h - 3) * 2).shadow(30.0, 7.0).sway(24)
+    art(name, c, w as f32 / 2.0, (h - 3) as f32).shadow(30.0, 7.0).sway(24)
 }
 
 /// Farn: gefiederte Wedel in Waldgrün
 pub fn fern(name: &str, seed: i32, dark: bool) -> PropArt {
     let (w, h) = (30, 20);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let p = if dark { leaf_dark() } else { leaf() };
     let (bx, by) = (w as f32 / 2.0, h as f32 - 2.0);
     for i in 0..7 {
         let a = -std::f32::consts::PI * (0.12 + 0.76 * i as f32 / 6.0) + (h01(i, seed, 1) - 0.5) * 0.2;
         let len = 10.0 + h01(i, seed, 2) * 5.0;
-        for t in 0..(len as i32) {
-            let tf = t as f32;
-            let x = bx + a.cos() * tf;
-            let y = by + a.sin() * tf * 0.8 + tf * tf * 0.03;
-            c.put(x as i32, y as i32, pick(&p, 0.62 - tf / len * 0.2), 2.0);
-            if t % 2 == 0 && t > 1 {
-                let ww = ((1.0 - tf / len) * 2.6) as i32 + 1;
-                for s in 1..=ww {
-                    c.put((x - a.sin() * s as f32) as i32, (y + s as f32 * 0.6) as i32, pick(&p, 0.82 - s as f32 * 0.1), 2.0);
-                    c.put((x + a.sin() * s as f32) as i32, (y + s as f32 * 0.4) as i32, pick(&p, 0.42), 1.5);
-                }
-            }
+        let at = |tf: f32| -> (f32, f32) { (bx + a.cos() * tf, by + a.sin() * tf * 0.8 + tf * tf * 0.03) };
+        let mut tf = 1.5;
+        while tf < len - 0.5 {
+            let (x, y) = at(tf);
+            let ww = (1.0 - tf / len) * 2.8 + 0.7;
+            seg(&mut c, (x, y), (x - a.sin() * ww, y + ww * 0.6), 0.7, 0.2, &p, 0.82, 0.62, 2.0);
+            seg(&mut c, (x, y), (x + a.sin() * ww, y + ww * 0.4), 0.7, 0.2, &p, 0.45, 0.32, 1.5);
+            tf += 0.8;
         }
+        let pts: Vec<(f32, f32)> = (0..=6).map(|k| at(len * k as f32 / 6.0)).collect();
+        strokes(&mut c, &pts, 0.6, 0.2, &p, 0.66, 0.48, 2.2);
     }
-    c.outline(true, 0.85);
-    PropArt::new(name, up2(&c), w, (h - 2) * 2).shadow(16.0, 4.0).sway(24)
+    art(name, c, w as f32 / 2.0, (h - 2) as f32).shadow(16.0, 4.0).sway(24)
 }
 
-/// Grasbüschel: wenige Halme, hell oben, dunkel am Grund
+/// Grasbüschel: schlanke, gebogene Halme, hell oben, dunkel am Grund
 pub fn tuft(name: &str, seed: i32, dark: bool) -> PropArt {
     let (w, h) = (12, 10);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let p = if dark { pal(&[0x1E2420, 0x2A3228, 0x384030, 0x48503A, 0x5A6244, 0x6E7450]) } else { pal(&[0x24381C, 0x344E22, 0x4A6A28, 0x62862E, 0x7EA03A, 0x9EBC4E]) };
-    for i in 0..5 {
-        let x = 2.0 + i as f32 * 2.0 + (h01(i, seed, 1) - 0.5);
+    for i in 0..7 {
+        let x = 2.0 + i as f32 * 1.35 + (h01(i, seed, 1) - 0.5);
         let ht = 4.0 + h01(i, seed, 2) * 5.0;
-        let lean = (i as f32 - 2.0) * 0.5;
-        for t in 0..(ht as i32) {
-            let tf = t as f32 / ht;
-            c.put((x + lean * tf * tf) as i32, h - 1 - t, pick(&p, 0.2 + tf * 0.8), 1.0 + tf * 2.0);
-        }
+        let lean = (i as f32 - 3.0) * 0.4 + (h01(i, seed, 3) - 0.5) * 0.8;
+        let pts: Vec<(f32, f32)> = (0..=5)
+            .map(|k| {
+                let tf = k as f32 / 5.0;
+                (x + lean * tf * tf, h as f32 - 0.5 - ht * tf)
+            })
+            .collect();
+        strokes(&mut c, &pts, 0.8, 0.12, &p, 0.2, 1.0, 1.0);
     }
-    PropArt::new(name, up2(&c), w, (h - 1) * 2).sway(30)
+    art(name, c, w as f32 / 2.0, (h - 1) as f32).sway(30)
 }
 
-/// Blumengruppe (liegt flach): kleine Blüten mit Stiel
+/// Blumengruppe (liegt flach): kleine fünfblättrige Blüten mit Stiel
 pub fn flowers(name: &str, col: Rgba, seed: i32) -> PropArt {
     let (w, h) = (16, 10);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     c.standing = false;
-    let stem = hex(0x2E5226);
-    for i in 0..5 {
-        let x = 2 + (h01(i, seed, 1) * 12.0) as i32;
-        let y = 2 + (h01(i, seed, 2) * 6.0) as i32;
-        c.put(x, y + 1, stem, 1.0);
-        c.put(x, y, col, 2.0);
-        if h01(i, seed, 3) > 0.5 {
-            c.put(x + 1, y, shade(col, 0.8), 1.5);
+    let stem = pal(&[0x1E3A1A, 0x2E5226, 0x3E6A30]);
+    for i in 0..6 {
+        let x = 2.0 + h01(i, seed, 1) * 12.0;
+        let y = 2.0 + h01(i, seed, 2) * 6.0;
+        seg(&mut c, (x, y + 1.6), (x, y), 0.35, 0.3, &stem, 0.3, 0.8, 0.5);
+        let r = 0.42 + h01(i, seed, 3) * 0.2;
+        for k in 0..5 {
+            let a = k as f32 * 1.2566 + h01(i, seed, 4);
+            disc(&mut c, x + a.cos() * r, y + a.sin() * r * 0.8, r * 0.75, shade(col, 0.9 + h01(i, k, 5) * 0.2), 1.5);
         }
+        disc(&mut c, x, y, r * 0.45, hex(0xF0D070), 1.8);
     }
-    PropArt::new(name, up2(&c), w, (h - 1) * 2)
+    art(name, c, w as f32 / 2.0, (h - 1) as f32)
 }
 
 /// Rohrkolben am Ufer: Halme und braune Kolben
 pub fn cattail(name: &str, seed: i32) -> PropArt {
     let (w, h) = (14, 20);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let g = pal(&[0x182818, 0x22381E, 0x2E4A24, 0x3E5E2A, 0x507232, 0x66883C]);
-    for i in 0..6 {
-        let x = 2.5 + i as f32 * 1.7 + (h01(i, seed, 1) - 0.5);
+    let br = pal(&[0x2A1A0C, 0x4A2C14, 0x5A3418, 0x744624, 0x8A5A30, 0xA87444]);
+    for i in 0..7 {
+        let x = 2.5 + i as f32 * 1.5 + (h01(i, seed, 1) - 0.5);
         let ht = 9.0 + h01(i, seed, 2) * 9.0;
-        let lean = (i as f32 - 3.0) * 0.7;
-        for t in 0..(ht as i32) {
-            let tf = t as f32 / ht;
-            c.put((x + lean * tf * tf) as i32, h - 1 - t, pick(&g, 0.25 + tf * 0.6), 1.0 + tf * 3.0);
-        }
+        let lean = (i as f32 - 3.0) * 0.6;
+        let pts: Vec<(f32, f32)> = (0..=6)
+            .map(|k| {
+                let tf = k as f32 / 6.0;
+                (x + lean * tf * tf, h as f32 - 0.5 - ht * tf)
+            })
+            .collect();
+        strokes(&mut c, &pts, 0.75, 0.15, &g, 0.25, 0.85, 1.0);
         if i % 2 == 1 {
-            let (kx, ky) = ((x + lean) as i32, h - 1 - ht as i32);
-            for k in 0..4 {
-                c.put(kx, ky + k, if k == 0 { hex(0x8A5A30) } else { hex(0x5A3418) }, 4.0);
-            }
+            let (kx, ky) = (x + lean, h as f32 - 0.5 - ht);
+            seg(&mut c, (kx, ky - 1.0), (kx, ky + 3.6), 0.25, 0.25, &br, 0.7, 0.7, 4.0);
+            seg(&mut c, (kx, ky + 0.2), (kx, ky + 3.4), 1.35, 1.2, &br, 0.62, 0.3, 4.0);
         }
     }
-    c.outline(true, 0.8);
-    PropArt::new(name, up2(&c), w, (h - 1) * 2).shadow(10.0, 3.0).sway(30)
+    art(name, c, w as f32 / 2.0, (h - 1) as f32).shadow(10.0, 3.0).sway(30)
 }
 
 /// Seerosenblatt (liegt im Wasser), manche mit Blüte
 pub fn lily(name: &str, seed: i32) -> PropArt {
     let (w, h) = (12, 8);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     c.standing = false;
     let p = pal(&[0x1C3A26, 0x2A522C, 0x3A6A32, 0x50843A, 0x6CA048, 0x8EBC5E]);
-    c.dome(6.0, 4.0, 5.0, 3.2, &p, 1.0, 0.0, 0.3, 0.1);
-    for k in 0..4 {
-        c.clear(6 + k, 4 - k / 2);
-    }
-    if seed % 3 == 0 {
-        c.put(4, 3, hex(0xF2C8D8), 2.0);
-        c.put(5, 3, hex(0xE89CB8), 2.0);
-        c.put(4, 2, hex(0xFFF0F4), 2.0);
-    }
-    c.outline(true, 0.7);
-    PropArt::new(name, up2(&c), w, (h - 1) * 2)
-}
-
-/// Bemooster Stein aus einigen Kuppeln
-pub fn rock(name: &str, seed: i32, mossy: bool) -> PropArt {
-    let (w, h) = (24, 18);
-    let mut c = Canvas::new(w, h);
-    let sp = stone();
-    let mut r = Rng::new(seed as u64);
-    for i in 0..3 {
-        let rx = w as f32 * r.range(0.22, 0.34);
-        let ry = h as f32 * r.range(0.3, 0.42);
-        let x = w as f32 * 0.5 + (i as f32 - 1.0) * w as f32 * 0.16 + r.range(-2.0, 2.0);
-        let y = h as f32 - ry - 1.0 - r.range(0.0, 2.5);
-        c.dome(x, y, rx, ry, &sp, ry * 0.8, 0.0, 0.4, 0.05);
-    }
-    if mossy {
-        let m = moss();
-        for y in 0..h {
-            for x in 0..w {
-                if c.a(x, y) > 0 && c.a(x, y - 3) == 0 && h01(x / 2, y / 2, seed) > 0.3 {
-                    c.tint(x, y, if c.a(x, y - 1) == 0 { m[4] } else { m[3] }, 0.85);
-                }
+    dome(&mut c, 6.0, 4.0, 5.0, 3.2, &p, 1.0, 0.0, 0.3, 0.1);
+    // Kerbe und feine Blattadern
+    let ang = (h01(seed, 3, 7) - 0.5) * 1.2 - 0.25;
+    for y in 0..c.h {
+        for x in 0..c.w {
+            if c.a(x, y) == 0 {
+                continue;
+            }
+            let (fx, fy) = fu(x, y);
+            let (dx, dy) = ((fx - 6.0) / 5.0, (fy - 4.0) / 3.2);
+            let a = dy.atan2(dx);
+            let da = (a - ang + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            if da.abs() < 0.22 {
+                c.clear(x, y);
+            } else if ((a * 6.0).sin()).abs() < 0.08 && dx * dx + dy * dy > 0.04 {
+                c.tint(x, y, p[1], 0.35);
             }
         }
     }
-    c.outline(true, 0.85);
-    PropArt::new(name, up2(&c), w, (h - 1) * 2).shadow(20.0, 5.0).circle(12.0)
+    if seed % 3 == 0 {
+        let pink = [hex(0xE89CB8), hex(0xF2C8D8), hex(0xFFF0F4)];
+        for k in 0..7 {
+            let a = k as f32 * 0.8976;
+            disc(&mut c, 4.6 + a.cos() * 0.9, 3.0 + a.sin() * 0.6, 0.75, pink[k % 2], 2.0);
+        }
+        for k in 0..4 {
+            let a = k as f32 * 1.57 + 0.4;
+            disc(&mut c, 4.6 + a.cos() * 0.4, 2.7 + a.sin() * 0.3, 0.55, pink[2], 2.5);
+        }
+        disc(&mut c, 4.6, 2.8, 0.3, hex(0xF0D070), 2.8);
+    }
+    art(name, c, w as f32 / 2.0, (h - 1) as f32)
+}
+
+/// Findling (Einheiten): unregelmäßiger Umriss (Rauschen über den Winkel), gewölbte Oberfläche mit
+/// Buckeln und Kanten, ausgeleuchtet über die Neigung der Höhe
+#[allow(clippy::too_many_arguments)]
+fn boulder(c: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, p: &[Rgba], seed: i32, bias: f32) {
+    // Höhe 0..1 an (fx, fy), < 0 = außerhalb
+    let hgt = |fx: f32, fy: f32| -> f32 {
+        let (dx, dy) = ((fx - cx) / rx, (fy - cy) / ry);
+        let a = dy.atan2(dx);
+        let k = 1.0 + (vn(a * 1.6 + 10.0, seed as f32 * 0.37, seed + 61) - 0.5) * 0.34 + (vn(a * 4.0 + 20.0, 3.3, seed + 63) - 0.5) * 0.12;
+        let d = (dx * dx + dy * dy).sqrt() / k;
+        if d >= 1.0 {
+            return -1.0;
+        }
+        // flache Oberseite, steile Flanken, Buckel und eine Kante quer
+        let dome = (1.0 - d * d).sqrt().powf(0.7);
+        let bump = (vn(fx * 0.55, fy * 0.55, seed + 65) - 0.5) * 0.22 + (vn(fx * 1.6, fy * 1.6, seed + 67) - 0.5) * 0.06;
+        let ridge = (0.12 - ((dx * 0.8 - dy * 0.6) - (h01(seed, 1, 69) - 0.5) * 0.6).abs()).max(0.0) * 0.8;
+        dome + bump * dome + ridge
+    };
+    let e = 0.5 / S;
+    for y in ((cy - ry * 1.3) * S) as i32..=((cy + ry * 1.3) * S) as i32 {
+        for x in ((cx - rx * 1.3) * S) as i32..=((cx + rx * 1.3) * S) as i32 {
+            let (fx, fy) = fu(x, y);
+            let h = hgt(fx, fy);
+            if h < 0.0 {
+                continue;
+            }
+            // Neigung aus Nachbarhöhen (Einheiten: Höhe ~ ry)
+            let hx = hgt(fx + e, fy).max(0.0) - hgt(fx - e, fy).max(0.0);
+            let hy = hgt(fx, fy + e).max(0.0) - hgt(fx, fy - e).max(0.0);
+            let (gx, gy) = (hx / (2.0 * e) * ry * 0.5, hy / (2.0 * e) * ry * 0.5);
+            let n = {
+                let l = (gx * gx + gy * gy + 1.0).sqrt();
+                [-gx / l, -gy / l, 1.0 / l]
+            };
+            let l = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
+            let v = l * 0.62 + 0.34 + bias + (vn(fx * 2.2, fy * 2.2, seed + 71) - 0.5) * 0.1;
+            c.put(x, y, pick(p, v.clamp(0.0, 1.0)), h * ry * 0.8 * S);
+        }
+    }
+}
+
+/// Bemooster Findling (ein bis zwei unregelmäßige Blöcke), feine Körnung, Moos auf den Oberseiten
+pub fn rock(name: &str, seed: i32, mossy: bool) -> PropArt {
+    let (w, h) = (24, 18);
+    let mut c = hd_canvas(w, h);
+    let sp_ = stone();
+    let mut r = Rng::new(seed as u64);
+    // kleiner Nebenblock hinten, großer Block vorn
+    let side = if seed % 2 == 0 { 1.0 } else { -1.0 };
+    boulder(&mut c, w as f32 * 0.5 + side * 4.5, h as f32 * 0.42, 5.0, 4.2, &sp_, seed + 5, -0.04);
+    let (rx, ry) = (w as f32 * r.range(0.34, 0.4), h as f32 * r.range(0.34, 0.4));
+    boulder(&mut c, w as f32 * 0.5 - side * 1.5, h as f32 - ry - 1.2, rx, ry, &sp_, seed, 0.02);
+    let m = moss();
+    for y in 0..c.h {
+        for x in 0..c.w {
+            if c.a(x, y) == 0 {
+                continue;
+            }
+            let (fx, fy) = fu(x, y);
+            // Körnung und Flecken im Stein
+            let g = vn(fx * 1.7, fy * 1.7, seed + 41) * 0.6 + vn(fx * 4.5, fy * 4.5, seed + 43) * 0.4;
+            let i = c.idx(x, y);
+            c.col[i] = shade(c.col[i], 0.88 + g * 0.24);
+            if mossy && c.a(x, y - 3 * SI) == 0 && vn(fx * 0.8, fy * 0.8, seed) > 0.36 {
+                let top = c.a(x, y - SI) == 0;
+                let mt = vn(fx * 3.0, fy * 3.0, seed + 47);
+                c.tint(x, y, pick(&m, if top { 0.75 + mt * 0.25 } else { 0.5 + mt * 0.25 }), 0.82);
+            }
+        }
+    }
+    art(name, c, w as f32 / 2.0, (h - 1) as f32).shadow(20.0, 5.0).circle(12.0)
 }
 
 /// Baumstumpf mit Wurzeln und Jahresringen
 pub fn stump(name: &str, seed: i32) -> PropArt {
     let (w, h) = (24, 18);
-    let mut c = Canvas::new(w, h);
+    let mut c = hd_canvas(w, h);
     let bk = bark();
-    roots(&mut c, w as f32 / 2.0, h as f32 - 2.0, 8.0, &bk, 4, seed);
-    c.dome(w as f32 / 2.0, h as f32 - 7.0, 5.5, 5.0, &bk, 3.0, 4.0, 0.3, 0.0);
-    c.ellipse(w as f32 / 2.0, h as f32 - 11.0, 4.5, 2.0, hex(0xB08A5A));
-    c.ellipse(w as f32 / 2.0, h as f32 - 11.0, 2.5, 1.0, hex(0x8A6A44));
-    c.outline(true, 0.85);
-    PropArt::new(name, up2(&c), w, (h - 2) * 2).shadow(14.0, 4.0).circle(9.0)
+    let cx = w as f32 / 2.0;
+    roots(&mut c, cx, h as f32 - 2.0, 8.0, &bk, 4, seed);
+    dome(&mut c, cx, h as f32 - 7.0, 5.5, 5.0, &bk, 3.0, 4.0, 0.3, 0.0);
+    bark_tex(&mut c, seed, 0.4);
+    let (ty, rx, ry) = (h as f32 - 11.0, 4.5, 2.0);
+    let wood = pal(&[0x6A4A2C, 0x8A6A44, 0xA4804E, 0xB89462]);
+    for y in ((ty - ry) * S) as i32..=((ty + ry) * S) as i32 {
+        for x in ((cx - rx) * S) as i32..=((cx + rx) * S) as i32 {
+            let (fx, fy) = fu(x, y);
+            let (dx, dy) = ((fx - cx) / rx, (fy - ty) / ry);
+            let d = (dx * dx + dy * dy).sqrt();
+            if d > 1.0 {
+                continue;
+            }
+            let q = d * 4.2 + vn(fx * 1.3, fy * 2.0, seed + 5) * 0.5;
+            let ring = (q - q.floor() < 0.18) as i32 as f32;
+            let v = 0.85 - d * 0.35 - ring * 0.45 - dx * 0.1;
+            c.put(x, y, pick(&wood, v), 4.6 * S);
+        }
+    }
+    art(name, c, cx, (h - 2) as f32).shadow(14.0, 4.0).circle(9.0)
 }
 
 /// Alle Waldstil-Requisiten (Namen beginnen mit „w“)
@@ -539,62 +888,94 @@ fn vn(x: f32, y: f32, s: i32) -> f32 {
     a + (b - a) * sy
 }
 
-/// Bodenart eines 2-px-Blocks: Eckwerte der Kachel bilinear gewichtet, mit Rauschen an der
-/// Grenze (ausgefranste Ränder wie im Vorbild)
-fn ground_class(bx: i32, by: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>) -> Option<u8> {
-    let (px, py) = (bx * 2, by * 2);
+/// Bodenarten an einem Pixel: die zwei stärksten Arten (Eckwerte der Kachel bilinear gewichtet, mit
+/// Rauschen an der Grenze), Abstand ihrer Gewichte (0 = genau auf der Grenze)
+fn ground_mix(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>) -> Option<(u8, u8, f32)> {
     let (tx, ty) = (px.div_euclid(32), py.div_euclid(32));
     let c = corners(tx, ty)?;
     if c.iter().all(|&v| v == c[0]) {
-        return Some(c[0]);
+        return Some((c[0], c[0], 1.0));
     }
-    let (u, v) = ((px.rem_euclid(32) as f32 + 1.0) / 32.0, (py.rem_euclid(32) as f32 + 1.0) / 32.0);
+    let (u, v) = ((px.rem_euclid(32) as f32 + 0.5) / 32.0, (py.rem_euclid(32) as f32 + 0.5) / 32.0);
     let w = [(1.0 - u) * (1.0 - v), u * (1.0 - v), (1.0 - u) * v, u * v];
-    let mut best = (c[0], f32::MIN);
+    let (fx, fy) = (px as f32, py as f32);
+    let mut top = [(c[0], f32::MIN), (c[0], f32::MIN)];
     for k in 0..4 {
         let cl = c[k];
-        let sc: f32 = (0..4).filter(|&j| c[j] == cl).map(|j| w[j]).sum::<f32>() + (vn(bx as f32 * 0.22, by as f32 * 0.22, 40 + cl as i32) - 0.5) * 0.42 + (h01(bx, by, 7 + cl as i32) - 0.5) * 0.16;
-        if sc > best.1 {
-            best = (cl, sc);
+        if (0..k).any(|j| c[j] == cl) {
+            continue;
+        }
+        let sc: f32 = (0..4).filter(|&j| c[j] == cl).map(|j| w[j]).sum::<f32>() + (vn(fx * 0.11, fy * 0.11, 40 + cl as i32) - 0.5) * 0.42 + (vn(fx * 0.45, fy * 0.45, 7 + cl as i32) - 0.5) * 0.14;
+        if sc > top[0].1 {
+            top[1] = top[0];
+            top[0] = (cl, sc);
+        } else if sc > top[1].1 {
+            top[1] = (cl, sc);
         }
     }
-    Some(best.0)
+    if top[1].1 == f32::MIN {
+        return Some((top[0].0, top[0].0, 1.0));
+    }
+    Some((top[0].0, top[1].0, top[0].1 - top[1].1))
 }
 
-/// Farbe eines Bodenpixels im Waldstil (2 × 2 px je Bildpixel). `corners` liefert die Eckwerte
-/// einer Kachel (`G_*`), None außerhalb.
-pub fn ground_px(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>) -> Option<Rgba> {
-    let (bx, by) = (px.div_euclid(2), py.div_euclid(2));
-    let cl = ground_class(bx, by, corners)?;
-    let big = vn(bx as f32 / 11.0, by as f32 / 11.0, 3);
-    let mid = vn(bx as f32 / 4.0, by as f32 / 4.0, 5);
-    let fine = h01(bx, by, 9);
-    let col = match cl {
+/// Halme im Feinraster des Bodens (1 px): je Zelle 4 × 5 px ein Halm (heller Strich, dunkler Fuß);
+/// liefert den Tonzuschlag
+fn blades(px: i32, py: i32, seed: i32, dens: f32) -> f32 {
+    let (cx, cy) = (px.div_euclid(4), py.div_euclid(5));
+    if h01(cx, cy, seed) > dens {
+        return 0.0;
+    }
+    let bx = cx * 4 + (h01(cx, cy, seed + 1) * 4.0) as i32;
+    let base = cy * 5 + 4;
+    let hgt = 2 + (h01(cx, cy, seed + 2) * 3.0) as i32;
+    let lean = if h01(cx, cy, seed + 3) < 0.5 { -1 } else { 1 };
+    let dy = base - py;
+    if dy >= 0 && dy < hgt && px == bx + if dy * 2 >= hgt + 1 { lean } else { 0 } {
+        return 0.1 + dy as f32 / hgt as f32 * 0.12;
+    }
+    if dy == -1 && (px - bx).abs() <= 1 {
+        return -0.09;
+    }
+    0.0
+}
+
+/// Kiesel (Zellen 7 px): kleine Kuppe, hell oben links, Schatten unten rechts; Tonzuschlag
+fn pebbles(px: i32, py: i32, seed: i32, dens: f32) -> f32 {
+    let (cx, cy) = (px.div_euclid(7), py.div_euclid(7));
+    if h01(cx, cy, seed) > dens {
+        return 0.0;
+    }
+    let (ox, oy) = (cx as f32 * 7.0 + 2.0 + h01(cx, cy, seed + 1) * 3.0, cy as f32 * 7.0 + 2.0 + h01(cx, cy, seed + 2) * 3.0);
+    let r = 1.0 + h01(cx, cy, seed + 3) * 1.1;
+    let (dx, dy) = ((px as f32 + 0.5 - ox) / r, (py as f32 + 0.5 - oy) / (r * 0.8));
+    let d2 = dx * dx + dy * dy;
+    if d2 < 1.0 {
+        return 0.22 - (dx + dy) * 0.12;
+    }
+    let (sx, sy) = (dx - 0.35, dy - 0.55);
+    if sx * sx + sy * sy < 1.1 {
+        return -0.2;
+    }
+    0.0
+}
+
+/// Ton einer Bodenart von Alegre an (px, py) als Farbe
+fn ground_tone(cl: u8, px: i32, py: i32) -> Rgba {
+    let (fx, fy) = (px as f32, py as f32);
+    let big = vn(fx / 22.0, fy / 22.0, 3);
+    let mid = vn(fx / 8.0, fy / 8.0, 5);
+    let fine = vn(fx * 0.7, fy * 0.7, 9);
+    match cl {
         G_PATH => {
             let p = pal(&[0x3A2A16, 0x4A371D, 0x5A4524, 0x6A542C, 0x7C6336, 0x8E7442]);
-            let mut i = 3 + if big < 0.3 { -1 } else if big > 0.72 { 1 } else { 0 } + if mid + (fine - 0.5) * 0.2 > 0.8 { 1 } else if mid + (fine - 0.5) * 0.2 < 0.16 { -1 } else { 0 };
-            // dunkler Saum, wo Gras angrenzt (Halme werfen Schatten)
-            let edge = [(0, -1), (-1, 0), (1, 0), (0, 1)].iter().any(|&(ox, oy)| ground_class(bx + ox, by + oy, corners).is_some_and(|c| c != G_PATH));
-            if edge {
-                i -= 1;
-            }
-            // Kiesel: helle Kuppe, dunkler Schatten darunter
-            let (cx, cy) = (bx.div_euclid(5), by.div_euclid(5));
-            if h01(cx, cy, 31) < 0.1 {
-                let (ox, oy) = (cx * 5 + 1 + (h01(cx, cy, 32) * 3.0) as i32, cy * 5 + 1 + (h01(cx, cy, 33) * 3.0) as i32);
-                if (bx, by) == (ox, oy) {
-                    return Some(hex(0xA8927A));
-                }
-                if (bx, by) == (ox, oy + 1) {
-                    i = 0;
-                }
-            }
-            p[i.clamp(0, 5) as usize]
+            let t = 0.58 + (big - 0.5) * 0.4 + (mid - 0.5) * 0.3 + (fine - 0.5) * 0.12 + pebbles(px, py, 31, 0.3);
+            pick(&p, t)
         }
         G_SAND => {
             let p = pal(&[0x6A583A, 0x7C6C4A, 0x8E7E58, 0xA08E66, 0xB09E74, 0xBEAC84]);
-            let i = 3 + if big < 0.3 { -1 } else { 0 } + if fine > 0.86 { 1 } else if fine < 0.1 { -1 } else { 0 };
-            p[i.clamp(0, 5) as usize]
+            let t = 0.6 + (big - 0.5) * 0.3 + (fine - 0.5) * 0.14 + (h01(px, py, 21) - 0.5) * 0.06 + pebbles(px, py, 23, 0.06) * 0.6;
+            pick(&p, t)
         }
         _ => {
             let shade_g = cl == G_SHADE;
@@ -603,119 +984,107 @@ pub fn ground_px(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>
             } else {
                 pal(&[0x262C0E, 0x323A12, 0x3E4816, 0x4B561B, 0x586420, 0x667327, 0x7A8733])
             };
-            // große dunkle Flecken (Schatten, feuchtes Gras), mittleres Wogen, feines Korn
-            let mut i: i32 = 4;
-            let big2 = vn(bx as f32 / 6.0 + 17.0, by as f32 / 6.0, 8);
-            if big < 0.4 {
-                i -= 2;
-            } else if big < 0.5 {
-                i -= if bayer(bx, by) > 0.5 { 2 } else { 1 };
-            }
-            if big2 < 0.25 {
-                i -= 1;
-            }
-            if mid > 0.78 {
-                i += 1;
-            } else if mid < 0.18 {
-                i -= 1;
-            }
-            if fine > 0.975 {
-                i += 1;
-            } else if fine < 0.02 {
-                i -= 1;
-            }
-            // Grasbüschel: kleines „ʌ“ aus hellen Halmen mit Schatten darunter
-            let (cx, cy) = (bx.div_euclid(9), by.div_euclid(9));
+            // große dunkle Flecken (Schatten, feuchtes Gras), mittleres Wogen, feines Korn, Halme
+            let big2 = vn(fx / 12.0 + 17.0, fy / 12.0, 8);
+            let mut t = 0.64 + (big - 0.5) * 0.6 - (0.3 - big2).max(0.0) * 0.5 + (mid - 0.5) * 0.28 + (fine - 0.5) * 0.1;
+            t += blades(px, py, 51, 0.55 + mid * 0.3);
+            // Grasbüschel: kleines „ʌ“ aus hellen Halmen (Zellen 18 px) mit Schatten darunter
+            let (cx, cy) = (px.div_euclid(18), py.div_euclid(18));
             if h01(cx, cy, 51) < 0.32 + mid * 0.2 {
-                let (ox, oy) = (cx * 9 + 1 + (h01(cx, cy, 52) * 7.0) as i32, cy * 9 + 2 + (h01(cx, cy, 53) * 6.0) as i32);
-                let (dx, dy) = (bx - ox, by - oy);
-                match (dx, dy) {
-                    (0, -2) => i = 6,
-                    (-1, -1) | (1, -1) => i = 5,
-                    (0, -1) => i = 5,
-                    (-1, 0) | (0, 0) | (1, 0) => i = i.min(2),
-                    _ => {}
+                let (ox, oy) = (cx * 18 + 2 + (h01(cx, cy, 52) * 14.0) as i32, cy * 18 + 4 + (h01(cx, cy, 53) * 12.0) as i32);
+                let (dx, dy) = (px - ox, py - oy);
+                // Mittelhalm, zwei nach außen gebogene Seitenhalme
+                if dx == 0 && (-5..=0).contains(&dy) {
+                    t += 0.24 + (-dy) as f32 * 0.02;
+                } else if (dx.abs() == 1 && (-2..=0).contains(&dy)) || (dx.abs() == 2 && (-4..=-3).contains(&dy)) {
+                    t += 0.17;
+                } else if dy == 1 && dx.abs() <= 2 {
+                    t -= 0.18;
                 }
             }
-            // Blumen (auf der Wiese), Herbstblätter (im Schatten)
-            let (fx, fy) = (bx.div_euclid(13), by.div_euclid(13));
-            if h01(fx, fy, 61) < if shade_g { 0.18 } else { 0.4 } {
-                let (ox, oy) = (fx * 13 + 2 + (h01(fx, fy, 62) * 9.0) as i32, fy * 13 + 2 + (h01(fx, fy, 63) * 9.0) as i32);
-                if (bx, by) == (ox, oy) {
-                    let k = (h01(fx, fy, 64) * 4.0) as usize;
-                    return Some(if shade_g { [hex(0x8A5A24), hex(0x9E6A2A), hex(0x6A4A20), hex(0x5A86D0)][k] } else { [hex(0x5A86D8), hex(0xE2C040), hex(0xD87A30), hex(0xE6E2D2)][k] });
+            // Blumen (auf der Wiese), Herbstblätter (im Schatten): 2 × 2 px mit Schatten
+            let (gx, gy) = (px.div_euclid(26), py.div_euclid(26));
+            if h01(gx, gy, 61) < if shade_g { 0.18 } else { 0.4 } {
+                let (ox, oy) = (gx * 26 + 4 + (h01(gx, gy, 62) * 18.0) as i32, gy * 26 + 4 + (h01(gx, gy, 63) * 18.0) as i32);
+                let (dx, dy) = (px - ox, py - oy);
+                if (0..2).contains(&dx) && (0..2).contains(&dy) {
+                    let k = (h01(gx, gy, 64) * 4.0) as usize;
+                    let f = if shade_g { [hex(0x8A5A24), hex(0x9E6A2A), hex(0x6A4A20), hex(0x5A86D0)][k] } else { [hex(0x5A86D8), hex(0xE2C040), hex(0xD87A30), hex(0xE6E2D2)][k] };
+                    return if (dx, dy) == (0, 0) { shade(f, 1.12) } else { f };
                 }
-                if (bx, by) == (ox, oy + 1) {
-                    i = 1;
+                if dy == 2 && (0..2).contains(&dx) {
+                    t -= 0.3;
                 }
             }
-            p[i.clamp(0, 6) as usize]
+            pick(&p, t)
         }
-    };
+    }
+}
+
+/// Farbe eines Bodenpixels im Waldstil (HD: weiche Töne, 1 px feine Halme und Kiesel; der Shader
+/// filtert den Boden im Startgebiet bilinear). `corners` liefert die Eckwerte einer Kachel (`G_*`).
+pub fn ground_px(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>) -> Option<Rgba> {
+    let (a, b, d) = ground_mix(px, py, corners)?;
+    let mut col = ground_tone(a, px, py);
+    if a != b {
+        // weicher, ausgefranster Übergang; dunkler Saum am Pfad, wo Gras angrenzt (Halme werfen Schatten)
+        let m = 0.5 * (1.0 - smooth01(d / 0.07));
+        if m > 0.0 {
+            col = mix(col, ground_tone(b, px, py), m);
+        }
+        let near = 1.0 - smooth01(d / 0.14);
+        if (a == G_PATH || a == G_SAND) && b != G_PATH && b != G_SAND {
+            col = shade(col, 1.0 - near * 0.28);
+        }
+    }
     Some(col)
 }
 
-/// Bodenarten von La Isla Oscura (Eckwerte wie der dunkle PixelLab-Satz): Schlamm, Fels, Moos,
-/// totes Gras – im selben Malstil wie Alegre, aber dunkel
-pub fn ground_px_dark(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>) -> Option<Rgba> {
-    let (bx, by) = (px.div_euclid(2), py.div_euclid(2));
-    let cl = ground_class(bx, by, corners)?;
-    let big = vn(bx as f32 / 10.0, by as f32 / 10.0, 13);
-    let mid = vn(bx as f32 / 4.0, by as f32 / 4.0, 15);
-    let fine = h01(bx, by, 19);
+/// 0..1 → weich (Smoothstep), außerhalb begrenzt
+fn smooth01(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+/// Ton einer Bodenart von La Isla Oscura: Schlamm, Fels, Moos, totes Gras
+fn ground_tone_dark(cl: u8, px: i32, py: i32) -> Rgba {
+    let (fx, fy) = (px as f32, py as f32);
+    let big = vn(fx / 20.0, fy / 20.0, 13);
+    let mid = vn(fx / 8.0, fy / 8.0, 15);
+    let fine = vn(fx * 0.7, fy * 0.7, 19);
     let p = match cl {
         0 => pal(&[0x221E1A, 0x2C2722, 0x36302A, 0x403932, 0x4C443A, 0x5A5044]),
         1 => pal(&[0x1A1E22, 0x22282C, 0x2C3236, 0x363E42, 0x42494C, 0x525A5C]),
         2 => pal(&[0x111814, 0x161F18, 0x1C281D, 0x223222, 0x2A3C27, 0x34482E]),
         _ => pal(&[0x22221A, 0x2C2C20, 0x363626, 0x40402C, 0x4C4A32, 0x5A5638]),
     };
-    let mut i: i32 = 3;
-    if big < 0.38 {
-        i -= 1;
-    } else if big > 0.7 {
-        i += 1;
-    }
-    if mid + (fine - 0.5) * 0.35 > 0.72 {
-        i += 1;
-    } else if mid + (fine - 0.5) * 0.35 < 0.22 {
-        i -= 1;
-    }
+    let mut t = 0.58 + (big - 0.5) * 0.4 + (mid - 0.5) * 0.3 + (fine - 0.5) * 0.14;
     match cl {
         1 => {
             // unregelmäßige Felsplatten (Voronoi): dunkle Risse an den Grenzen, je Platte ein Ton
-            let (d1, d2, id) = worley(bx as f32 / 7.0 + vn(bx as f32 / 5.0, by as f32 / 5.0, 77) * 0.6, by as f32 / 5.5, 0, 75);
+            let (d1, d2, id) = worley(fx / 14.0 + vn(fx / 10.0, fy / 10.0, 77) * 0.6, fy / 11.0, 0, 75);
             let e = d2 - d1;
-            i += (id % 3) as i32 - 1;
-            if e < 0.07 && h01(bx, by, 76) < 0.85 {
-                i = 0;
-            } else if e < 0.14 {
-                i -= 1;
-            }
+            t += ((id % 3) as f32 - 1.0) * 0.12;
+            t -= (1.0 - smooth01(e / 0.09)) * 0.55;
+            // Lichtkante oben an jeder Platte
+            t += (smooth01(e / 0.09) - smooth01(e / 0.2)) * 0.08;
         }
-        0 => {
-            let (cx, cy) = (bx.div_euclid(5), by.div_euclid(5));
-            if h01(cx, cy, 81) < 0.3 {
-                let (ox, oy) = (cx * 5 + 1 + (h01(cx, cy, 82) * 3.0) as i32, cy * 5 + 1 + (h01(cx, cy, 83) * 3.0) as i32);
-                if (bx, by) == (ox, oy) {
-                    i = 5;
-                } else if (bx, by) == (ox, oy + 1) {
-                    i = 0;
-                }
-            }
-        }
-        _ => {
-            // Büschel aus totem Gras bzw. Moospolster
-            let (cx, cy) = (bx.div_euclid(9), by.div_euclid(9));
-            if h01(cx, cy, 91) < 0.35 {
-                let (ox, oy) = (cx * 9 + 1 + (h01(cx, cy, 92) * 7.0) as i32, cy * 9 + 2 + (h01(cx, cy, 93) * 6.0) as i32);
-                match (bx - ox, by - oy) {
-                    (0, -2) => i = 5,
-                    (-1, -1) | (1, -1) | (0, -1) => i = 4,
-                    (-1, 0) | (0, 0) | (1, 0) => i = i.min(1),
-                    _ => {}
-                }
-            }
+        0 => t += pebbles(px, py, 81, 0.45),
+        _ => t += blades(px, py, 91, 0.5),
+    }
+    pick(&p, t)
+}
+
+/// Bodenarten von La Isla Oscura (Eckwerte wie der dunkle PixelLab-Satz) im selben HD-Malstil wie
+/// Alegre, aber dunkel
+pub fn ground_px_dark(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>) -> Option<Rgba> {
+    let (a, b, d) = ground_mix(px, py, corners)?;
+    let mut col = ground_tone_dark(a, px, py);
+    if a != b {
+        let m = 0.5 * (1.0 - smooth01(d / 0.07));
+        if m > 0.0 {
+            col = mix(col, ground_tone_dark(b, px, py), m);
         }
     }
-    Some(p[i.clamp(0, 5) as usize])
+    Some(col)
 }

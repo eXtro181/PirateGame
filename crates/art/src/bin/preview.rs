@@ -661,8 +661,17 @@ fn main() {
         "alegre" => {
             // Startgebiet nach der Karte des Nutzers (30.11.): Mauerecke, Tor, Bögen, Türme, Hütten
             use sw_art::alegre::*;
-            let mut bg = bake_chunk(&Flat(Biome::Coast, Mat::Grass), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);
-            let put = |bg: &mut Canvas, pa: &sw_art::props::PropArt, x: i32, y: i32| bg.place(&pa.c, x, y, pa.ax, pa.ay);
+            // HD: Bilder mit 2 Texeln je Weltpixel, Hintergrund und Lagen doppelt
+            let bg0 = bake_chunk(&Flat(Biome::Coast, Mat::Grass), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);
+            let mut bg = Canvas::new(2560, 1440);
+            for y in 0..1440 {
+                for x in 0..2560 {
+                    let (i, j) = (bg0.idx(x / 2, y / 2), bg.idx(x, y));
+                    bg.col[j] = bg0.col[i];
+                }
+            }
+            let t = std::time::Instant::now();
+            let put = |bg: &mut Canvas, pa: &sw_art::props::PropArt, x: i32, y: i32| bg.place(&pa.c, x * pa.k, y * pa.k, pa.ax, pa.ay);
             // Mauerecke: West–Ost, schräg „\“ nach Südosten, Nord–Süd; links schräg „/“
             let (wh, ws) = (town_wall(0), [town_wall(1), town_wall(2), town_wall(3)]);
             let d = (WALL_LEN_S * std::f32::consts::FRAC_1_SQRT_2) as i32;
@@ -702,15 +711,27 @@ fn main() {
             ] {
                 put(&mut bg, &pa, x, y);
             }
+            eprintln!("alegre in {:.2} s", t.elapsed().as_secs_f32());
             save_lit(&bg, &format!("{out}/alegre.png"), 1);
         }
         "wald" => {
             // Waldstil nach dem Video des Nutzers (1.12.)
-            let mut bg = bake_chunk(&Flat(Biome::Coast, Mat::Grass), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);
+            // HD: Bilder liegen mit 2 Texeln je Weltpixel vor, der Hintergrund wird passend vergrößert
+            let bg0 = bake_chunk(&Flat(Biome::Coast, Mat::Grass), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 800);
+            let mut bg = Canvas::new(2560, 1600);
+            for y in 0..1600 {
+                for x in 0..2560 {
+                    let i = bg0.idx(x / 2, y / 2);
+                    let j = bg.idx(x, y);
+                    bg.col[j] = bg0.col[i];
+                }
+            }
+            let t = std::time::Instant::now();
             let all = sw_art::wald::all();
+            eprintln!("wald: {} Requisiten in {:.2} s", all.len(), t.elapsed().as_secs_f32());
             let (mut x, mut y, mut row_h) = (20, 20, 0);
             for pa in &all {
-                if x + pa.c.w > 1270 {
+                if x + pa.c.w > 2540 {
                     x = 20;
                     y += row_h + 10;
                     row_h = 0;

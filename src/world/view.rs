@@ -438,8 +438,10 @@ impl WorldView {
                 }
             }
         }
+        // Startgebiet: Boden weich gefiltert (HD-Grafik ohne Pixelraster)
+        let smooth = w.pla.is_some();
         for (s, x, y) in chunks {
-            frame.chunk(s, x, y);
+            frame.chunk(s, x, y, smooth);
         }
         // Boden-Deko der sichtbaren Eimer bei Bedarf ableiten (höchstens einige je Bild)
         let tick = self.cache.tick;
@@ -714,7 +716,7 @@ impl WorldView {
                 let crown_bot = top + oh as f32;
                 if focus.1 < p.y - 4.0 && focus.1 > top - 10.0 && focus.0 > left + 6.0 && focus.0 < left + s.w as f32 - 6.0 && focus.1 < crown_bot + 40.0 {
                     fl |= 32;
-                    cut = (s.y as f32 + oh as f32) / sw_art::atlas::PAGE as f32;
+                    cut = (s.y as f32 + oh as f32 * s.tk()) / sw_art::atlas::PAGE as f32;
                 }
             }
             if kind == "hubCrown" {
