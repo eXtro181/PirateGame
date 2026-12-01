@@ -132,6 +132,46 @@ fn water_x(p_in: vec2<f32>, shore_in: f32, depth_in: f32) -> GOut {
     if (shore_in >= 0.0) { shore = shore_in; }
     var depth = m.b;          // 0 flach → 1 tief
     if (depth_in >= 0.0) { depth = depth_in; }
+    // Comic/Tusche (Startgebiet, hd3.z): flaches Meer in drei Tiefenbändern, Brandung als weißer Saum mit
+    // Tuschkante, Schaumlinien parallel zur Küste, einzelne weiße Wellenstriche mit dunklem Schatten
+    if (G.hd3.z > 0.0 && !(m.g > 0.15 && m.g < 0.5)) {
+        let q = p_in;
+        let shallow = G.water_a.rgb * 1.4;
+        let mid = G.water_a.rgb * 0.92 + G.water_b.rgb * 0.3;
+        let deep = G.water_b.rgb * 0.9;
+        var pc = deep;
+        let dk = max(1.0 - shore, depth);
+        if (dk < 0.78) { pc = mid; }
+        if (shore < 0.2) { pc = shallow; }
+        // Schaumlinien: wandern langsam zur Küste
+        let ring = fract(shore * 5.0 - t * 0.28);
+        let rw = 0.05 * (1.0 - shore * 2.2);
+        if (shore < 0.42 && ring < max(rw, 0.012)) { pc = mix(pc, G.water_c.rgb * 0.95, 0.85); }
+        // Wellenstriche: je Zelle ein flacher Bogen, der auftaucht und wieder vergeht
+        let cs = vec2<f32>(56.0, 30.0);
+        let qd = q + vec2<f32>(t * 3.0, t * 1.2);
+        let cell = floor(qd / cs);
+        let hh = hash21(cell);
+        let lc = qd - (cell + 0.5) * cs - (vec2<f32>(hash21(cell + 7.0), hash21(cell + 13.0)) - 0.5) * cs * 0.5;
+        let vis = sin(t * 0.7 + hh * 6.283) > 0.25 && shore > 0.25;
+        let arc = lc.y + lc.x * lc.x * 0.045;
+        if (vis && abs(lc.x) < 6.0 + hh * 4.0) {
+            if (abs(arc) < 0.7) { pc = G.water_c.rgb * 0.9; }
+            else if (arc > 0.7 && arc < 1.6) { pc = pc * 0.55; }
+        }
+        // Brandung: weißer Saum am Ufer, außen eine Tuschkante
+        if (shore < 0.07) { pc = G.water_c.rgb * 0.92; }
+        if (shore >= 0.07 && shore < 0.085) { pc = vec3<f32>(0.018, 0.016, 0.026); }
+        if (shore < 0.012) { pc = vec3<f32>(0.018, 0.016, 0.026); }
+        if (G.sea_dark.z > 0.0) {
+            let kd = smoothstep(G.sea_dark.x, G.sea_dark.y, q.x) * G.sea_dark.z;
+            pc = mix(pc, pc * vec3<f32>(0.12, 0.13, 0.17), kd);
+        }
+        o.alb = vec4<f32>(pc, 1.0);
+        o.nrm = vec4<f32>(0.5, 0.5, 0.0, 0.2);
+        o.emi = vec4<f32>(0.0, 0.0, 0.0, 0.5);
+        return o;
+    }
     // Fluss und Teich der Startinsel (Maske grün ≈ 0,31): ruhiges, gemaltes Wasser wie im Vorbild –
     // dunkler Uferrand, heller türkiser Saum, Teal, dunkle Spiegelungen, wenige Kräuselstriche
     if (m.g > 0.15 && m.g < 0.5) {
