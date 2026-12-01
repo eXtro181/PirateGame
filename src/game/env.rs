@@ -298,23 +298,23 @@ pub fn env(zone: &str, sailing_open_sea: bool) -> Env {
         // Stillwasser (Prolog, Norden): ein heller, klarer Morgen – warmes Sonnenlicht, Lichtstrahlen,
         // kaum Nebel, blaugrünes Wasser im Bach; das Dorf der Ertrunkenen ahnt nichts
         "prolog_dorf" => Env {
-            rays: 1.0,
-            ambient: l(0xC8D2DC, 1.6),
+            rays: 0.3,
+            ambient: l(0xC8D2DC, 1.45),
             sky: 0.85,
-            sun: l(0xFFE6BC, 1.9),
+            sun: l(0xFFE2B4, 1.75),
             sun_dir: n3([-0.5, -0.35, 0.8]),
             shadow: 0.5,
             fog: l(0xA8BCC8, 1.0),
             fog_k: 0.02,
-            lift: [0.04, 0.045, 0.05],
-            gain: [1.1, 1.08, 1.02],
-            sat: 1.05,
-            bloom: 0.7,
+            lift: [0.035, 0.04, 0.05],
+            gain: [1.04, 1.03, 1.0],
+            sat: 0.96,
+            bloom: 0.45,
             vignette: 0.6,
             // klares, türkisblaues Wasser wie der Teich im Vorbild des Nutzers (nach Osten schwärzt
             // `sea_dark` es ein); dunkler gewählt: das helle Morgenlicht (Umgebung ×1,8) hebt es an
-            water_a: l(0x1C5A6C, 1.0),
-            water_b: l(0x0A2A40, 1.0),
+            water_a: l(0x1E6664, 1.0),
+            water_b: l(0x0B2E3C, 1.0),
             water_c: l(0xC8E6E6, 1.0),
             // Laternen brennen am Tag nur schwach
             light_k: 0.4,
