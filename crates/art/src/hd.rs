@@ -205,10 +205,23 @@ fn scale2x(c: &Canvas) -> Canvas {
 
 /// Comic/Tusche-Fassung eines Pixelbilds (1 Texel je Weltpixel) mit 2 Texeln je Weltpixel: geglättet,
 /// hochgerechnet, Helligkeit in flachen Stufen, Tuschlinien an starken Helligkeitskanten und außen.
-/// Anker und Kronenzeile verdoppeln sich, Höhen und Relief sind mitgerechnet.
-pub fn comicize(c: &Canvas) -> Canvas {
-    let a = kuwahara(c, 1);
-    let b = scale2x(&a);
+/// Ein Pixel Rand kommt dazu (für die Tusche außen): Anker werden zu `2·a + 2`, die Kronenzeile ebenso.
+/// Höhen und Relief sind mitgerechnet.
+pub fn comicize(c0: &Canvas) -> Canvas {
+    let mut c = Canvas::new(c0.w + 2, c0.h + 2);
+    c.standing = c0.standing;
+    for y in 0..c0.h {
+        for x in 0..c0.w {
+            let (s, d) = (c0.idx(x, y), c.idx(x + 1, y + 1));
+            c.col[d] = c0.col[s];
+            c.rel[d] = c0.rel[s];
+            c.emi[d] = c0.emi[s];
+            c.up[d] = c0.up[s];
+            c.ev[d] = c0.ev[s];
+        }
+    }
+    // erst hochrechnen, dann glätten: so bleiben kleine Einzelheiten (Gesichter, Knöpfe) erhalten
+    let b = scale2x(&c);
     let mut d = kuwahara(&b, 1);
     // flache Helligkeitsstufen bei gleichem Farbton
     for i in 0..d.col.len() {

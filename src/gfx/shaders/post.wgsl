@@ -37,7 +37,7 @@ const INK_DIRS: array<vec2<i32>, 4> = array<vec2<i32>, 4>(vec2<i32>(1, 0), vec2<
 /// Tuschkontur an Pixel `ip` (0..1): Umriss aufragender Dinge (Sprites, Laub, Figuren) gegen Boden und
 /// Wasser, dazu Kanten, an denen etwas Näheres vor Fernerem liegt (Bodenzeile springt um mehr als 7
 /// Weltpixel). Linienstärke wie mit der Feder: unten und rechts (Schattenseite, Licht von links oben)
-/// doppelt so breit wie oben und links.
+/// breiter als oben und links.
 fn ink_edge(ip: vec2<i32>, dimi: vec2<i32>, kind: f32, elev: f32, rs: f32) -> f32 {
     if (abs(kind - 0.5) < 0.2 || kind < 0.3) {
         return 0.0;
@@ -50,9 +50,10 @@ fn ink_edge(ip: vec2<i32>, dimi: vec2<i32>, kind: f32, elev: f32, rs: f32) -> f3
     var e = 0.0;
     for (var k = 0; k < 4; k = k + 1) {
         let d = INK_DIRS[k];
-        // innen: dick, wenn die Kante unten/rechts liegt; außen: dick, wenn das Ding oben/links liegt
-        let oi = select(r1, r1 * 2, d.x + d.y > 0);
-        let oo = select(r1, r1 * 2, d.x + d.y < 0);
+        // innen: dicker, wenn die Kante unten/rechts liegt; außen schmal, etwas breiter, wenn das Ding
+        // oben/links liegt (Federstrich)
+        let oi = select(r1, r1 + 1, d.x + d.y > 0);
+        let oo = select(1, r1, d.x + d.y < 0);
         if (up) {
             let qo = clamp(ip + d * oi, vec2<i32>(0), dimi - 1);
             let kn = textureLoad(t_c, qo, 0).a;

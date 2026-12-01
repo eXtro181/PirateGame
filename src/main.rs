@@ -695,6 +695,8 @@ fn tick(
                 app.touch.feed(&mut app.input, ui_size, g.sailing, &[], &[], &ends);
             }
             std::mem::swap(&mut app.input, &mut g.input);
+            // Startgebiet: Comic/Tusche-Bögen der Figuren und der Spielfigur einsetzen
+            art.set_comic(g.zone_key == world::Zone::Prolog);
             if !menu_open {
                 prof::time(prof::UPDATE, || g.update(dt, art, f));
             }

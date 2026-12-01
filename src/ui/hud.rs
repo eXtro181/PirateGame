@@ -510,11 +510,13 @@ impl Game {
                     let (px, py) = (bx, by - ph - 18.0);
                     Ui::panel(f, art, px, py, pw, ph);
                     // Ausschnitt: Mitte des Bildes, oberer Teil der Figur (aus dem Ankerpunkt)
+                    // (HD-Bögen: k Texel je Weltpixel)
                     let page = sw_art::atlas::PAGE as f32;
+                    let tk = s.tk();
                     let cw = 26.0f32.min(s.w as f32);
                     let top = (s.ay as f32 - 64.0).max(0.0);
-                    let (u0, v0) = ((s.x as f32 + s.ax as f32 - cw / 2.0) / page, (s.y as f32 + top) / page);
-                    let (u1, v1) = (u0 + cw / page, v0 + 26.0 / page);
+                    let (u0, v0) = ((s.x as f32 + (s.ax as f32 - cw / 2.0) * tk) / page, (s.y as f32 + top * tk) / page);
+                    let (u1, v1) = (u0 + cw * tk / page, v0 + 26.0 * tk / page);
                     f.ui.push(crate::gfx::Q {
                         p: [[px + 3.0, py + 3.0], [px + pw - 3.0, py + 3.0], [px + pw - 3.0, py + ph - 3.0], [px + 3.0, py + ph - 3.0]],
                         uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]],

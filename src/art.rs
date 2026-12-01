@@ -94,6 +94,12 @@ pub struct Art {
     pub comic_props: HashMap<String, PropDef>,
     /// im Startgebiet gesetzt: `prop` liefert dann die Comic-Fassung, wo es eine gibt
     pub comic: std::sync::atomic::AtomicBool,
+    /// Comic-Bögen der Figuren und Gegner des Startgebiets; `set_comic` tauscht sie mit `chars`
+    pub comic_chars: HashMap<String, CharSheet>,
+    /// Comic-Bogen der Spielfigur (eigener Streifen) und ob gerade die Comic-Bögen eingesetzt sind
+    pub player_comic: CharSheet,
+    pub player_comic_slot: (u32, i32, i32),
+    pub comic_on: bool,
 }
 
 /// Ein reservierter Atlasbereich, dessen Inhalt zur Laufzeit neu gezeichnet und hochgeladen wird.
@@ -698,6 +704,19 @@ impl Art {
     pub fn has(&self, name: &str) -> bool {
         self.map.contains_key(name)
     }
+    /// Startgebiet betreten/verlassen: Comic-Bögen der Figuren und der Spielfigur einsetzen bzw. zurücktauschen
+    pub fn set_comic(&mut self, on: bool) {
+        if on == self.comic_on {
+            return;
+        }
+        self.comic_on = on;
+        for (k, sh) in self.comic_chars.iter_mut() {
+            if let Some(o) = self.chars.get_mut(k) {
+                std::mem::swap(o, sh);
+            }
+        }
+        std::mem::swap(&mut self.player, &mut self.player_comic);
+    }
     pub fn prop(&self, name: &str) -> Option<&PropDef> {
         if self.comic.load(std::sync::atomic::Ordering::Relaxed) {
             if let Some(d) = self.comic_props.get(name) {
@@ -775,6 +794,9 @@ const PROLOG_COMIC: &[&str] = &[
     "tvTable0", "tvTable1",
 ];
 
+/// Figuren und Gegner des Startgebiets, die einen Comic/Tusche-Bogen bekommen
+const COMIC_CHARS: &[&str] = &["drownA", "drownB", "drownC", "drownD", "drownKeeper", "ferryman", "skeleton", "skelCaptain", "weaver", "drowned"];
+
 thread_local! {
     /// beim Aufbau gesammelte Comic-Fassungen (gehen am Ende nach `Art::comic_props`)
     static COMIC: std::cell::RefCell<HashMap<String, PropDef>> = std::cell::RefCell::new(HashMap::new());
@@ -786,13 +808,13 @@ const TILED: [&str; 8] = ["fortWall", "highWall", "ringWall", "battlement", "fen
 fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
     // Startgebiet: Comic/Tusche-Fassung aus dem rohen Bild (vor dem Pixelstil)
     let comic = if pa.k == 1 && PROLOG_COMIC.contains(&pa.name.as_str()) {
-        let mut cp = PropArt::new(&pa.name, sw_art::hd::comicize(&pa.c), pa.ax * 2, pa.ay * 2).hd(2);
+        let mut cp = PropArt::new(&pa.name, sw_art::hd::comicize(&pa.c), pa.ax * 2 + 2, pa.ay * 2 + 2).hd(2);
         cp.shadow = pa.shadow;
         cp.circle = pa.circle;
         cp.boxc = pa.boxc;
         cp.light = pa.light;
         cp.sway = pa.sway;
-        cp.overhead = pa.overhead.map(|o| o * 2);
+        cp.overhead = pa.overhead.map(|o| o * 2 + 2);
         Some(cp)
     } else {
         None
@@ -966,10 +988,37 @@ pub fn build_player(art: &mut Art, frame: &mut Frame, l: &chars::Look) {
             }
         }
     }
-    art.player = sh;
     let pg = a.pages.remove(0);
     frame.uploads.push(Upload { tex: Tex::AtlasCol, layer: page, x: rx as u32, y: ry as u32, w: sw as u32, h: shh as u32, data: pg.col });
     frame.uploads.push(Upload { tex: Tex::AtlasNrm, layer: page, x: rx as u32, y: ry as u32, w: sw as u32, h: shh as u32, data: pg.nrm });
+    // Comic/Tusche-Bogen fürs Startgebiet (HD, eigener Streifen viermal so hoch)
+    let (cpage, cx, cy) = art.player_comic_slot;
+    let chh = PLAYER_STRIP * 4;
+    let mut ca = Atlas::with_size(sw, chh);
+    ca.comic = true;
+    let mut csh = sheet(&mut ca, "player", l, 1.0, chars::Role::Player);
+    if ca.pages.len() > 1 || ca.used_px() > chh {
+        warn!("Comic-Spielerbogen passt nicht in den Streifen ({} px)", ca.used_px());
+    }
+    for d in csh.f.iter_mut() {
+        for an in d.iter_mut() {
+            for s in an.iter_mut() {
+                s.page = cpage as u16;
+                s.x = (s.x as i32 + cx) as u16;
+                s.y = (s.y as i32 + cy) as u16;
+            }
+        }
+    }
+    let cpg = ca.pages.remove(0);
+    frame.uploads.push(Upload { tex: Tex::AtlasCol, layer: cpage, x: cx as u32, y: cy as u32, w: sw as u32, h: chh as u32, data: cpg.col });
+    frame.uploads.push(Upload { tex: Tex::AtlasNrm, layer: cpage, x: cx as u32, y: cy as u32, w: sw as u32, h: chh as u32, data: cpg.nrm });
+    if art.comic_on {
+        art.player = csh;
+        art.player_comic = sh;
+    } else {
+        art.player = sh;
+        art.player_comic = csh;
+    }
 }
 
 pub fn build(frame: &mut Frame) -> Art {
@@ -1501,6 +1550,23 @@ pub fn build(frame: &mut Frame) -> Art {
         chs.insert(name.to_string(), sh);
     }
 
+    // ---------------------------------------------------------------- Comic/Tusche (Startgebiet)
+    // Bögen der Figuren und Gegner des Startgebiets in HD-Comic (getauscht von `Art::set_comic`) und
+    // ein eigener Streifen für den Comic-Bogen der Spielfigur
+    let (cpp, cpx, cpy) = a.reserve(PAGE - 8, PLAYER_STRIP * 4);
+    let player_comic_slot = (cpp as u32, cpx, cpy);
+    let mut comic_chars = HashMap::new();
+    a.comic = true;
+    for name in COMIC_CHARS {
+        if chars::PRESET_NAMES.contains(name) {
+            let (l, s) = chars::preset(name);
+            comic_chars.insert(name.to_string(), sheet(&mut a, name, &l, s, chars::preset_role(name)));
+        } else if sw_art::beasts::KINDS.iter().any(|k| k.key == *name) {
+            comic_chars.insert(name.to_string(), beast_sheet(&mut a, name));
+        }
+    }
+    a.comic = false;
+
     // ---------------------------------------------------------------- Wesen (Kreaturen-Rig)
     for k in sw_art::beasts::KINDS.iter() {
         if sw_art::beasts::sea_boss(k.key) || k.key == "seaSpider" {
@@ -1545,6 +1611,10 @@ pub fn build(frame: &mut Frame) -> Art {
     let mut art = Art {
         comic_props: COMIC.with(|m| std::mem::take(&mut *m.borrow_mut())),
         comic: std::sync::atomic::AtomicBool::new(false),
+        comic_chars,
+        player_comic: CharSheet::default(),
+        player_comic_slot,
+        comic_on: false,
         map,
         props,
         chars: chs,
