@@ -58,7 +58,12 @@ impl Game {
             return 0.0;
         }
         let (a, b) = self.world.prolog_dusk;
-        let t = ((self.player.a.x - a) / (b - a).max(1.0)).clamp(0.0, 1.0);
+        // auf der Überfahrt zählt das Floß (die Figur steht derweil verborgen am Steg)
+        let x = match (self.cutscene, self.cam_hold) {
+            (Some(Cut::Crossing { .. }), Some((cx, _))) => cx,
+            _ => self.player.a.x,
+        };
+        let t = ((x - a) / (b - a).max(1.0)).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     }
 
