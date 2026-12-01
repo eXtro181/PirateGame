@@ -1254,12 +1254,22 @@ von 14 Weltpixeln in Sonnenrichtung (auf dem Bildschirm). Wo Kronen und Dächer 
 ## 19e. Comic/Tusche im Startgebiet (1.12.)
 
 `Game::draw` setzt im Prolog `hd3.z` = 1 (Stärke; sonst setzt `main.rs` jedes Bild 0). Im Licht-Pass (`fs_light`):
-- **Lichtstufen**: Helligkeit des Lichts auf drei harte Stufen (Mitte je Stufe, Kanten schmal geglättet), Glanz als harte Spitzlichter.
-- **Schraffur**: im Kernschatten diagonale Striche im Weltraster (`fract((x + y)/4)`), bis −50 %.
-- **Tuschkonturen** (`ink_edge`, Farbe 050407): Aufragendes (Art > 0,9) gegen Boden/Wasser innen `rs` px, außen `rs` px; Laub nur außen;
-  Kanten, an denen die Bodenzeile `y/rs + Höhe` um mehr als 7 Weltpixel springt (Näheres vor Fernerem); leuchtende Stellen bleiben frei.
-- **Wasser** in sechs flachen Helligkeitsstufen; das gemalte Teich-/Flusswasser (`water_x`) mit harten Stufen und Tuschlinie am Ufer.
-Die Kunst des Startgebiets liefert flache Stufen und eigene Tuschlinien (`wald::pk`, `hd::finish_ink`, Rig `toon`), siehe `docs/ai/KUNST.md`.
+- **Lichtstufen** relativ zur hellsten Szenenbeleuchtung (`luma(Umgebung) + 0,75·luma(Sonne)`): 0,3 · 0,56 · 0,95, Kanten schmal geglättet.
+- **Rasterpunkte** in der Schattenstufe (Weltraster 3,6 px, 45° gedreht, Punktgröße nach Dunkelheit, −42 %).
+- **Schwarzflächen**: unter 19 % der Szenenhelligkeit wird der Pixel zu 90 % Tusche (Dark-Fantasy-Comic).
+- **Tuschkonturen** (`ink_edge`, Farbe 050407): Aufragendes (Art > 0,9) gegen Boden/Wasser innen `rs` px (unten/rechts `rs + 1`),
+  außen 1 px (oben/links `rs`): Federstrich, dick auf der Schattenseite; Laub nur außen; Kanten, an denen die Bodenzeile
+  `y/rs + Höhe` um mehr als 7 Weltpixel springt; leuchtende Stellen frei; in der Ferne (oben) bis 55 % schwächer. Glanz als harte Spitzlichter.
+- **Wasser** in sechs flachen Helligkeitsstufen. Meer (`water_x`, Comic-Zweig): drei Tiefenbänder, Schaumlinien zur Küste
+  (`fract(Ufer·5 − t·0,28)`), Wellenstriche je Zelle 56 × 30 px (weißer Bogen, dunkler Schatten), weißer Brandungssaum mit Tuschkante;
+  Teich und Fluss mit harten Stufen und Tuschlinie am Ufer.
+- **Klippen und Wände** (`terrain::comic_walls`, beim Fertigstellen eines Chunks, `TerrainMap::comic`): Kuwahara, sechs Helligkeitsstufen,
+  Tuschlinien an Lippe, Fuß und starken Helligkeitssprüngen.
+- **Requisiten, Figuren, Gegner, Spielfigur**: Comic-Fassungen über `hd::comicize` (Scale2x, Kuwahara, sieben Stufen, Tusche innen und außen),
+  `Art::prop` bzw. `Art::set_comic` wählen sie im Startgebiet; Wald und Bauwerke sind eigens in HD-Comic gemalt (`wald::pk`, Rig `toon`).
+- **Effekte**: Trefferzacken (`x:comicBurst*`) über `Px::Hit`, weiße Bewegungsbögen (`x:comicSwoosh`) über Hieben (`Fx::draw_comic`).
+- **Oberfläche**: Dialoge als Sprechblase (Papier F2EAD6, Tuschrand, Zipfel zum Porträt), Name im gelben Erzählkasten,
+  Porträt als Comic-Panel, Fließtext in der handgeletterten Comic-Schrift (`cglyphs`, aus der Pixelschrift gerundet und geneigt).
 
 ---
 

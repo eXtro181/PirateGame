@@ -282,3 +282,98 @@ pub fn comicize(c0: &Canvas) -> Canvas {
     }
     d
 }
+
+// ------------------------------------------------------------ Comic-Effekte und Schrift
+
+/// Trefferzacken (HD, 2 Texel je Weltpixel, Mitte = Anker): gezackter Stern, außen gelb, innen
+/// orangerot, schwarze Tuschkontur – das „Peng“ der Comics ohne Schrift
+pub fn comic_burst(seed: i32) -> Canvas {
+    let n = 64;
+    let mut c = Canvas::new(n, n);
+    c.standing = false;
+    let cx = n as f32 / 2.0;
+    let spikes = 11;
+    let rad = |a: f32, k: f32| -> f32 {
+        let f = (a / std::f32::consts::TAU * spikes as f32).fract();
+        let tri = (f - 0.5).abs() * 2.0;
+        let jit = crate::noise::h01((a * 10.0) as i32 / 6, seed, 5) * 0.12;
+        (0.5 + 0.5 * tri + jit) * k
+    };
+    for y in 0..n {
+        for x in 0..n {
+            let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cx);
+            let d = (dx * dx + dy * dy).sqrt();
+            let a = dy.atan2(dx) + std::f32::consts::PI;
+            let ro = rad(a, 29.0);
+            if d > ro {
+                continue;
+            }
+            let col = if d > ro - 2.4 {
+                [0x14, 0x11, 0x18, 255]
+            } else if d < rad(a, 15.0) {
+                [0xF2, 0x6A, 0x2A, 255]
+            } else {
+                [0xFF, 0xE6, 0x5A, 255]
+            };
+            c.put(x, y, col, 2.0);
+            c.glow(x, y, col, 0.35);
+        }
+    }
+    c
+}
+
+/// Bewegungsbogen eines Hiebs (HD, Anker = Drehpunkt links Mitte): drei sich verjüngende weiße
+/// Bogenstriche mit Tuschkante, nach rechts geöffnet
+pub fn comic_swoosh() -> Canvas {
+    let (w, h) = (96, 64);
+    let mut c = Canvas::new(w, h);
+    c.standing = false;
+    let (ox, oy) = (6.0, h as f32 / 2.0);
+    for (k, r) in [(0, 56.0f32), (1, 46.0), (2, 36.0)] {
+        for y in 0..h {
+            for x in 0..w {
+                let (dx, dy) = (x as f32 + 0.5 - ox, y as f32 + 0.5 - oy);
+                let a = dy.atan2(dx);
+                if a.abs() > 1.05 {
+                    continue;
+                }
+                // Strich: dick in der Mitte des Bogens, spitz an den Enden
+                let t = 1.0 - (a.abs() / 1.05);
+                let wdt = (1.0 + 2.8 * t) * (1.0 - k as f32 * 0.22);
+                let d = ((dx * dx + dy * dy).sqrt() - r).abs();
+                if d > wdt + 1.2 {
+                    continue;
+                }
+                let col = if d > wdt { [0x14, 0x11, 0x18, 255] } else { [0xF4, 0xF0, 0xE6, 255] };
+                c.put(x, y, col, 1.0);
+            }
+        }
+    }
+    c
+}
+
+/// Handgeletterte Comic-Schrift aus einem Pixelzeichen: zweimal Scale2x (Rundungen), leicht nach
+/// rechts geneigt, auf 2 Texel je Pixel verkleinert (deckend ab halber Deckung)
+pub fn comic_glyph(g: &Canvas) -> Canvas {
+    let mut p = Canvas::new(g.w + 1, g.h);
+    for y in 0..g.h {
+        for x in 0..g.w {
+            let (s, d) = (g.idx(x, y), p.idx(x, y));
+            p.col[d] = g.col[s];
+        }
+    }
+    let s4 = scale2x(&scale2x(&p));
+    // Neigung: oben eine Viertel-Spalte nach rechts
+    let mut sk = Canvas::new(s4.w, s4.h);
+    for y in 0..s4.h {
+        let off = ((s4.h - 1 - y) as f32 * 0.16) as i32;
+        for x in 0..s4.w {
+            let xs = x - off;
+            if xs >= 0 && xs < s4.w {
+                let (a, b) = (s4.idx(xs, y), sk.idx(x, y));
+                sk.col[b] = s4.col[a];
+            }
+        }
+    }
+    downsample(&sk, 2)
+}

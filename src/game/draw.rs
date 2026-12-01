@@ -633,6 +633,9 @@ impl Game {
         }
         self.draw_critters(f);
         self.fx.draw(f, &art.pfx);
+        if self.zone_key == Zone::Prolog {
+            self.fx.draw_comic(f, art);
+        }
         self.fx.lights(f, &art.pfx);
         // Nebelschichten je Zone (am Ende der Welt je nach Abschnitt des Endkampfs)
         let z = if self.zone_key == Zone::Ende {

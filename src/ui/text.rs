@@ -48,9 +48,11 @@ pub fn draw(f: &mut Frame, art: &Art, s: &str, x: f32, y: f32, col: [u8; 4], al:
     }
     .round();
     let y = y.round();
+    // Startgebiet: handgeletterte Comic-Schrift (gleiche Laufweiten)
+    let gl = if art.comic.load(std::sync::atomic::Ordering::Relaxed) { &art.cglyphs } else { &art.glyphs };
     for ch in s.chars() {
         if ch != ' ' {
-            if let Some((g, _)) = art.glyphs.get(&ch).or_else(|| art.glyphs.get(&fallback(ch))) {
+            if let Some((g, _)) = gl.get(&ch).or_else(|| gl.get(&fallback(ch))) {
                 if shadow {
                     f.ui_spr(g, cx + scale, y + scale, SprOpt { tint: [0, 0, 0, (col[3] as f32 * 0.75) as u8], scale, ..Default::default() });
                 }

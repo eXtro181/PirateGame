@@ -74,6 +74,8 @@ pub struct Art {
     pub props: HashMap<String, PropDef>,
     pub chars: HashMap<String, CharSheet>,
     pub glyphs: HashMap<char, (Spr, i32)>,
+    /// handgeletterte Comic-Schrift (Startgebiet, HD; gleiche Laufweiten wie `glyphs`)
+    pub cglyphs: HashMap<char, (Spr, i32)>,
     /// Zierschrift (Versalien, Graustufen, weich gefiltert gezeichnet)
     pub dglyphs: HashMap<char, DGlyph>,
     /// Schiffe je Stil (player, fire, ice, wind, earth): Kurse 0..=8, Rest gespiegelt (`ships::ship_dir`)
@@ -1046,10 +1048,19 @@ pub fn build(frame: &mut Frame) -> Art {
         }
     }
     let mut glyphs = HashMap::new();
+    let mut cglyphs = HashMap::new();
     for (ch, _) in sw_art::font::GLYPHS {
         if let Some((g, w)) = sw_art::font::glyph(*ch) {
             let s = a.add(&format!("f:{}", *ch as u32), &g, 0, 0);
             glyphs.insert(*ch, (s, w));
+            // handgeletterte Comic-Fassung fürs Startgebiet (HD)
+            let (st, kk) = (a.style, a.k);
+            a.style = false;
+            a.k = sw_art::hd::K;
+            let cs = a.add(&format!("fc:{}", *ch as u32), &sw_art::hd::comic_glyph(&g), 0, 0);
+            a.style = st;
+            a.k = kk;
+            cglyphs.insert(*ch, (cs, w));
         }
     }
     for n in sw_art::ui::ICONS {
@@ -1195,6 +1206,15 @@ pub fn build(frame: &mut Frame) -> Art {
         a.add_trim("x:webNet", &sw_art::structures::web_net(), 26, 26);
         a.add_trim("x:webG0", &sw_art::structures::web_ground(0), 38, 28);
         a.add_trim("x:webG1", &sw_art::structures::web_ground(1), 38, 28);
+        // Comic/Tusche (Startgebiet): Trefferzacken und Bewegungsbögen in HD
+        let (st, kk) = (a.style, a.k);
+        a.style = false;
+        a.k = sw_art::hd::K;
+        a.add("x:comicBurst0", &sw_art::hd::comic_burst(1), 32, 32);
+        a.add("x:comicBurst1", &sw_art::hd::comic_burst(2), 32, 32);
+        a.add("x:comicSwoosh", &sw_art::hd::comic_swoosh(), 6, 32);
+        a.style = st;
+        a.k = kk;
         // dieselben Netze als Boden-Requisiten im Spinnenschlund des Prologs (Fußpunkt nahe dem
         // oberen Rand: wer darauf steht, wird darüber gezeichnet)
         for i in 0..2 {
@@ -1612,6 +1632,7 @@ pub fn build(frame: &mut Frame) -> Art {
         comic_props: COMIC.with(|m| std::mem::take(&mut *m.borrow_mut())),
         comic: std::sync::atomic::AtomicBool::new(false),
         comic_chars,
+        cglyphs,
         player_comic: CharSheet::default(),
         player_comic_slot,
         comic_on: false,

@@ -3,7 +3,7 @@
 //! Explosionen, Zauber, Seelen; siehe `crate::pfx`). Die früheren eigenen Hiebbögen und Druckringe
 //! sind durch PixelFX ersetzt.
 
-use crate::gfx::{modes, Frame, LightDef};
+use crate::gfx::{modes, Frame, LightDef, SprOpt};
 pub use crate::pfx::Px;
 use std::cell::RefCell;
 use sw_art::noise::Rng;
@@ -556,6 +556,32 @@ impl Fx {
                         f.decals.push(q);
                     }
                 }
+            }
+        }
+    }
+
+    /// Comic/Tusche (Startgebiet): Trefferzacken über Treffern, weiße Bewegungsbögen über Hieben
+    pub fn draw_comic(&self, f: &mut Frame, art: &crate::art::Art) {
+        use crate::pfx::Px;
+        for i in &self.px.list {
+            let (x, y) = (i.x, i.y - i.z);
+            match i.px {
+                Px::Hit if i.t < 0.18 => {
+                    let k = i.t / 0.18;
+                    let s = art.spr(if ((i.x + i.y) as i32) & 1 == 0 { "x:comicBurst0" } else { "x:comicBurst1" });
+                    let sc = (0.55 + k * 0.6) * i.scale.max(0.6);
+                    let a = ((1.0 - k * k) * 255.0) as u8;
+                    let rot = ((i.x * 0.37 + i.y * 0.11).sin()) * 0.6;
+                    f.over(Frame::quad_spr(&s, x, y + 16.0 * sc, &SprOpt { scale: sc, rot, tint: [255, 255, 255, a], ..Default::default() }), false);
+                }
+                Px::Slash | Px::Slash2 | Px::Thrust | Px::Claw if i.t < 0.22 => {
+                    let k = i.t / 0.22;
+                    let s = art.spr("x:comicSwoosh");
+                    let a = ((1.0 - k) * 230.0) as u8;
+                    let sc = 0.7 * i.scale.max(0.7);
+                    f.over(Frame::quad_spr(&s, x, y, &SprOpt { scale: sc, rot: i.rot, flip: i.flip, tint: [255, 255, 255, a], ..Default::default() }), false);
+                }
+                _ => {}
             }
         }
     }

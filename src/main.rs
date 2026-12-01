@@ -431,6 +431,18 @@ fn setup(world: &mut bevy::ecs::world::World) {
                 if app.params.contains_key("rest") {
                     g.save.prolog_quest |= game::prolog::Q_REST;
                 }
+                // &talk: Gespräch mit dem nächsten Bewohner öffnen (Dialog- und Sprechblasen-Bilder)
+                if app.params.contains_key("talk") {
+                    let (px, py) = (g.player.a.x, g.player.a.y);
+                    let near = g.npcs.iter().enumerate().min_by(|a, b| {
+                        let da = (a.1.a.x - px).powi(2) + (a.1.a.y - py).powi(2);
+                        let db = (b.1.a.x - px).powi(2) + (b.1.a.y - py).powi(2);
+                        da.partial_cmp(&db).unwrap()
+                    });
+                    if let Some((i, _)) = near {
+                        g.talk(i);
+                    }
+                }
                 // &reach: Erreichbarkeitstest der Startinsel (Konsole: REACH …)
                 if app.params.contains_key("reach") {
                     g.reach_test();

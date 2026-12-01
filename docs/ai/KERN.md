@@ -36,6 +36,9 @@ Meeresspinne, Mond, Ketten, Wirbel), Titelbild (`build_title`: seit Runde 14 nur
 Kamera auf Zielpixel gerundet, in FullHD halbe Weltpixel; `SprOpt.squash/skew` für Stauchen/Scheren; `fog_layer` mit Parallaxe; Flag `HERO` 128 = Spielfigur;
 Flag `SMOOTH` 16 setzt `quad_spr` selbst bei HD-Sprites (`Spr.k` = 2: weich gefiltert), `Frame::chunk(.., smooth)` beim Boden des Startgebiets;
 `hd3.z` = Comic/Tusche im Licht-Pass (setzt `Game::draw` im Prolog, `main.rs` jedes Bild 0);
+Comic im Startgebiet: `Art::prop` liefert bei `art.comic` die Fassung aus `comic_props` (Liste `PROLOG_COMIC`), `Art::set_comic` (main.rs) tauscht
+`comic_chars` (`COMIC_CHARS`) und den Comic-Spielerbogen (eigener Streifen 4 × `PLAYER_STRIP`) ein; `text::draw` nimmt dann `cglyphs`;
+`Hud::bubble` zeichnet Sprechblasen; `Frame::ui_spr` löscht Flag 16 (in der UI „grau“) bei HD-Bildern;
 Überlagerung Modus 11 `SIL` = Silhouette hinter Verdeckern;
 die Windstärke steht auf allen vier Ecken, der Vertex-Shader schwenkt nur die oberen über `vertex_index`), `render.rs` (G-Puffer, Licht-Pass mit Punktlichtern,
 Schatten und Wolkenschatten (Rauschen als 4. Textur), Bloom, Tilt-Shift, Grading, UI), Shader `common/scene/post.wgsl`.

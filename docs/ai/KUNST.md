@@ -93,7 +93,8 @@ Requisiten (`all()`): `wOak0..2`, `wAutumn0/1`, `wDeadOak0`, `wBirch0/1`, `wDark
 ## hd.rs – HD-Grafik (1.12.)
 
 `K` = 2 Texel je Weltpixel; `downsample` (Kastenfilter, Farbe linear gemittelt, deckend ab halber Deckung, Relief/Höhe umgerechnet), `finish` (+ dünne Kontur),
-`finish_ink` (+ Tuschkontur außen, 1 Texel).
+`finish_ink` (+ Tuschkontur außen, 1 Texel). `comicize`: Comic-Fassung eines Pixelbilds (1 px Rand, Scale2x, Kuwahara, sieben Stufen,
+Tusche innen/außen; Anker `2·a + 2`); `Atlas.comic` setzt es beim Einfügen ein. `comic_burst`, `comic_swoosh` (Effekte), `comic_glyph` (Schrift).
 HD-Bilder tragen `PropArt.k` = 2 (Bild, Anker, Kronenzeile in Texeln; `overhead()` nach `hd()` rechnet Weltpixel um); `add_prop` setzt `Atlas.k`,
 `Atlas::add_hd` legt w·k × h·k Texel ab, `Spr.k` merkt die Dichte (w, h, ax, ay bleiben Weltpixel). `rig::render_oblique_hd`: Rig vergrößert,
 Muster (`pat_off`, Maserung weich über `hq`), Verschattung und Punkte in Weltmaßen, ohne Pixelkontur; `render_oblique_hd_style(.., true)` = vier flache Stufen.

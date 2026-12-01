@@ -458,6 +458,10 @@ impl Frame {
     pub fn ui_spr(&mut self, s: &Spr, x: f32, y: f32, o: SprOpt) {
         // x,y = linke obere Ecke
         let mut q = Self::quad_spr(s, x + s.ax as f32 * o.scale, y + s.ay as f32 * o.scale, &o);
+        // in der Oberfläche heißt Flag 16 „grau“: HD-Bilder setzen es nur, wenn es verlangt ist
+        if o.flags & flags::SMOOTH == 0 {
+            q.ext[3] &= !flags::SMOOTH;
+        }
         if o.flip {
             let w = s.w as f32 * o.scale;
             for p in q.p.iter_mut() {
