@@ -32,7 +32,7 @@ struct Globals {
     fx8: vec4<f32>,       // Gezeiten: Wasserkante (0 Nordwest … 1 Südost), an, frei, frei
     tone_lo: vec4<f32>,   // Farbtrennung: Faktor Schatten
     tone_hi: vec4<f32>,   // Farbtrennung: Faktor Lichter
-    sea_dark: vec4<f32>,  // Startinsel: Meer dunkelt nach Süden ab (y Beginn, y Ende, Stärke, frei)
+    sea_dark: vec4<f32>,  // Startgebiet: Meer dunkelt nach Osten ab (x Beginn, x Ende, Stärke, Himmelsblau)
     lights: array<Light, 48>,
 };
 @group(0) @binding(0) var<uniform> G: Globals;

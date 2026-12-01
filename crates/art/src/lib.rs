@@ -22,3 +22,4 @@ pub mod ui;
 pub mod pixellab;
 pub mod pixstyle;
 pub mod wrecktown;
+pub mod alegre;

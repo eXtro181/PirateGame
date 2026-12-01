@@ -1,5 +1,5 @@
-//! Überfahrt mit dem Fährmann (Startinsel): vom Steg der Galgeninsel zum Anleger der Spinneninsel
-//! und zurück. Das Fährfloß folgt einem Kurs über offenes Wasser (`World.prolog_ferry_path`, A*
+//! Überfahrt mit dem Fährmann (Startgebiet): vom Fährsteg von La Isla Alegre zum Anleger von La
+//! Isla Oscura und zurück. Das Fährfloß folgt einem Kurs über offenes Wasser (`World.prolog_ferry_path`, A*
 //! um die Küsten herum), dreht sich in Fahrtrichtung (16 Kurse wie die Schiffe), der Fährmann
 //! stakt am Heck, die Spielfigur steht am Bug; danach steht man am anderen Ufer neben ihm.
 //! Fährmann und Floß warten immer an dem Ufer, an dem man zuletzt angekommen ist
@@ -28,7 +28,7 @@ fn raft_frame(h: f32) -> (usize, bool) {
 }
 
 impl Game {
-    /// Ist man (mit dem Fährmann) zur Spinneninsel übergesetzt?
+    /// Ist man (mit dem Fährmann) nach La Isla Oscura übergesetzt?
     pub fn prolog_across(&self) -> bool {
         self.save.prolog_quest & Q_ACROSS != 0
     }
@@ -122,7 +122,7 @@ impl Game {
             self.sfx_vol.push(("plunge", 0.16));
         }
         if t0 < 2.0 && t >= 2.0 {
-            self.ui.whisper(if to_si { "Das Wasser wird dunkler, je weiter das Floß gleitet … bis es schwarz ist wie Tinte." } else { "Hinter dir versinkt die Spinneninsel im Dunkel. Vorn leuchtet der Turm von Stillwasser." });
+            self.ui.whisper(if to_si { "Das Wasser wird dunkler, je weiter das Floß gleitet … bis es schwarz ist wie Tinte." } else { "Hinter dir versinkt La Isla Oscura im Dunkel. Vorn leuchtet der rot-weiße Turm von La Isla Alegre." });
         }
         if t < total {
             return false;

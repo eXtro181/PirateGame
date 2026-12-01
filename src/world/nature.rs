@@ -692,7 +692,7 @@ impl World {
                     continue;
                 }
                 // die PixelLab-Insel und der Prolog haben ihren Boden fertig gemalt
-                if self.pl.as_ref().is_some_and(|p| p.covers(tx, ty)) || self.plp.as_ref().is_some_and(|p| p.covers(tx, ty)) {
+                if self.pl.as_ref().is_some_and(|p| p.covers(tx, ty)) || self.plp.as_ref().is_some_and(|p| p.covers(tx, ty)) || self.pla.as_ref().is_some_and(|p| p.covers(tx, ty)) {
                     continue;
                 }
                 let biome = self.biome[i];

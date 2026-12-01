@@ -658,6 +658,52 @@ fn main() {
             }
             save_lit(&bg, &format!("{out}/wrecktown.png"), 1);
         }
+        "alegre" => {
+            // Startgebiet nach der Karte des Nutzers (30.11.): Mauerecke, Tor, Bögen, Türme, Hütten
+            use sw_art::alegre::*;
+            let mut bg = bake_chunk(&Flat(Biome::Coast, Mat::Grass), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);
+            let put = |bg: &mut Canvas, pa: &sw_art::props::PropArt, x: i32, y: i32| bg.place(&pa.c, x, y, pa.ax, pa.ay);
+            // Mauerecke: West–Ost, schräg „\“ nach Südosten, Nord–Süd; links schräg „/“
+            let (wh, ws) = (town_wall(0), [town_wall(1), town_wall(2), town_wall(3)]);
+            let d = (WALL_LEN_S * std::f32::consts::FRAC_1_SQRT_2) as i32;
+            for k in 0..4 {
+                put(&mut bg, &ws[2], 120 - d / 2 - k * d, 190 + d / 2 + k * d + 10);
+            }
+            for k in 0..3 {
+                put(&mut bg, &wh, 152 + k * 64, 200);
+            }
+            let (x0, y0) = (120 + 3 * 64, 190);
+            for k in 0..4 {
+                put(&mut bg, &ws[0], x0 + d / 2 + k * d, y0 + d / 2 + k * d + 10);
+            }
+            let (x1, y1) = (x0 + 4 * d, y0 + 4 * d);
+            for k in 0..4 {
+                put(&mut bg, &ws[1], x1, y1 + 16 + k * 32 + 10);
+            }
+            let dp = deck_plank();
+            for k in 0..8 {
+                let s = k as f32 * DECK_STEP * std::f32::consts::FRAC_1_SQRT_2;
+                put(&mut bg, &dp, 120 + s as i32, 700 - s as i32);
+            }
+            put(&mut bg, &deck_round(), 980, 560);
+            for (pa, x, y) in [
+                (town_gate(), 660, 250),
+                (river_arch(0), 880, 230),
+                (river_arch(1), 1050, 250),
+                (lighthouse_rw(), 1200, 380),
+                (lighthouse_dark(), 1200, 700),
+                (cottage(0), 120, 470),
+                (cottage(1), 260, 470),
+                (cottage(2), 390, 470),
+                (cottage(3), 520, 470),
+                (sailboat(0), 640, 470),
+                (sailboat(1), 760, 470),
+                (deck_post(), 840, 470),
+            ] {
+                put(&mut bg, &pa, x, y);
+            }
+            save_lit(&bg, &format!("{out}/alegre.png"), 1);
+        }
         "fort" => {
             use sw_art::structures::*;
             let mut bg = bake_chunk(&Flat(Biome::Fire, Mat::Cobble), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 720);

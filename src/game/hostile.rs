@@ -69,12 +69,12 @@ impl Game {
         }
         self.world.settlement_of(x, y)
     }
-    /// Prolog: das Dorf Stillwasser (nördlich des Galgenwegs) und die Kneipe gehören zusammen
+    /// Prolog: das Dorf Stillwasser (in der Stadtmauer) und die Kneipe gehören zusammen
     fn prolog_town(&self, x: f32, y: f32) -> Option<&'static str> {
         if self.world.zone_at(x, y) != Zone::Prolog {
             return None;
         }
-        (self.world.interior_at(x, y).is_some() || y < self.world.prolog_areas.0).then_some(super::gallows::TOWN)
+        (self.world.interior_at(x, y).is_some() || self.world.prolog_town_at(x, y)).then_some(super::gallows::TOWN)
     }
     fn town_hostile(&self, k: Option<&str>) -> bool {
         k.is_some_and(|k| self.save.hostile.iter().any(|h| h == k))

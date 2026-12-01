@@ -121,7 +121,7 @@ impl Game {
     pub fn draw(&mut self, art: &Art, f: &mut Frame, dt: f32) {
         // Licht und Stimmung der Zone
         env::apply(&self.env_cur, &mut f.g, self.opt.dark, self.opt.exposure, self.opt.fx_high);
-        // Startinsel: um die Dorfinsel blaues Meer, zur Spinneninsel hin wird es fast schwarz
+        // Startinsel: um La Isla Alegre blaues Meer, nach Osten (La Isla Oscura) fast schwarz
         if self.zone_key == Zone::Prolog && self.world.prolog_sea_dark.1 > 0.0 {
             let (a, b) = self.world.prolog_sea_dark;
             // w: der helle Morgenhimmel spiegelt sich blau statt grauweiß
@@ -159,6 +159,7 @@ impl Game {
         self.draw_ferry(art, f);
         self.draw_finale(art, f);
         self.draw_crossing(art, f);
+        self.draw_prolog_decks(art, f);
         self.draw_prolog_coffin(art, f);
         self.draw_weaver(art, f);
         self.draw_prolog_echoes(f);
@@ -290,7 +291,12 @@ impl Game {
         }
         // Bosse
         for (i, b) in self.bosses.iter().enumerate() {
-            if b.hidden || (b.state == BS::Dormant && b.climb <= 0.0) || !vis(b.a.x, b.a.y, 300.0) {
+            if b.hidden || (b.state == BS::Dormant && b.climb <= 0.0 && !b.under) || !vis(b.a.x, b.a.y, 300.0) {
+                continue;
+            }
+            if b.under {
+                // Meeresspinne kopfüber unter der Brücke über dem Schlund
+                self.draw_spider_under(art, f, b);
                 continue;
             }
             if b.climb > 0.0 {
@@ -375,7 +381,12 @@ impl Game {
                 }
             } else if let Some(sh) = art.chars.get(b.monster) {
                 // in Zwischensequenzen genau die gesetzte Pose
-                let pose = if b.cine { b.a } else { boss_pose(&b.a, ph) };
+                let mut pose = if b.cine { b.a } else { boss_pose(&b.a, ph) };
+                // Satz der Meeresspinne auf den Rand des Schlunds
+                if b.hop > 0.0 {
+                    f.shadow(b.a.x, b.a.y, 60.0, 16.0, 0.35);
+                    pose.y -= b.hop;
+                }
                 draw_char(f, sh, &pose, fl, [255; 4], 0.45);
             }
             if !b.dead() {

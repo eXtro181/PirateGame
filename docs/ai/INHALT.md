@@ -7,22 +7,23 @@ Erwachen auf dem Sarghaufen `Cut::Wake`; oben Boss Kapitän Kielholer (Skelett, 
 keine Siedlung), Glutwacht `hain` (Festung/Hub), Aschebucht `asche` (Glut, Siedlung Glutgrund), Frostgrotte `frost` (Siedlung Reifstein),
 Hafen Rabenwacht `raben` (Stadt), Fluchmangroven `mangroven` (Pfahldorf Moorhain), Ende der Welt `ende` (Meer in der Südost-Ecke,
 nur per Schiff durch den Strudel), **Wrackzwinger** `prolog` (Zone `Prolog`, Nordwest-Ecke, nur zu Beginn; Ortsnamen nach Bereich:
-Stillwasser, Galgeninsel, Spinneninsel, Der Abgrund).
+Stillwasser, La Isla Alegre, La Isla Oscura, Der Schlund).
 
 ## Prolog
 
-**Prolog** (`save.prolog`, neue Spielstände beginnen hier; Entwurf 4 vom 29.11.): drei Inseln aus PixelLab-Grafik, von Norden nach Süden immer düsterer.
+**Prolog** (`save.prolog`, neue Spielstände beginnen hier; Karte des Nutzers vom 30.11.): zwei Inseln, von West nach Ost immer düsterer.
 Man erwacht am Tresen der Kneipe **„Zur Letzten Flut“** (`Cut::Washed`:
 Gläserklirren im Dunkeln, die Kneipe blendet auf, man sitzt zusammengesunken vor der Theke und steht auf, „Wirt Klaas:
 Na, endlich wach?“) in **Stillwasser**, einem hellen Dorf voller freundlicher Ertrunkener (Lichtstimmung `prolog_dorf`: heller Morgen, Lichtstrahlen;
 in der Kneipe `kneipe`; Musik „leine“), die nicht wissen, dass sie tot sind (Dialoge:
-Wirt, zwei Zecher, Fischersfrau Ebba, der alte Hinnerk, Matrose Jesko am Gezeitendamm, der vor dem Süden warnt).
-Vorbild Hirta (Village Bay): Leuchtturm-Kneipe auf dem Hügel, Platz darunter, Häuserreihe an der Dorfstraße, Kai an der Bucht; der Bach fällt über jede Stufe in die Bucht.
-Vom Hafen führt der **Gezeitendamm** (Galgentor am Anfang, Holzbrücke über den Priel) zur **Galgeninsel** (Galgen auf der Kuppe, Gräber, Rastfeuer, der Gehenkte).
-Vom Steg der Galgeninsel stakt der **Fährmann** sein Floß hinüber (`Cut::Crossing`, `crossing.rs`), das Meer wird tintenschwarz, zur **Spinneninsel**:
-Gebein, Netze und Lenes Kokon im Hochland, ein Wrackfriedhof und der **Abgrund**, ein riesiges Loch, in das zwei Bäche stürzen; über ihm schwebt ein Steg.
+Wirt, zwei Zecher, Fischersfrau Ebba, der alte Hinnerk, Matrose Jesko am Galgentor, der vor dem Hinausgehen warnt).
+**La Isla Alegre**: Dschungelinsel; Stillwasser liegt hinter einer achteckigen Stadtmauer, der Fluss fließt durch Nord- und Südwestbogen, Lenes Brücke im Dorf;
+das Haupttor unten rechts ist das **Galgentor**; draußen der Galgenplatz (Galgen, Gräber, Rastfeuer, der Gehenkte), die Stege mit Booten, der rot-weiße Leuchtturm.
+Vom Fährsteg stakt der **Fährmann** sein Floß hinüber (`Cut::Crossing`, `crossing.rs`), das Meer wird tintenschwarz, nach **La Isla Oscura**:
+Felsinsel mit hohen Klippen, dunkler Leuchtturm, Geisterschiff, Nordstrand mit zwei Stegen, Gebein, Netze und Lenes Kokon,
+in der Mitte der **Schlund** mit schräger Brücke und runder Plattform (Sarg, drei Fackeln); unter der Brücke krabbelt die Spinne.
 Licht, Nebel und Musik folgen dem Weg (`game/prolog.rs`).
-Je näher man der lauernden Spinne kommt, desto lauter und häufiger hört man ihre Schritte (fern „rustle“, nah „skitter“, Lautstärke über `Game.sfx_vol`),
+Je näher man der Spinne unter der Brücke kommt, desto lauter und häufiger hört man ihre Schritte (fern „rustle“, nah „skitter“, Lautstärke über `Game.sfx_vol`),
 die Musik verstummt, und drei Vorahnungen erscheinen als leise Zeile (`Ui::whisper`): „… ein leises Rascheln …“ (1500 px), „… was bewegt sich da …?“
 (1000 px), „… Schritte.
 Viele Beine. Ganz nah …“ (640 px).
@@ -45,9 +46,9 @@ Kokon mit Lene (`prolog_cocoon`, +150 Perlen); `BELL` = Totenglocke.
 Ablauf 29.11. (`save.prolog_quest`, `prolog::Q_*`): Klaas' erstes Gespräch setzt `plea_t` → Glocke (`ring_bell`, spätestens 240 px vor dem Tor) → Flehen;
 Gerufene: `prolog_called` (NPCs fort), Walker gehen zu `World.prolog_creek` und verschwinden, sind nicht angreifbar.
 Gegner `bellDrown` ×3 an `prolog_bell_spawns` (bis `Q_SHUT`), `hanged` (elite, bis `Q_HANGED`) an `prolog_hanged` – `prolog_spawns` in `spawn_all`.
-Gegenstand `lenesCloth` (`Use::Quest(0)`) → Jesko setzt `Q_GATE`; Fallgitter `galgentor` (`World.prolog_gate`, `update_prolog_gate`), `Q_SHUT` 90 px südlich.
+Gegenstand `lenesCloth` (`Use::Quest(0)`) → Jesko setzt `Q_GATE`; Fallgitter `galgentor` (`World.prolog_gate`, `update_prolog_gate`), `Q_SHUT` draußen 90 px vom Tor.
 Rastfeuer `plFirePit` (`World.prolog_rest`, `Use::Quest(1)`, `Q_REST`); Tod ohne Spinne/Dorf → `prolog_revive` → `prolog_revive_at`.
-Fährmann `prologFerry` (Steg der Galgeninsel) bzw. `prologFerry2` (Anleger der Spinneninsel): `Cmd::Ferry` → `Cut::Crossing` (8,5 s), setzt bzw. löscht `Q_ACROSS`.
+Fährmann `prologFerry` (Fährsteg von Alegre) bzw. `prologFerry2` (Anleger von Oscura): `Cmd::Ferry` → `Cut::Crossing` (8,5 s), setzt bzw. löscht `Q_ACROSS`.
 Weberin: `WEAVER_GIFTS` (`Cmd::Gift`, Gegenstände `weaverThread`/`weaverSilk`/`weaverFang`, Wirkung in `derived`).
 `end_prolog` setzt `Q_FINALE` → nach `Cut::Wake` `Cut::Finale` (`ferry.rs` `P_*`: Kielholer, 3 Skelette) → erstes Säbelfeuer löscht `Q_FINALE`, Banner.
 Im Prolog kein Perlenfleck, keine Seekarte.

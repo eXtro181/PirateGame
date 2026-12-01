@@ -34,8 +34,8 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
 
 ## 2. Geschichte und Spielablauf
 
-0. **Prolog – Stillwasser, die Galgeninsel und der Abgrund** (Entwurf 4, 29.11.):
-   Das Spiel beginnt auf **Stillwasser** in der Nordwest-Ecke, drei mit PixelLab gestalteten Inseln, die nach Süden immer düsterer werden.
+0. **Prolog – Stillwasser, La Isla Alegre und La Isla Oscura** (Karte des Nutzers, 30.11.):
+   Das Spiel beginnt in der Nordwest-Ecke der Welt auf zwei Inseln, die von West nach Ost immer düsterer werden.
    Man erwacht **am Tresen der Kneipe „Zur Letzten Flut“**:
    Gläserklirren im Dunkeln, dann blendet die warme Schankstube auf – eingerichtet wie eine echte Hafenkneipe:
    ein langer Schanktresen mit Messingleiste, Zapfhähnen, Krügen und Kerzen, Barhocker davor, hinter dem kahlen,
@@ -44,53 +44,48 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
    Anker, Netze und die Piratenflagge.
    An den Tischen sitzen Zecher (einer schläft über seinem Glas, einer würfelt seit hundert Jahren nur Sechsen), einer steht am Tresen.
    „Na, endlich wach?“
-   **Die drei Inseln (Entwurf 4, 29.11.; natürlich überarbeitet 30.11.)**: Vorbild ist **Hirta (St Kilda)** mit der Village Bay – eine echte,
-   verlassene Insel, deren Dorf am Hang über einer Bucht liegt. Die **Dorfinsel** steigt nach Norden zu einem Hügel an, auf dem ein **Leuchtturm**
-   mit vier Geschossen steht; in seiner offenen Glockenstube hängt die Totenglocke, an seinen Fuß ist eine Galeone gebaut, deren Rumpf die Schankstube bildet.
-   Die Terrassen folgen den Höhenlinien im Bogen um die Bucht: im Dorf Trockenmauern mit Steintreppen, draußen grasige Hänge, an den offenen Küsten
-   Basaltklippen mit hellen Kotstreifen der Seevögel und Flechten. Oben unter dem Hügel liegt der Platz mit Brunnen und Ständen, darunter stehen die Häuser
-   von **Stillwasser** in einer Reihe an der Dorfstraße, unten am Wasser der Kai mit vertäuten Booten, am Westufer die Fischer, am Osthang die Obstwiese in Reihen.
-   Der Bach entspringt auf der Hochweide, fließt schmal im Kerbtal durchs Dorf, fällt in gebogenen Fällen über jede Stufe und zuletzt über die Kaimauer
-   in die Bucht; über ihn führen drei Holzbrücken mit Geländer (an der Dorfstraße verschwand Lene). Bäume wachsen geschützt im Bachtal und am Hangfuß.
-   Jede Terrasse, in die man hinabspringen kann, hat eine Treppe zurück. Um die Dorfinsel liegt klares, blaues Meer.
-   Vom Hafen führt der **Gezeitendamm** – Wasser zu beiden Seiten, eine Holzbrücke über den Priel – zur kleinen **Galgeninsel**;
-   am Dammanfang sperrt das **Galgentor** (Fallgitter zwischen Mastpfosten) den einzigen Weg.
-   Auf der Galgeninsel steht der Galgen auf einer Kuppe, darunter Gräber, Mastgalgen, das Rastfeuer und der Gehenkte;
-   im Süden wartet am Steg der **Fährmann** (Kapuzenmantel, Laterne) mit seinem Floß.
-   Auf seinem **Fährfloß** stakt er hinüber zur **Spinneninsel** – das Floß folgt dem offenen Wasser um die Küsten und dreht sich in Fahrtrichtung –,
+   **La Isla Alegre** (links, im blauen Meer): eine Dschungelinsel mit erdigen Klippen, Palmen an der Küste, dichtem Wald und zwei Hügeln im Norden,
+   zwischen denen der **Fluss** entspringt. In der Mitte liegt **Stillwasser** hinter einer achteckigen **Stadtmauer** mit Zinnen: im Nordbogen fließt
+   der Fluss hinein, schlängelt sich unter einer Holzbrücke hindurch (dort verschwand Lene), verlässt das Dorf im Südwestbogen und stürzt als Wasserfall
+   ins Meer. Im Dorf die Kneipe mit dunklem Dach, Hütten mit roten Ziegeldächern, der Platz mit Brunnen, Ständen und der **Totenglocke** an ihrem Mast.
+   Das große Tor unten rechts ist das **Galgentor**; draußen liegen der Galgenplatz, im Südosten die Stege mit Fischerbooten und auf der Ostspitze
+   der **rot-weiße Leuchtturm**. Um La Isla Alegre liegt klares, blaues Meer.
+   Vor dem Tor stehen Galgen und Mastgalgen, Gräber, das Rastfeuer und der Gehenkte; am Fährsteg wartet der **Fährmann** (Kapuzenmantel, Laterne) mit seinem Floß.
+   Auf seinem **Fährfloß** stakt er hinüber nach **La Isla Oscura** – das Floß folgt dem offenen Wasser und dreht sich in Fahrtrichtung –,
    und das Meer wird dabei immer dunkler, bis es schwarz ist wie Tinte.
-   Dort liegen Gebein am Weg, Netze und Lenes Kokon im Hochland, ein Wrackfriedhof, das **Geisterschiff** an der Südwestküste –
-   und der **Abgrund**, ein eingestürzter Höhlenschlund mit zerklüftetem Rand (Vorbild Holes of Scraada, Shetland), in den zwei Bäche als Wasserfälle stürzen.
-   Ein Laufsteg aus Planken führt hinaus auf eine Plattform, die über der Tiefe schwebt; dort erscheint später der Sarg.
+   La Isla Oscura ist eine graue Felsinsel mit hohen Basaltklippen: auf der Nordwestspitze der **dunkle Leuchtturm** mit kaltem Glimmen, westlich davor
+   das **Geisterschiff**, im Norden ein Strand mit zwei Stegen und einem Wrackfriedhof, Gebein am Weg, Netze, Eier und Lenes Kokon –
+   und in der Mitte der **Schlund**, ein riesiges rundes Loch ins Schwarze. Eine schräge **Brücke** führt von Südwest nach Nordost darüber,
+   in ihrer Mitte eine **runde Plattform**; dort erscheint später der Sarg zwischen drei Fackeln. Unter der Brücke krabbelt die Spinne.
    Draußen liegt **Stillwasser**, ein helles Dorf im Morgenlicht voller freundlicher **Ertrunkener** (fahle, meergrüne Haut, nasses Haar, Tang an der Kleidung,
    schwach leuchtende Augen), die nicht wissen, dass sie tot sind:
-   ein Dorfplatz mit Brunnen und Marktständen, Fachwerkhäuser, die Ecke der Fischer mit Netzen und Booten, Obstwiesen jenseits einer Brücke über den Bach.
-   Es ist immer Morgen, das Bier schmeckt nach Salz, die Netze sind immer leer, und alle raten: Geh nicht nach Süden.
-   Am Gezeitendamm warnt Matrose Jesko.
+   ein Dorfplatz mit Brunnen und Marktständen, Hütten mit roten Dächern, das Westviertel jenseits der Brücke über den Fluss, wo der alte Hinnerk Netze flickt.
+   Es ist immer Morgen, das Bier schmeckt nach Salz, die Netze sind immer leer, und alle raten: Fahr nicht hinüber.
+   Am Galgentor warnt Matrose Jesko.
    Man kann die Ertrunkenen angreifen – aber dann **erhebt sich ganz Stillwasser**:
    Alle Dorfbewohner werden zu einer zornigen, meergrünen Meute, die viel zu stark ist.
-   Erschlagen sie einen, wird es schwarz, und man hängt am Galgen auf der Kuppe der Galgeninsel,
+   Erschlagen sie einen, wird es schwarz, und man hängt am Galgen auf dem Galgenplatz vor dem Tor,
    darunter steht stumm die Menge mit Fackeln („Stillwasser vergibt nicht.“).
-   Dann sinkt die Nacht herab, die Menge wendet sich ab und verliert sich im Nebel, und eine Laterne schwankt den Weg vom Steg herauf:
-   Der **Fährmann** steigt die Kuppe hinauf, schneidet den Strick durch, hebt den Leichnam auf („Die Wächterin wartet schon.“) und rudert ihn hinüber.
-   Auf der Spinneninsel übernimmt die Spinne – von da an wie bei der Niederlage gegen sie.
+   Dann sinkt die Nacht herab, die Menge wendet sich ab und verliert sich im Nebel, und eine Laterne schwankt die Straße von den Stegen herauf:
+   Der **Fährmann** schneidet den Strick durch, hebt den Leichnam auf („Die Wächterin wartet schon.“) und stakt ihn hinüber.
+   Auf La Isla Oscura übernimmt die Spinne – von da an wie bei der Niederlage gegen sie.
    Ist die Spinne schon tot, verblasst die Galgennacht einfach, und man erwacht am Galgenstrand.
-   Wer über den Damm geht, dem dämmert es: Bannpfähle mit Schädeln, Galgen mit Gehängten, Käfige, Gräber, tote und bleiche Bäume auf der Galgeninsel.
-   Drüben auf der Spinneninsel Gebein – Schädelhaufen, sitzende Tote, Knochen –, Netze auf Pfählen und über dem Boden, Kokons, Eier, nur Leuchtpilze geben Licht;
-   im Osten ein Wrackfriedhof mit drei Schiffen im Morast.
+   Wer durch das Tor geht, dem dämmert es: Bannpfähle mit Schädeln, Galgen mit Gehängten, Käfige und Gräber auf dem Galgenplatz.
+   Drüben auf La Isla Oscura Gebein – Schädelhaufen, sitzende Tote, Knochen –, Netze auf Pfählen und über dem Boden, Kokons, Eier, nur Leuchtpilze geben Licht;
+   am Strand ein Wrackfriedhof.
    Licht, Nebel und Musik folgen dem Weg: im Dorf ein Shanty, im Dunkeln die Tiefe, zuletzt Stille.
    **Erweitert (27.11.)**: Im Wasserfass der Kneipe spiegelt sich die Laterne, aber nicht das eigene Gesicht – erste Ahnung, tot zu sein.
-   Drei schimmernde **Erinnerungen** (Galgeninsel, Gebein, Hochland) zeigen das eigene Ertrinken: der Sturm auf der „Seeschwalbe“, das Spiegelbild
+   Drei schimmernde **Erinnerungen** (Galgenplatz, Gebein, dunkler Leuchtturm) zeigen das eigene Ertrinken: der Sturm auf der „Seeschwalbe“, das Spiegelbild
    des Mondes, das vom Meer verschwindet, und die Arme aus Seide mit der Stimme der Weberin; alle drei geben eine Rumflasche mehr.
    **Ablauf (29.11.)**: Nach dem ersten Gespräch mit Wirt Klaas läutet die **Totenglocke**. Die Gäste stehen wie an Fäden gezogen auf und gehen hinaus,
-   die Ertrunkenen im Dorf wandern zur Bachbrücke und steigen ins Wasser. Klaas fleht: Seine Tochter **Lene** spülte an der Brücke die Krüge – bring sie zurück.
-   An der Brücke im unteren Dorf warten drei schwache **Glockenhörige** (erster Kampf) und nur Lenes nasses Kopftuch; kleine Fußspuren führen nach Süden.
-   Das **Galgentor** am Anfang des Gezeitendamms öffnet Matrose Jesko erst, wenn man ihm das Tuch zeigt, und lässt das Fallgitter
-   hinter einem fallen (von Süden bleibt es zu). Hinter dem Tor zieht ein **Sturm** auf (Regen, Blitze, fernes Grollen), ein **Rastfeuer** auf der Galgeninsel füllt Leben
+   die Ertrunkenen im Dorf wandern zur Flussbrücke und steigen ins Wasser. Klaas fleht: Seine Tochter **Lene** spülte an der Brücke die Krüge – bring sie zurück.
+   An der Brücke mitten im Dorf warten drei schwache **Glockenhörige** (erster Kampf) und nur Lenes nasses Kopftuch; kleine Fußspuren führen zum Tor.
+   Das **Galgentor** in der Stadtmauer öffnet Matrose Jesko erst, wenn man ihm das Tuch zeigt, und lässt das Fallgitter
+   hinter einem fallen (von draußen bleibt es zu). Hinter dem Tor zieht ein **Sturm** auf (Regen, Blitze, fernes Grollen), ein **Rastfeuer** am Galgenplatz füllt Leben
    und Rum auf – wer im Prolog nicht durch die Spinne oder das Dorf stirbt, erwacht dort bzw. vorher wieder am Tresen.
-   Am Südufer der Galgeninsel wartet **Der Gehenkte** (Zwischengegner; sein Strick war Spinnenseide).
-   Am Steg setzt der Fährmann einen auf Wunsch über – und auch wieder zurück.
-   Im Kokon im Hochland der Spinneninsel liegt **Lene**, tot, aber aufbewahrt, mit Perlen als Fährgeld in der Hand.
+   Am Galgenplatz wartet **Der Gehenkte** (Zwischengegner; sein Strick war Spinnenseide).
+   Am Fährsteg setzt der Fährmann einen auf Wunsch über – und auch wieder zurück.
+   Im Kokon westlich des Schlunds liegt **Lene**, tot, aber aufbewahrt, mit Perlen als Fährgeld in der Hand.
    Nach dem Sieg erzählt die Weberin (mit einer Seite über Lene und die Glocke) und bietet eine **Gabe** an: Lebensfaden (eine Rumflasche mehr),
    Seidenhaut (10 % weniger Schaden) oder Giftzahn (10 % mehr Waffenschaden); dann legt man sich selbst in den Sarg.
    Nach Überfahrt und Herausklettern zeigt ein Blitz **Kapitän Kielholer** oben auf seinem Plateau; drei Skelette kehren vom Kai zurück,
@@ -98,18 +93,18 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
    Je näher man der Spinne kommt, desto lauter hört man ihre Schritte – erst ein Rascheln, dann das Klicken vieler Beine auf Fels –,
    und drei Vorahnungen ziehen durch den Kopf: „… ein leises Rascheln …“, „… was bewegt sich da …?“, „… Schritte.
    Viele Beine. Ganz nah …“.
-   Mitten in der Spinneninsel klafft der Abgrund; zwei Wasserfälle stürzen hinein, ihr Rauschen verliert sich in der Tiefe.
+   Mitten in La Isla Oscura klafft der Schlund; aus seiner Tiefe dringt kein Laut.
    Hier lauert die **Riesige Meeresspinne**, der erste Boss – nicht schwer, besiegbar, aber nicht zwingend; andere Gegner gibt es dort nicht.
-   Sie hängt von Anfang an in der Wand des Abgrunds westlich des Laufstegs, nur ihre Augen und Beine ragen über die Kante;
-   betritt man ihr Revier vor dem Steg, krabbelt sie herauf und springt mit einem Aufschlag auf den Fels – der Kampf beginnt.
-   Ist der Kampf entschieden, steigt auf der Plattform über dem Abgrund Nebel auf, der offene **Sarg** erscheint, links und rechts eine helle Piratenfackel.
+   Wie unter der Brücke der Glutwacht krabbelt sie kopfüber unter der Brücke über dem Schlund hin und her;
+   nähert man sich einem Brückenkopf, huscht sie darunter herbei, springt in hohem Bogen auf den Rand – der Kampf beginnt.
+   Ist der Kampf entschieden, steigt auf der Plattform über dem Schlund Nebel auf, der offene **Sarg** erscheint zwischen drei hellen Piratenfackeln.
    Wer die Spinne besiegt, sieht aus ihrem Leib einen Geist steigen: die **Weberin**, einst Fährfrau der Letzten Flut. Sie erzählt kurz ihre
    Geschichte und den Mondraub, schenkt eine Gabe und verblasst – auf der Plattform erscheint sie wieder und bittet in den Sarg;
-   man legt sich hinein, die Weberin schiebt den Deckel zu und ruft die Arme der Tiefe, die den Sarg in den Abgrund ziehen.
+   man legt sich hinein, die Weberin schiebt den Deckel zu und ruft die Arme der Tiefe, die den Sarg in den Schlund ziehen.
    Wer gegen sie fällt, stirbt nicht einfach:
-   die Spinne wickelt den Leichnam in einen weißen Kokon, zieht ihn an einem Faden hinter sich her bis zum Sarg,
-   hebt ihn mit ihren Beinen hinein, schiebt den Deckel zu und krabbelt dann selbst kopfüber in den Abgrund, bis die Tiefe sie verschluckt.
-   In beiden Fällen schlängeln sich erst dann langsam zwei riesige Arme aus dem Abgrund herauf,
+   die Spinne wickelt den Leichnam in einen weißen Kokon, zieht ihn an einem Faden hinter sich her über die Brücke bis zum Sarg,
+   hebt ihn mit ihren Beinen hinein, schiebt den Deckel zu und krabbelt dann selbst kopfüber in den Schlund, bis die Tiefe sie verschluckt.
+   In beiden Fällen schlängeln sich erst dann langsam zwei riesige Arme (Tentakel) aus dem Schlund herauf,
    umschlingen den Sarg und ziehen ihn hinab ins Dunkel – und man erwacht im ursprünglichen Sarg am Galgenstrand; das reguläre Spiel beginnt.
 1. **Überfahrt und Erwachen** (Galgenfeste): Draußen auf See legen Tentakel den Sarg von oben ins Wasser, die Augen des Kraken tauchen auf;
    die Strömung treibt ihn mit anderen Särgen an den Kai der alten Piratenfestung. Skelette werfen ihn auf den Sarghaufen, der Ertrunkene
@@ -185,7 +180,7 @@ Wer Malakor besiegt, gibt der See ihren Mond zurück.
 | **Hafen Rabenwacht** (`raben`) | Sturm | Fachwerk, Schiefer, Wind | Rabenwacht (Stadt) – Kartenhändler Orrin | Kapitän Rabensturm |
 | **Fluchmangroven** (`mangroven`) | Tiefe | Moor, Kanäle, Pfahlbauten | Moorhain – Kräuterhexe Mabel | Morgrim Korallenhand |
 | **Ende der Welt** (`ende`) | Ende | Gewitter, tote See | – | Malakor |
-| **Wrackzwinger** (`prolog`) | Prolog | helles Dorf Stillwasser, Gezeitendamm, Galgeninsel, Spinneninsel mit schwarzem Abgrund | – | Riesige Meeresspinne |
+| **Wrackzwinger** (`prolog`) | Prolog | La Isla Alegre mit Stillwasser hinter der Stadtmauer, La Isla Oscura mit dem Schlund | – | Riesige Meeresspinne |
 
 Jede Siedlung hat Dorfbewohner, Hühner und Katzen, Rauch aus den Schornsteinen und einen Laden mit **begehbarem Innenraum**.
 Die Häuser stehen ganz auf einer Ebene mit ebenem Vorplatz (keine Stützmauer läuft mehr durch ein Haus oder über den Markt) und haben plastische Walmdächer:
@@ -316,7 +311,7 @@ Menschenähnliche Gegner zeichnet der Figuren-Maler, Tiere und Monster das 3D-Kr
 Gegner können fernkämpfen, Flächenangriffe machen, anstürmen, brennen oder einfrieren. Elite-Varianten sind stärker. Gegner meiden Bossräume und Siedlungen.
 
 ### 5.1b Die Riesige Meeresspinne (Prolog)
-Der erste Boss auf der Spinneninsel des Prologs: eine gewaltige (gut 30 % größer als zuerst), rostig gebänderte Meeresspinne mit borstig behaarten Beinen,
+Der erste Boss auf La Isla Oscura im Prolog: eine gewaltige (gut 30 % größer als zuerst), rostig gebänderte Meeresspinne mit borstig behaarten Beinen,
 Stacheln und Tang, einem aufgeblähten Hinterleib voller dunkler Adern, nässender und geplatzter Eiterbeulen, Pilzbefall,
 sich hineinbohrender Würmer und einem Eiersack, offenen Wunden am Kopfbruststück,
 einer Traube aus fünfzehn leuchtenden und einem milchig-blinden Auge und Geifer, der von den Klauen tropft (3D-Rig).

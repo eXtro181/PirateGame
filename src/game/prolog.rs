@@ -1,17 +1,17 @@
-//! Prolog (Stillwasser, Nutzerwunsch 8.11.): Licht und Ortsnamen nach Lage – das Dorf der
-//! Ertrunkenen hell, der Galgenweg in der Dämmerung, der Spinnenschlund dunkel –, die Schritte der
-//! lauernden Spinne (je näher, desto lauter und häufiger) und drei Vorahnungen. Erweitert (27.11.):
+//! Prolog (Stillwasser, Nutzerwunsch 8.11.): Licht und Ortsnamen nach Lage – La Isla Alegre mit
+//! dem Dorf hell, über dem Wasser die Dämmerung, La Isla Oscura dunkel –, die Schritte der Spinne
+//! unter der Brücke (je näher, desto lauter und häufiger) und drei Vorahnungen. Erweitert (27.11.):
 //! das Wasserfass ohne Spiegelbild, die Totenglocke am Dorfrand, drei Erinnerungen an das eigene
 //! Ertrinken (alle drei: eine Rumflasche mehr) und der Kokon im Spinnenschlund. Ablauf (29.11.):
 //! Nach dem ersten Gespräch mit Wirt Klaas läutet die Glocke, die Gäste folgen dem Ruf ans Wasser,
-//! Klaas bittet, seine Tochter Lene von der Bachbrücke zu holen; dort warten Glockenhörige und nur
+//! Klaas bittet, seine Tochter Lene von der Flussbrücke zu holen; dort warten Glockenhörige und nur
 //! ihr Tuch. Mit dem Tuch öffnet Jesko das Galgentor und lässt es hinter einem fallen; Sturm über
 //! dem Galgenweg, ein Rastfeuer (Wiederkehr nach dem Tod), der Gehenkte; im Kokon liegt Lene.
 
 use super::*;
 
-/// Namen der Bereiche (Dorfinsel, Galgeninsel, Spinneninsel, Steg über dem Abgrund)
-pub const AREAS: [&str; 4] = ["Stillwasser", "Galgeninsel", "Spinneninsel", "Der Abgrund"];
+/// Namen der Bereiche (Dorf in der Stadtmauer, die beiden Inseln, Brücke und Rand des Schlunds)
+pub const AREAS: [&str; 4] = ["Stillwasser", "La Isla Alegre", "La Isla Oscura", "Der Schlund"];
 /// Vorahnungen: Abstand zur lauernden Spinne (px) und was man denkt
 const HINTS: [(f32, &str); 3] = [(1500.0, "… ein leises Rascheln …"), (1000.0, "… was bewegt sich da …?"), (640.0, "… Schritte. Viele Beine. Ganz nah …")];
 /// ab diesem Abstand (px) hört man die Spinne überhaupt
@@ -26,12 +26,12 @@ pub const Q_REST: u8 = 4;
 pub const Q_HANGED: u8 = 8;
 pub const Q_HANG_SEEN: u8 = 16;
 pub const Q_FINALE: u8 = 32;
-/// man ist mit dem Fährmann zur Spinneninsel übergesetzt (dort warten Fährmann und Barke)
+/// man ist mit dem Fährmann nach La Isla Oscura übergesetzt (dort warten Fährmann und Floß)
 pub const Q_ACROSS: u8 = 64;
 /// Klaas nach der Glocke
 const PLEA: [&str; 3] = [
     "Die Totenglocke … sie läutet wieder. Hörst du sie? Sie ruft uns ans Wasser, und keiner kann sich wehren.",
-    "Meine Lene! Sie spült unten am Bach die Krüge, an der Brücke im unteren Dorf. Wenn die Glocke sie holt …",
+    "Meine Lene! Sie spült am Fluss die Krüge, an der Brücke mitten im Dorf. Wenn die Glocke sie holt …",
     "Bitte, Fremder. Bring sie mir zurück. Und halt dich fern von denen, die ins Wasser starren.",
 ];
 /// die drei Erinnerungen an das eigene Ertrinken (Galgenweg, Gebein, Spinnenschlund)
@@ -51,44 +51,29 @@ const ECHOES: [[&str; 2]; 3] = [
 ];
 
 impl Game {
-    /// Dunkelheit im Prolog an der Stelle des Spielers: 0 im Dorf und in der Kneipe, 1 im
-    /// Spinnenschlund (weicher Übergang durch den Galgenweg)
+    /// Dunkelheit im Prolog an der Stelle des Spielers: 0 auf La Isla Alegre und in der Kneipe, 1 auf
+    /// La Isla Oscura (weicher Übergang über das Wasser dazwischen)
     pub fn prolog_dark(&self) -> f32 {
         if self.zone_key != Zone::Prolog || self.world.interior_at(self.player.a.x, self.player.a.y).is_some() {
             return 0.0;
         }
         let (a, b) = self.world.prolog_dusk;
-        let t = ((self.player.a.y - a) / (b - a).max(1.0)).clamp(0.0, 1.0);
+        let t = ((self.player.a.x - a) / (b - a).max(1.0)).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     }
 
-    /// Bereich an einer Zeile (0 Dorf, 1 Galgenweg, 2 Spinnenschlund)
-    fn prolog_area_at(&self, y: f32) -> u8 {
-        let (a, b) = self.world.prolog_areas;
-        if y < a {
-            0
-        } else if y < b {
-            1
-        } else {
-            2
-        }
-    }
-
-    /// Bereich des Spielers; gewechselt wird erst ein Stück hinter der Grenze (kein Flackern des
-    /// Ortsnamens, wenn man auf ihr hin und her läuft)
+    /// Bereich des Spielers (0 Stillwasser, 1 La Isla Alegre, 2 La Isla Oscura, 3 der Schlund);
+    /// gewechselt wird erst ein Stück hinter der Grenze (kein Flackern des Ortsnamens, wenn man auf
+    /// ihr hin und her läuft)
     pub(super) fn prolog_area_now(&self) -> u8 {
-        if self.world.interior_at(self.player.a.x, self.player.a.y).is_some() {
+        let (x, y) = (self.player.a.x, self.player.a.y);
+        if self.world.interior_at(x, y).is_some() {
             return 0;
         }
-        let y = self.player.a.y;
-        // auf dem Steg und der Plattform über dem Abgrund
-        let (sx, sy) = self.world.prolog_coffin;
-        if sx > 0.0 && (self.player.a.x - sx).hypot(y - (sy - 120.0)) < 260.0 {
-            return 3;
-        }
-        let n = self.prolog_area_at(y);
+        let n = self.world.prolog_area_of(x, y);
         let cur = self.prolog_area;
-        if n == cur || (n > cur && self.prolog_area_at(y - 24.0) == n) || (n < cur && self.prolog_area_at(y + 24.0) == n) {
+        let agree = [(28.0, 0.0), (-28.0, 0.0), (0.0, 28.0), (0.0, -28.0)].iter().filter(|&&(ox, oy)| self.world.prolog_area_of(x + ox, y + oy) == n).count();
+        if n == cur || agree >= 3 {
             n
         } else {
             cur
@@ -160,7 +145,7 @@ impl Game {
         if !self.save.prolog || self.zone_key != Zone::Prolog {
             return;
         }
-        // Lenes Tuch an der Bachbrücke (nach der Glocke): ein nasses rotes Kopftuch im Schlamm
+        // Lenes Tuch an der Flussbrücke (nach der Glocke): ein nasses rotes Kopftuch im Schlamm
         let (cx, cy) = self.world.prolog_cloth;
         if cx > 0.0 && self.save.prolog_lore & BELL != 0 && !self.save.items.contains_key("lenesCloth") {
             for (dx, dy, w, h, col) in [
@@ -214,7 +199,7 @@ impl Game {
         }
     }
 
-    /// Schritte der Spinne und Vorahnungen (solange sie noch in der Klippenwand lauert)
+    /// Schritte der Spinne und Vorahnungen (solange sie noch unter der Brücke krabbelt)
     pub(super) fn update_prolog(&mut self, dt: f32) {
         if self.save.prolog && self.zone_key == Zone::Prolog && self.cutscene.is_none() && !self.sailing {
             self.update_prolog_lore(dt);
@@ -229,8 +214,11 @@ impl Game {
         if self.bosses[si].state != BS::Dormant {
             return;
         }
-        let (lx, ly) = (self.world.prolog_lurk.0, self.world.prolog_lurk_top);
-        if lx <= 0.0 {
+        if self.bosses[si].under {
+            self.update_spider_crawl(dt, si);
+        }
+        let (lx, ly) = (self.bosses[si].a.x, self.bosses[si].a.y);
+        if self.world.prolog_lurk.0 <= 0.0 {
             return;
         }
         let d = (self.player.a.x - lx).hypot((self.player.a.y - ly) * 1.15);
@@ -310,13 +298,16 @@ impl Game {
         }
     }
 
-    /// Galgentor: zu, bis Jesko es öffnet; fällt hinter einem zu, sobald man auf dem Galgenweg
-    /// steht, und bleibt von Süden her zu (von Norden – nach dem Erwachen am Tresen – öffnet er wieder)
+    /// Galgentor (Haupttor der Stadtmauer): zu, bis Jesko es öffnet; fällt hinter einem zu, sobald man
+    /// draußen ein Stück vom Tor weg ist, und bleibt von draußen zu (von drinnen – nach dem Erwachen am
+    /// Tresen – öffnet es wieder)
     fn update_prolog_gate(&mut self) {
         let Some((pi, gx, gy)) = self.world.prolog_gate else { return };
         let q = self.save.prolog_quest;
-        let py = self.player.a.y;
-        if q & Q_GATE != 0 && q & Q_SHUT == 0 && py > gy + 90.0 {
+        let (px, py) = (self.player.a.x, self.player.a.y);
+        let away = (px - gx).hypot(py - gy);
+        let inside = self.world.prolog_town_at(px, py) || self.world.interior_at(px, py).is_some();
+        if q & Q_GATE != 0 && q & Q_SHUT == 0 && !inside && away > 90.0 {
             self.save.prolog_quest |= Q_SHUT;
             self.world.props[pi].hidden = false;
             for &k in &self.world.prolog_gate_extra {
@@ -334,12 +325,10 @@ impl Game {
             Some(true)
         } else if q & Q_SHUT == 0 {
             Some(false)
-        } else if py > gy + 36.0 {
-            Some(true)
-        } else if py < gy - 30.0 {
-            Some(false)
-        } else {
+        } else if away < 64.0 {
             None
+        } else {
+            Some(!inside)
         };
         if let Some(shut) = want {
             if self.world.props[pi].hidden == shut {
@@ -347,7 +336,7 @@ impl Game {
                 for &k in &self.world.prolog_gate_extra {
                     self.world.props[k].hidden = !shut;
                 }
-                if (self.player.a.x - gx).hypot(py - gy) < 600.0 {
+                if away < 600.0 {
                     self.sfx(if shut { "thud" } else { "chain" });
                 }
             }
@@ -423,12 +412,12 @@ impl Game {
         }
     }
 
-    /// Lenes Tuch an der Bachbrücke aufheben
+    /// Lenes Tuch an der Flussbrücke aufheben
     pub(super) fn take_cloth(&mut self) {
         let (x, y) = self.world.prolog_cloth;
         self.fx.rise("soul", x, y - 6.0, 6, 24.0, None);
         self.give_item("lenesCloth");
-        self.timers.push((5.4, Timed::Whisper("Kleine Fußspuren im Schlamm, hinunter zum Hafen – zum Galgentor am Damm.".into())));
+        self.timers.push((5.4, Timed::Whisper("Kleine Fußspuren im Schlamm, die Gasse hinunter – zum Galgentor in der Stadtmauer.".into())));
         self.persist(true);
     }
 
@@ -494,38 +483,46 @@ impl Game {
         let ar = w.arenas.get("prolog").map(|a| (a.x, a.y)).unwrap_or((0.0, 0.0));
         let (cfx, cfy) = w.prolog_coffin;
         let gate_props: Vec<usize> = w.prolog_gate.map(|g| g.0).into_iter().chain(w.prolog_gate_extra.iter().copied()).collect();
+        let spot = |k: &str| w.prolog_spot(k).unwrap_or((0.0, 0.0));
         let village: Vec<(&str, (f32, f32))> = vec![
-            ("Dorfplatz", t(-34.0, -52.0)),
-            ("Bachbrücke", w.prolog_creek),
+            ("Dorfplatz", spot("dorf")),
+            ("Flussbrücke", w.prolog_creek),
             ("Lenes Tuch", w.prolog_cloth),
-            ("Obstwiese am Osthang", t(-7.0, -46.0)),
-            ("Fischer am Westufer", t(-42.0, -27.0)),
-            ("Kai an der Bucht", t(-30.0, -29.0)),
-            ("Hafen bei Jesko", t(-14.0, -24.0)),
+            ("Westviertel", t(-70.0, 5.0)),
+            ("Nordgasse am Fluss", t(-55.5, -8.0)),
+            ("Jesko am Tor", t(-54.5, 20.5)),
         ];
         let gate_at = w.prolog_gate.map(|g| (g.1, g.2)).unwrap_or((0.0, 0.0));
         let gallows = w.props.iter().find(|p| p.kind == "gallows0" && w.zone_at(p.x, p.y) == Zone::Prolog);
         let gallows_ok = gallows.is_some_and(|p| !p.hidden);
         let gal = gallows.map(|p| (p.x, p.y + 40.0)).unwrap_or((0.0, 0.0));
         let mut beyond: Vec<(&str, (f32, f32))> = vec![
-            ("Damm hinter dem Tor", (gate_at.0, gate_at.1 + 3.0 * ts)),
-            ("Priel-Brücke", t(-12.0, -11.0)),
-            ("Galgeninsel", t(-12.0, 6.0)),
-            ("vor dem Galgen auf der Kuppe", gal),
+            ("vor dem Galgentor", (gate_at.0, gate_at.1 + 3.0 * ts)),
+            ("vor dem Galgen", gal),
             ("Rastfeuer", rest),
-            ("Steg des Fährmanns", w.prolog_ferry[0]),
+            ("Stege", spot("hafen")),
+            ("Fährsteg", w.prolog_ferry[0]),
+            ("Leuchtturm von Alegre", spot("leuchtturm")),
         ];
         for &p in &w.prolog_gallows_walk {
             beyond.push(("Weg des Fährmanns zum Galgen", p));
         }
+        let ar2 = w.arenas.get("prolog2").map(|a| (a.x, a.y)).unwrap_or((0.0, 0.0));
+        let bridge = match (w.prolog_walkway.get(2), w.prolog_walkway.get(3)) {
+            (Some(a), Some(b)) => ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5),
+            _ => (0.0, 0.0),
+        };
         let isle: Vec<(&str, (f32, f32))> = vec![
-            ("Revier der Spinne", ar),
-            ("Steg über dem Abgrund", (cfx, cfy - 150.0)),
+            ("Strand", spot("strand")),
+            ("Plateau vor dem Schlund", spot("schlund")),
+            ("Revier am Brückenkopf Nordost", ar),
+            ("Revier am Brückenkopf Südwest", ar2),
+            ("Brücke über dem Schlund", bridge),
             ("Stehplatz vor dem Sarg", (cfx, cfy + 24.0)),
             ("Lenes Kokon", (w.prolog_lore[4].0, w.prolog_lore[4].1 + 30.0)),
             ("Erinnerung im Gebein", w.prolog_lore[2]),
-            ("Erinnerung im Hochland", w.prolog_lore[3]),
-            ("Wrackfriedhof", t(crate::world::PROLOG_WRECKS.0 as f32, crate::world::PROLOG_WRECKS.1 as f32 + 4.0)),
+            ("Erinnerung am dunklen Leuchtturm", w.prolog_lore[3]),
+            ("Oststeg", t(60.5, -33.0)),
         ];
         let door = w.prolog_door;
         let landing = w.prolog_ferry[1];
@@ -546,7 +543,7 @@ impl Game {
         for (n, p) in &beyond {
             report(n, "Tor zu", hit(&a, *p), false);
         }
-        report("Galgen auf der Kuppe (sichtbar)", "Requisit", gallows_ok, true);
+        report("Galgen auf dem Galgenplatz (sichtbar)", "Requisit", gallows_ok, true);
         // B: Tor offen
         for &pi in &gate_props {
             self.world.props[pi].hidden = true;
@@ -558,7 +555,7 @@ impl Game {
         for &pi in &gate_props {
             self.world.props[pi].hidden = false;
         }
-        // C: Spinneninsel ab dem Anleger (dorthin nur mit dem Fährmann)
+        // C: La Isla Oscura ab dem Anleger (dorthin nur mit dem Fährmann)
         let (c, jc) = self.reach_flood(landing);
         for (name, p, seen) in [("Kneipentür", door, &a), ("Anleger", landing, &c)] {
             let w = &self.world;
@@ -576,14 +573,14 @@ impl Game {
             );
         }
         for (n, p) in &isle {
-            report(n, "Spinneninsel", hit(&c, *p), true);
+            report(n, "Oscura", hit(&c, *p), true);
         }
-        report("Dorf (zu Fuß von der Spinneninsel)", "Spinneninsel", hit(&c, door), false);
+        report("Dorf (zu Fuß von La Isla Oscura)", "Oscura", hit(&c, door), false);
 
         // Sackgassen: von jedem erreichten Feld muss der Weg zurück zum Start führen (umgekehrte
         // Flutfüllung mit denselben Zugregeln); was erreichbar ist, aber nicht zurück, ist eine Falle
         let d0 = Zone::Prolog.def();
-        for (name, seen, jumps, start) in [("Dorf", &a, &ja, door), ("Spinneninsel", &c, &jc, landing)] {
+        for (name, seen, jumps, start) in [("Alegre", &a, &ja, door), ("Oscura", &c, &jc, landing)] {
             let r = self.reach_back(seen, jumps, start);
             let mut trap: Vec<bool> = (0..nx * ny).map(|k| seen[k] && !r[k]).collect();
             let mut found = 0;

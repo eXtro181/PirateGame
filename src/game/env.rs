@@ -346,9 +346,9 @@ pub fn env(zone: &str, sailing_open_sea: bool) -> Env {
         "prolog" => Env {
             rays: 0.45,
             // dunkel, aber hell genug, dass man Felsen, Netze, Pfade und die Spinne erkennt
-            ambient: l(0x72809A, 0.72),
+            ambient: l(0x72809A, 0.84),
             sky: 0.45,
-            sun: l(0xB0C0DC, 0.78),
+            sun: l(0xB0C0DC, 0.86),
             // Mond von vorn links: die hohe Klippe und die Mauern bekommen Licht und Plastik
             sun_dir: n3([-0.5, 0.32, 0.8]),
             shadow: 0.62,

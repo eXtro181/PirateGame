@@ -48,7 +48,7 @@ pub enum Cmd {
     Atone(&'static str),
     /// Prolog: eine der drei Gaben der Weberin wählen
     Gift(u8),
-    /// Prolog: mit dem Fährmann übersetzen (Galgeninsel ↔ Spinneninsel)
+    /// Prolog: mit dem Fährmann übersetzen (La Isla Alegre ↔ La Isla Oscura)
     Ferry,
 }
 
@@ -125,17 +125,17 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
                     "Na, endlich wach? Drei Nächte hast du an meinem Tresen geschlafen. Keine Sorge – hier wacht jeder einmal am Tresen auf.",
                     "Willkommen in Stillwasser, Ertrunkener. Hier ist immer Morgen, und das Bier schmeckt nach Salz. Beschwert hat sich noch keiner.",
                     "Weißt du, warum die Kneipe »Zur Letzten Flut« heißt? Einmal kommt eine Flut, die uns alle heimträgt. Seit der Mond nicht mehr ins Wasser schaut, kommt sie nicht. Also schenke ich aus und warte.",
-                    "Nur eins macht mir Angst: die alte Glocke oben im Turm. Wenn sie läutet, gehen die Leute ans Wasser und kommen nicht wieder …",
+                    "Nur eins macht mir Angst: die alte Glocke drüben am Mast auf dem Platz. Wenn sie läutet, gehen die Leute ans Wasser und kommen nicht wieder …",
                 ])
             } else if s.prolog && s.prolog_lore & prolog::BELL != 0 && !s.items.contains_key("lenesCloth") {
-                pages(&["Lene! Die Brücke über den Bach, unten im Dorf. Bitte, Fremder – beeil dich!"])
+                pages(&["Lene! Die Brücke über den Fluss, mitten im Dorf. Bitte, Fremder – beeil dich!"])
             } else if s.prolog && s.items.contains_key("lenesCloth") && !s.spider {
                 pages(&[
-                    "Ihr Tuch … nass und voller Schlamm. Und die Spur führt nach Süden, zu den Galgen?",
-                    "Jesko hält das Galgentor am Gezeitendamm, unten am Hafen. Zeig ihm das Tuch, er lässt dich durch. Bring sie heim, Fremder. Die Runde geht auf mich – für immer.",
+                    "Ihr Tuch … nass und voller Schlamm. Und die Spur führt zum Tor hinaus, zu den Galgen?",
+                    "Jesko hält das Galgentor, das große Tor in der Stadtmauer. Zeig ihm das Tuch, er lässt dich durch. Bring sie heim, Fremder. Die Runde geht auf mich – für immer.",
                 ])
             } else {
-                pages(&["Noch einen? Geht aufs Haus. Hier geht alles aufs Haus.", "Du willst also doch nach Süden. Dann geh leise. Sie hört jeden Schritt.", "Und falls du je den Mond findest, Fremder … bring ihn zurück. Die Runde zur Letzten Flut geht auf mich."])
+                pages(&["Noch einen? Geht aufs Haus. Hier geht alles aufs Haus.", "Du willst also doch hinüber. Dann geh leise. Sie hört jeden Schritt.", "Und falls du je den Mond findest, Fremder … bring ihn zurück. Die Runde zur Letzten Flut geht auf mich."])
             },
             choices: vec![bye],
         },
@@ -154,7 +154,7 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
             pages: if first {
                 pages(&[
                     "Psst. Hörst du das? Nein? Dann ist sie gerade nicht hungrig.",
-                    "Die Spinne, meine ich. Unten am Fall. Früher war ich Bootsmann. Heute zähle ich, wer nach Süden geht – und wer zurückkommt.",
+                    "Die Spinne, meine ich. Drüben auf der dunklen Insel, im Schlund. Früher war ich Bootsmann. Heute zähle ich, wer hinüberfährt – und wer zurückkommt.",
                 ])
             } else {
                 pages(&["Zurückgekommen ist noch keiner. Aber ich zähle trotzdem weiter."])
@@ -195,7 +195,7 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
             pages: if first {
                 pages(&[
                     "Ist das nicht ein herrlicher Tag? Hier ist immer ein herrlicher Tag. Ich weiß gar nicht mehr, wann es zuletzt geregnet hat.",
-                    "Mein Mann ist hinunter zum Fall gegangen, die Netze holen. Das ist schon eine Weile her. Aber er kommt bestimmt bald wieder.",
+                    "Mein Mann ist hinunter zu den Stegen gegangen, die Netze holen. Das ist schon eine Weile her. Aber er kommt bestimmt bald wieder.",
                 ])
             } else {
                 pages(&["Wenn du unten meinen Mann siehst – er trägt eine rote Mütze. Sag ihm, die Suppe wird kalt."])
@@ -213,47 +213,47 @@ pub fn dialog_for(g: &mut Game, ni: usize) -> Script {
             },
             choices: vec![bye],
         },
-        // der Fährmann (Entwurf 4): setzt von der Galgeninsel zur Spinneninsel über und zurück
+        // der Fährmann: setzt von La Isla Alegre nach La Isla Oscura über und zurück
         "prologFerry" => Script {
             pages: if first {
                 pages(&[
-                    "Ich bin der Fährmann. Ich setze die Toten über – hinüber zur Spinneninsel, wo das Wasser schwarz ist.",
+                    "Ich bin der Fährmann. Ich setze die Toten über – hinüber nach La Isla Oscura, wo das Wasser schwarz ist.",
                     "Ein Mädchen mit rotem Tuch? Letzte Nacht habe ich eins übergesetzt. Sie wollte nicht warten, bis die Flut kommt.",
                     "Steig ein, wenn du ihr folgen willst. Ich bringe dich auch wieder zurück.",
                 ])
             } else {
-                pages(&["Die Barke liegt bereit. Hinüber?"])
+                pages(&["Das Floß liegt bereit. Hinüber?"])
             },
-            choices: vec![ch("Zur Spinneninsel übersetzen", Cmd::Ferry), bye],
+            choices: vec![ch("Nach La Isla Oscura übersetzen", Cmd::Ferry), bye],
         },
         "prologFerry2" => Script {
             pages: if s.spider {
-                pages(&["Die Wächterin schweigt. Der Sarg auf dem Steg über dem Abgrund wartet auf dich – leg dich hinein, die Tiefe trägt dich weiter."])
+                pages(&["Die Wächterin schweigt. Der Sarg auf der Plattform über dem Schlund wartet auf dich – leg dich hinein, die Tiefe trägt dich weiter."])
             } else if s.prolog_lore & (1 << 4) != 0 {
-                pages(&["Du hast sie gefunden. Es tut mir leid.", "Zurück nach Stillwasser? Oder hinab zum Abgrund, wo die Wächterin lauert."])
+                pages(&["Du hast sie gefunden. Es tut mir leid.", "Zurück nach Stillwasser? Oder hinauf zum Schlund, wo die Wächterin unter der Brücke lauert."])
             } else {
                 pages(&["Zurück nach Stillwasser? Ich warte hier, solange du willst."])
             },
-            choices: vec![ch("Zurück zur Galgeninsel fahren", Cmd::Ferry), bye],
+            choices: vec![ch("Zurück nach La Isla Alegre fahren", Cmd::Ferry), bye],
         },
         // Matrose Jesko hält das Galgentor (29.11.): erst mit Lenes Tuch zieht er das Gitter hoch
         "prologWarn" => Script {
             pages: if s.prolog && s.prolog_lore & prolog::BELL == 0 {
                 pages(&[
-                    "Halt, Ertrunkener. Hinter dem Galgentor führt der Gezeitendamm hinüber zur Galgeninsel. Dort hängen sie, und dort legt der Fährmann ab.",
+                    "Halt, Ertrunkener. Hinter dem Galgentor führt der Weg hinunter zu den Stegen. Am Galgenplatz hängen sie, und am Fährsteg legt der Fährmann ab.",
                     "Das Gitter bleibt unten. Geh zurück in die Kneipe – Klaas schenkt jedem Neuen einen ein, und er weiß mehr als ich.",
                 ])
             } else if s.prolog && !s.items.contains_key("lenesCloth") {
                 pages(&[
-                    "Die Totenglocke … sie hat alle ans Wasser gerufen. Klaas sucht seine Lene, sie war unten an der Bachbrücke im Dorf.",
+                    "Die Totenglocke … sie hat alle ans Wasser gerufen. Klaas sucht seine Lene, sie war an der Brücke über den Fluss, mitten im Dorf.",
                     "Sieh nach ihr. Solange keiner weiß, wohin sie ist, bleibt das Gitter unten.",
                 ])
             } else if s.prolog && s.prolog_quest & prolog::Q_GATE == 0 {
                 s.prolog_quest |= prolog::Q_GATE;
                 pages(&[
-                    "Lenes Tuch? … Und die Spur führt über den Damm, zur Galgeninsel. Zum Fährmann.",
+                    "Lenes Tuch? … Und die Spur führt zum Tor hinaus, hinunter zu den Stegen. Zum Fährmann.",
                     "Gut. Ich ziehe das Gitter hoch. Aber hinter dir lasse ich es fallen – was dort unten umgeht, darf nicht herauf.",
-                    "Wenn du sie findest … sag ihr, Jesko hat am Tor gewartet. Und hüte dich vor dem Abgrund drüben – dort wartet die Spinne.",
+                    "Wenn du sie findest … sag ihr, Jesko hat am Tor gewartet. Und hüte dich vor dem Schlund drüben – unter der Brücke wartet die Spinne.",
                 ])
             } else {
                 pages(&["Geh. Ich halte das Tor. Ich würde selbst gehen – aber ich bin ja auch schon tot."])
