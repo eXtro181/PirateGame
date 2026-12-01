@@ -29,7 +29,8 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
 2. **Soulslike-Kampf**: Ausdauer, Rolle, Parieren, schwere Bosse mit zwei Gestalten, Tod mit Perlenfleck.
 3. **Seefahrt**: eigenes Schiff mit Crew, Breitseiten, Seeungeheuer und Geisterschiffe.
 4. **Handgemachter Look aus Code**: HD-Pixelart mit Licht, Höhe und 3D-Wirkung, vollständig prozedural;
-   das Startgebiet (La Isla Alegre und Oscura) seit 1.12. in hochauflösender Comic-/Tuschegrafik (Tuschkonturen, flache Farbstufen, Schraffur im Schatten).
+   das Startgebiet (La Isla Alegre und Oscura) seit 1.12. ganz in hochauflösender Comic-/Tuschegrafik: Tuschkonturen, flache Farbstufen,
+   Schwarzflächen und Rasterpunkte im Schatten, Comic-Meer, Figuren und Gegner als Comic, Trefferzacken, Sprechblasen und Comic-Schrift.
 
 ---
 

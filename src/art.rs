@@ -74,6 +74,8 @@ pub struct Art {
     pub props: HashMap<String, PropDef>,
     pub chars: HashMap<String, CharSheet>,
     pub glyphs: HashMap<char, (Spr, i32)>,
+    /// handgeletterte Comic-Schrift (Startgebiet, HD; gleiche Laufweiten wie `glyphs`)
+    pub cglyphs: HashMap<char, (Spr, i32)>,
     /// Zierschrift (Versalien, Graustufen, weich gefiltert gezeichnet)
     pub dglyphs: HashMap<char, DGlyph>,
     /// Schiffe je Stil (player, fire, ice, wind, earth): Kurse 0..=8, Rest gespiegelt (`ships::ship_dir`)
@@ -90,6 +92,16 @@ pub struct Art {
     pub pages: u32,
     /// PixelFX-Effekte (eigene Atlasseite hinter den festen Seiten, werden in den ersten Bildern gebacken)
     pub pfx: crate::pfx::Lib,
+    /// Comic/Tusche-Fassungen der Requisiten des Startgebiets (`hd::comicize`, 2 Texel je Weltpixel)
+    pub comic_props: HashMap<String, PropDef>,
+    /// im Startgebiet gesetzt: `prop` liefert dann die Comic-Fassung, wo es eine gibt
+    pub comic: std::sync::atomic::AtomicBool,
+    /// Comic-Bögen der Figuren und Gegner des Startgebiets; `set_comic` tauscht sie mit `chars`
+    pub comic_chars: HashMap<String, CharSheet>,
+    /// Comic-Bogen der Spielfigur (eigener Streifen) und ob gerade die Comic-Bögen eingesetzt sind
+    pub player_comic: CharSheet,
+    pub player_comic_slot: (u32, i32, i32),
+    pub comic_on: bool,
 }
 
 /// Ein reservierter Atlasbereich, dessen Inhalt zur Laufzeit neu gezeichnet und hochgeladen wird.
@@ -694,7 +706,25 @@ impl Art {
     pub fn has(&self, name: &str) -> bool {
         self.map.contains_key(name)
     }
+    /// Startgebiet betreten/verlassen: Comic-Bögen der Figuren und der Spielfigur einsetzen bzw. zurücktauschen
+    pub fn set_comic(&mut self, on: bool) {
+        if on == self.comic_on {
+            return;
+        }
+        self.comic_on = on;
+        for (k, sh) in self.comic_chars.iter_mut() {
+            if let Some(o) = self.chars.get_mut(k) {
+                std::mem::swap(o, sh);
+            }
+        }
+        std::mem::swap(&mut self.player, &mut self.player_comic);
+    }
     pub fn prop(&self, name: &str) -> Option<&PropDef> {
+        if self.comic.load(std::sync::atomic::Ordering::Relaxed) {
+            if let Some(d) = self.comic_props.get(name) {
+                return Some(d);
+            }
+        }
         self.props.get(name)
     }
 }
@@ -749,10 +779,62 @@ fn bottle_ship() -> Canvas {
     c
 }
 
+/// Requisiten des Startgebiets, die zusätzlich eine Comic/Tusche-Fassung bekommen (`hd::comicize`);
+/// die eigens in HD gemalten (Wald, Stadtmauer, Leuchttürme, Hütten …) brauchen keine
+const PROLOG_COMIC: &[&str] = &[
+    "anchorDeco", "barrels", "bellMast", "bellyRib", "bench", "bombs", "bridgePost", "bullets", "buried0", "buried1", "cannon",
+    "coffinBones0", "coffinEmpty", "crates", "flag", "footBridge80", "footBridgeNS80", "gallows0", "galgentor", "gibbet0", "grave0",
+    "grave1", "graveOpen0", "lamppost", "laundry", "mastGallows0", "mastGallows1", "nets", "pearls", "porthole", "sitDead0",
+    "sitDead1", "skullpile", "spiderWebG0", "spiderWebG1", "stall0", "stall1", "table", "tavern", "torch", "well", "wardPost",
+    "ghostShip", "ferryRaft0", "ferryRaft1", "ferryRaft2", "ferryRaft3", "ferryRaft4", "ferryRaft5", "ferryRaft6", "ferryRaft7",
+    "ferryRaft8", "cocoon0", "cocoon1", "spiderWeb0", "spiderWeb1", "wreckTavern", "boatHouse0", "boatHouse1", "sternHouse0",
+    "sternHouse1", "wreckWall0", "wreckWall1", "lighthouseTavern", "mastPost", "plAnchor", "plBones", "plCargoWeb", "plCocoon",
+    "plEggs", "plFirePit", "plGlowShroom", "plMast", "plMushrooms", "plRocksP", "plRowboat", "plSkeleton", "plSkullTotem",
+    "plTorch", "plWeb", "plWebTree", "plWreckA", "plWreckB", "plBoulder", "plCargo", "plCypress", "plDeadTree", "plDriftwood",
+    "plFern", "plFlowersGhost", "plGhostTree", "plPalm", "plRocks", "plRuinArch", "plThorns", "plWreckBow", "tvChairN", "tvChairS",
+    "tvChairW", "tvCounter", "tvHearth", "tvKegs", "tvLamp", "tvNotice", "tvPost", "tvRug", "tvShelf0", "tvShelf1", "tvStool",
+    "tvTable0", "tvTable1",
+];
+
+/// Figuren und Gegner des Startgebiets, die einen Comic/Tusche-Bogen bekommen
+const COMIC_CHARS: &[&str] = &["drownA", "drownB", "drownC", "drownD", "drownKeeper", "ferryman", "skeleton", "skelCaptain", "weaver", "drowned"];
+
+thread_local! {
+    /// beim Aufbau gesammelte Comic-Fassungen (gehen am Ende nach `Art::comic_props`)
+    static COMIC: std::cell::RefCell<HashMap<String, PropDef>> = std::cell::RefCell::new(HashMap::new());
+}
+
 /// Requisiten, die nahtlos aneinanderstoßen (ein Umriss je Stück gäbe Fugen): ohne Pixelstil
 const TILED: [&str; 8] = ["fortWall", "highWall", "ringWall", "battlement", "fenceH", "bridge", "townWall", "deck"];
 
 fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
+    // Startgebiet: Comic/Tusche-Fassung aus dem rohen Bild (vor dem Pixelstil)
+    let comic = if pa.k == 1 && PROLOG_COMIC.contains(&pa.name.as_str()) {
+        let mut cp = PropArt::new(&pa.name, sw_art::hd::comicize(&pa.c), pa.ax * 2 + 2, pa.ay * 2 + 2).hd(2);
+        cp.shadow = pa.shadow;
+        cp.circle = pa.circle;
+        cp.boxc = pa.boxc;
+        cp.light = pa.light;
+        cp.sway = pa.sway;
+        cp.overhead = pa.overhead.map(|o| o * 2 + 2);
+        Some(cp)
+    } else {
+        None
+    };
+    let name = pa.name.clone();
+    add_prop_one(a, props, pa);
+    if let Some(cp) = comic {
+        let mut tmp = HashMap::new();
+        add_prop_one(a, &mut tmp, cp);
+        if let Some(mut d) = tmp.remove(&name) {
+            // Flammenbilder der Pixelfassung mitbenutzen
+            d.frames = props.get(&name).map(|o| o.frames.clone()).unwrap_or_default();
+            COMIC.with(|m| m.borrow_mut().insert(name, d));
+        }
+    }
+}
+
+fn add_prop_one(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
     let style = a.style;
     if TILED.iter().any(|t| pa.name.starts_with(t)) {
         a.style = false;
@@ -908,10 +990,37 @@ pub fn build_player(art: &mut Art, frame: &mut Frame, l: &chars::Look) {
             }
         }
     }
-    art.player = sh;
     let pg = a.pages.remove(0);
     frame.uploads.push(Upload { tex: Tex::AtlasCol, layer: page, x: rx as u32, y: ry as u32, w: sw as u32, h: shh as u32, data: pg.col });
     frame.uploads.push(Upload { tex: Tex::AtlasNrm, layer: page, x: rx as u32, y: ry as u32, w: sw as u32, h: shh as u32, data: pg.nrm });
+    // Comic/Tusche-Bogen fürs Startgebiet (HD, eigener Streifen viermal so hoch)
+    let (cpage, cx, cy) = art.player_comic_slot;
+    let chh = PLAYER_STRIP * 4;
+    let mut ca = Atlas::with_size(sw, chh);
+    ca.comic = true;
+    let mut csh = sheet(&mut ca, "player", l, 1.0, chars::Role::Player);
+    if ca.pages.len() > 1 || ca.used_px() > chh {
+        warn!("Comic-Spielerbogen passt nicht in den Streifen ({} px)", ca.used_px());
+    }
+    for d in csh.f.iter_mut() {
+        for an in d.iter_mut() {
+            for s in an.iter_mut() {
+                s.page = cpage as u16;
+                s.x = (s.x as i32 + cx) as u16;
+                s.y = (s.y as i32 + cy) as u16;
+            }
+        }
+    }
+    let cpg = ca.pages.remove(0);
+    frame.uploads.push(Upload { tex: Tex::AtlasCol, layer: cpage, x: cx as u32, y: cy as u32, w: sw as u32, h: chh as u32, data: cpg.col });
+    frame.uploads.push(Upload { tex: Tex::AtlasNrm, layer: cpage, x: cx as u32, y: cy as u32, w: sw as u32, h: chh as u32, data: cpg.nrm });
+    if art.comic_on {
+        art.player = csh;
+        art.player_comic = sh;
+    } else {
+        art.player = sh;
+        art.player_comic = csh;
+    }
 }
 
 pub fn build(frame: &mut Frame) -> Art {
@@ -939,10 +1048,19 @@ pub fn build(frame: &mut Frame) -> Art {
         }
     }
     let mut glyphs = HashMap::new();
+    let mut cglyphs = HashMap::new();
     for (ch, _) in sw_art::font::GLYPHS {
         if let Some((g, w)) = sw_art::font::glyph(*ch) {
             let s = a.add(&format!("f:{}", *ch as u32), &g, 0, 0);
             glyphs.insert(*ch, (s, w));
+            // handgeletterte Comic-Fassung fürs Startgebiet (HD)
+            let (st, kk) = (a.style, a.k);
+            a.style = false;
+            a.k = sw_art::hd::K;
+            let cs = a.add(&format!("fc:{}", *ch as u32), &sw_art::hd::comic_glyph(&g), 0, 0);
+            a.style = st;
+            a.k = kk;
+            cglyphs.insert(*ch, (cs, w));
         }
     }
     for n in sw_art::ui::ICONS {
@@ -1088,6 +1206,15 @@ pub fn build(frame: &mut Frame) -> Art {
         a.add_trim("x:webNet", &sw_art::structures::web_net(), 26, 26);
         a.add_trim("x:webG0", &sw_art::structures::web_ground(0), 38, 28);
         a.add_trim("x:webG1", &sw_art::structures::web_ground(1), 38, 28);
+        // Comic/Tusche (Startgebiet): Trefferzacken und Bewegungsbögen in HD
+        let (st, kk) = (a.style, a.k);
+        a.style = false;
+        a.k = sw_art::hd::K;
+        a.add("x:comicBurst0", &sw_art::hd::comic_burst(1), 32, 32);
+        a.add("x:comicBurst1", &sw_art::hd::comic_burst(2), 32, 32);
+        a.add("x:comicSwoosh", &sw_art::hd::comic_swoosh(), 6, 32);
+        a.style = st;
+        a.k = kk;
         // dieselben Netze als Boden-Requisiten im Spinnenschlund des Prologs (Fußpunkt nahe dem
         // oberen Rand: wer darauf steht, wird darüber gezeichnet)
         for i in 0..2 {
@@ -1443,6 +1570,23 @@ pub fn build(frame: &mut Frame) -> Art {
         chs.insert(name.to_string(), sh);
     }
 
+    // ---------------------------------------------------------------- Comic/Tusche (Startgebiet)
+    // Bögen der Figuren und Gegner des Startgebiets in HD-Comic (getauscht von `Art::set_comic`) und
+    // ein eigener Streifen für den Comic-Bogen der Spielfigur
+    let (cpp, cpx, cpy) = a.reserve(PAGE - 8, PLAYER_STRIP * 4);
+    let player_comic_slot = (cpp as u32, cpx, cpy);
+    let mut comic_chars = HashMap::new();
+    a.comic = true;
+    for name in COMIC_CHARS {
+        if chars::PRESET_NAMES.contains(name) {
+            let (l, s) = chars::preset(name);
+            comic_chars.insert(name.to_string(), sheet(&mut a, name, &l, s, chars::preset_role(name)));
+        } else if sw_art::beasts::KINDS.iter().any(|k| k.key == *name) {
+            comic_chars.insert(name.to_string(), beast_sheet(&mut a, name));
+        }
+    }
+    a.comic = false;
+
     // ---------------------------------------------------------------- Wesen (Kreaturen-Rig)
     for k in sw_art::beasts::KINDS.iter() {
         if sw_art::beasts::sea_boss(k.key) || k.key == "seaSpider" {
@@ -1485,6 +1629,13 @@ pub fn build(frame: &mut Frame) -> Art {
         frame.uploads.push(Upload { tex: Tex::AtlasNrm, layer: i as u32, x: 0, y: 0, w: PAGE as u32, h: PAGE as u32, data: pg.nrm });
     }
     let mut art = Art {
+        comic_props: COMIC.with(|m| std::mem::take(&mut *m.borrow_mut())),
+        comic: std::sync::atomic::AtomicBool::new(false),
+        comic_chars,
+        cglyphs,
+        player_comic: CharSheet::default(),
+        player_comic_slot,
+        comic_on: false,
         map,
         props,
         chars: chs,

@@ -28,6 +28,7 @@ Feuer-IDs: `kueste hain asche asche2 frost frost2 raben raben2 mangroven mangrov
   `&pos=dorf|tuer|bruecke|tor|galgen|hafen|steg|leuchtturm|anleger|strand|schlund|revier|kopf|abgrund|dunkel|kokon|schiff`: Plätze im Prolog)
 - `&die` sofort sterben (im Prolog: Niederlagen-Sequenz)
 - `&bell` Totenglocke wie nach dem ersten Gespräch mit Klaas · `&cloth` Lenes Tuch · `&gate` Galgentor offen · `&rest` am Rastfeuer gerastet
+- `&talk` öffnet das Gespräch mit dem nächsten Bewohner (Dialog- und Sprechblasen-Bilder prüfen)
 - `&reach` Erreichbarkeitstest der Startinsel (Flutfüllung mit der echten Kollision samt Sprüngen eine Ebene hinab; Konsole `REACH ok|FEHLER …`, zuletzt `REACH ENDE …`);
   meldet auch Sackgassen: erreichbare Stellen ohne Rückweg zur Kneipentür bzw. zum Anleger (`reach_back`), mit Größe und Kachel
 - `&weaver` Geist der Weberin wie nach dem Sieg über die Spinne, `&weaver=1` gleich nach ihren Worten (mit `&prolog&spider&pos=abgrund`)

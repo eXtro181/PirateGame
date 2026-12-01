@@ -246,6 +246,30 @@ impl Ui {
     pub fn rect(f: &mut Frame, x: f32, y: f32, w: f32, h: f32, c: [u8; 4]) {
         f.ui_rect(x.round(), y.round(), w.round(), h.round(), c);
     }
+    /// Comic/Tusche (Startgebiet): Sprechblase – Papier mit abgerundeten Ecken und Tuschrand, Zipfel
+    /// nach oben links (zum Porträt bzw. Sprecher), wenn `tail`
+    pub fn bubble(f: &mut Frame, x: f32, y: f32, w: f32, h: f32, tail: bool) {
+        let ink = [20, 17, 24, 255];
+        let paper = [242, 234, 214, 250];
+        // Tusche: Rechteck mit gekappten Ecken, darin das Papier
+        Self::rect(f, x + 3.0, y - 2.0, w - 6.0, h + 4.0, ink);
+        Self::rect(f, x - 2.0, y + 3.0, w + 4.0, h - 6.0, ink);
+        Self::rect(f, x, y, w, h, ink);
+        Self::rect(f, x + 3.0, y, w - 6.0, h, paper);
+        Self::rect(f, x, y + 3.0, w, h - 6.0, paper);
+        Self::rect(f, x + 1.0, y + 1.0, w - 2.0, h - 2.0, paper);
+        if tail {
+            // Zipfel: schräg nach oben links, Reihe für Reihe schmaler
+            for i in 0..9 {
+                let fi = i as f32;
+                let (tx, ty, tw) = (x + 26.0 - fi * 1.6, y - 1.0 - fi, 12.0 - fi * 1.3);
+                Self::rect(f, tx - 2.0, ty - 1.0, tw + 4.0, 2.0, ink);
+                if tw > 1.0 {
+                    Self::rect(f, tx, ty, tw, 1.5, paper);
+                }
+            }
+        }
+    }
     pub fn panel(f: &mut Frame, art: &Art, x: f32, y: f32, w: f32, h: f32) {
         Self::rect(f, x, y, w, h, col::PANEL);
         Self::rect(f, x, y, w, 1.0, col::BRASS);
@@ -331,12 +355,26 @@ impl Ui {
         let bx = (w / 2.0 - bw / 2.0).round();
         let by = h - bh - 10.0;
         self.dialog_box = Some([bx, by, bw, bh]);
-        Self::panel(f, art, bx, by, bw, bh);
-        text::t(f, art, &d.name, bx + 8.0, by - 11.0, col::GOLD);
+        let comic = art.comic.load(std::sync::atomic::Ordering::Relaxed);
+        if comic {
+            // Startgebiet: Sprechblase mit Tuschschrift, der Name als gelber Erzählkasten
+            Self::bubble(f, bx, by, bw, bh, true);
+            let nw = text::width(art, &d.name) + 10.0;
+            Self::rect(f, bx + bw - nw - 8.0, by - 13.0, nw + 2.0, 13.0, [20, 17, 24, 255]);
+            Self::rect(f, bx + bw - nw - 7.0, by - 12.0, nw, 11.0, [236, 200, 92, 255]);
+            text::draw(f, art, &d.name, bx + bw - nw - 2.0, by - 10.0, [20, 17, 24, 255], text::Al::L, 1.0, false);
+        } else {
+            Self::panel(f, art, bx, by, bw, bh);
+            text::t(f, art, &d.name, bx + 8.0, by - 11.0, col::GOLD);
+        }
         let page = d.pages.get(d.page).cloned().unwrap_or_default();
         let shown: String = page.chars().take(d.chars as usize).collect();
         for (i, l) in text::wrap(art, &shown, bw - 16.0).iter().enumerate().take(5) {
-            text::t(f, art, l, bx + 8.0, by + 8.0 + i as f32 * 11.0, col::BONE);
+            if comic {
+                text::draw(f, art, l, bx + 8.0, by + 8.0 + i as f32 * 11.0, [26, 20, 26, 255], text::Al::L, 1.0, false);
+            } else {
+                text::t(f, art, l, bx + 8.0, by + 8.0 + i as f32 * 11.0, col::BONE);
+            }
         }
         let full = page.chars().count() as f32 <= d.chars;
         self.choice_rects.clear();
@@ -344,19 +382,28 @@ impl Ui {
             let cw = d.choices.iter().map(|c| text::width(art, &c.label)).fold(0.0, f32::max) + 26.0;
             let ch = d.choices.len() as f32 * 13.0 + 6.0;
             let cx = bx + bw - cw;
-            let cy = by - ch - 6.0;
-            Self::panel(f, art, cx, cy, cw, ch);
+            let cy = by - ch - 6.0 - if comic { 14.0 } else { 0.0 };
+            if comic {
+                Self::bubble(f, cx, cy, cw, ch, false);
+            } else {
+                Self::panel(f, art, cx, cy, cw, ch);
+            }
             for (i, c) in d.choices.iter().enumerate() {
                 self.choice_rects.push([cx, cy + 3.0 + i as f32 * 13.0, cw, 13.0]);
                 if i == d.sel {
                     let comp = art.spr(&format!("ui:comp{}", (self.t * 8.0) as usize % 4));
                     f.ui_spr(&comp, cx + 4.0, cy + 4.0 + i as f32 * 13.0, SprOpt { scale: 0.6, ..Default::default() });
                 }
-                let cc = if c.disabled { col::GREY } else if i == d.sel { col::GOLD } else { col::BONE_DIM };
-                text::t(f, art, &c.label, cx + 16.0, cy + 6.0 + i as f32 * 13.0, cc);
+                if comic {
+                    let cc = if c.disabled { [120, 112, 110, 255] } else if i == d.sel { [150, 40, 30, 255] } else { [26, 20, 26, 255] };
+                    text::draw(f, art, &c.label, cx + 16.0, cy + 6.0 + i as f32 * 13.0, cc, text::Al::L, 1.0, false);
+                } else {
+                    let cc = if c.disabled { col::GREY } else if i == d.sel { col::GOLD } else { col::BONE_DIM };
+                    text::t(f, art, &c.label, cx + 16.0, cy + 6.0 + i as f32 * 13.0, cc);
+                }
             }
         } else if full && (self.t * 2.0) as i32 % 2 == 1 {
-            Self::rect(f, bx + bw - 10.0, by + bh - 8.0, 4.0, 3.0, col::GOLD);
+            Self::rect(f, bx + bw - 10.0, by + bh - 8.0, 4.0, 3.0, if comic { [20, 17, 24, 255] } else { col::GOLD });
         }
     }
 
@@ -508,13 +555,20 @@ impl Game {
                     let (bx, by) = ((w / 2.0 - bw / 2.0).round(), h - 66.0 - 10.0);
                     let (pw, ph) = (56.0, 56.0);
                     let (px, py) = (bx, by - ph - 18.0);
-                    Ui::panel(f, art, px, py, pw, ph);
+                    if art.comic.load(std::sync::atomic::Ordering::Relaxed) {
+                        // Startgebiet: Porträt als Comic-Panel (Papier mit Tuschrand)
+                        Ui::bubble(f, px, py, pw, ph, false);
+                    } else {
+                        Ui::panel(f, art, px, py, pw, ph);
+                    }
                     // Ausschnitt: Mitte des Bildes, oberer Teil der Figur (aus dem Ankerpunkt)
+                    // (HD-Bögen: k Texel je Weltpixel)
                     let page = sw_art::atlas::PAGE as f32;
+                    let tk = s.tk();
                     let cw = 26.0f32.min(s.w as f32);
                     let top = (s.ay as f32 - 64.0).max(0.0);
-                    let (u0, v0) = ((s.x as f32 + s.ax as f32 - cw / 2.0) / page, (s.y as f32 + top) / page);
-                    let (u1, v1) = (u0 + cw / page, v0 + 26.0 / page);
+                    let (u0, v0) = ((s.x as f32 + (s.ax as f32 - cw / 2.0) * tk) / page, (s.y as f32 + top * tk) / page);
+                    let (u1, v1) = (u0 + cw * tk / page, v0 + 26.0 * tk / page);
                     f.ui.push(crate::gfx::Q {
                         p: [[px + 3.0, py + 3.0], [px + pw - 3.0, py + 3.0], [px + pw - 3.0, py + ph - 3.0], [px + 3.0, py + ph - 3.0]],
                         uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]],

@@ -65,6 +65,8 @@ pub struct Atlas {
     /// Texeldichte der nächsten Bilder (1 = Pixelgrafik; 2 = HD, Bild liegt doppelt so fein vor,
     /// Anker in Bildtexeln; ohne Pixelstil)
     pub k: i32,
+    /// Comic/Tusche: Pixelbilder beim Einfügen mit `hd::comicize` in HD (2 Texel je Weltpixel) umsetzen
+    pub comic: bool,
 }
 
 impl Default for Atlas {
@@ -75,7 +77,7 @@ impl Default for Atlas {
 
 impl Atlas {
     pub fn new() -> Self {
-        let mut a = Atlas { pages: vec![Page::new()], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: PAGE, page_h: PAGE, style: false, k: 1 };
+        let mut a = Atlas { pages: vec![Page::new()], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: PAGE, page_h: PAGE, style: false, k: 1, comic: false };
         // weißes Texel für Flächen
         for j in 0..2 {
             for i in 0..2 {
@@ -87,7 +89,7 @@ impl Atlas {
     }
     /// Arbeitsatlas in genau passender Streifengröße `(w, h)` – spart bis zu 33 MB pro Umbau.
     pub fn with_size(w: i32, h: i32) -> Self {
-        Atlas { pages: vec![Page::with_size(w, h)], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: w, page_h: h, style: false, k: 1 }
+        Atlas { pages: vec![Page::with_size(w, h)], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: w, page_h: h, style: false, k: 1, comic: false }
     }
     pub fn get(&self, name: &str) -> Spr {
         match self.map.get(name) {
@@ -133,6 +135,13 @@ impl Atlas {
     }
     /// Sprite einfügen; (ax, ay) = Fußpunkt.
     pub fn add(&mut self, name: &str, c: &Canvas, ax: i32, ay: i32) -> Spr {
+        if self.comic && self.k <= 1 {
+            let cc = crate::hd::comicize(c);
+            self.k = crate::hd::K;
+            let s = self.add_hd(name, &cc, ax * 2 + 2, ay * 2 + 2);
+            self.k = 1;
+            return s;
+        }
         if self.k > 1 {
             return self.add_hd(name, c, ax, ay);
         }

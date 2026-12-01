@@ -1155,6 +1155,10 @@ pub trait TerrainMap {
     fn art_px(&self, _px: i32, _py: i32) -> Option<Rgba> {
         None
     }
+    /// Comic/Tusche-Stil (Startgebiet): Wände und Klippen flach mit Tuschlinien
+    fn comic(&self) -> bool {
+        false
+    }
 }
 
 /// Liegt der Chunk samt allem, was sein Backen liest, auf offener See? Dann ist er leer
@@ -1292,6 +1296,8 @@ pub struct ChunkBake {
     prow: i32,
     /// Rand unten (px): größer, wenn Festungsmauern in der Nähe sind
     ms: i32,
+    /// Comic/Tusche (Startgebiet): Wände und Klippen beim Fertigstellen flach mit Tuschlinien
+    comic: bool,
 }
 
 impl ChunkBake {
@@ -1311,6 +1317,7 @@ impl ChunkBake {
         let (gw, lw, lh) = (sz + PAD * 2, sz + MX * 2, sz + MN + ms);
         let n = (sz * sz) as usize;
         let mut b = ChunkBake {
+            comic: m.comic(),
             x0,
             y0,
             sz,
@@ -1788,8 +1795,91 @@ impl ChunkBake {
         self.row = end;
     }
 
-    pub fn finish(self) -> Canvas {
+    pub fn finish(mut self) -> Canvas {
+        if self.comic {
+            comic_walls(&mut self.c);
+        }
         self.c
+    }
+}
+
+/// Comic/Tusche für Wände und Klippen eines fertigen Chunks: aufrechte Pixel kantenerhaltend geglättet,
+/// Helligkeit in sechs flachen Stufen, Tuschlinien an kräftigen Helligkeitssprüngen, an der Oberkante
+/// (Lippe zum Boden darüber) und am Fuß (Boden oder Wasser darunter). Boden, Wasser und Abgrund bleiben.
+fn comic_walls(c: &mut Canvas) {
+    let wall = |c: &Canvas, x: i32, y: i32| c.inb(x, y) && c.a(x, y) != 0 && c.up[c.idx(x, y)] > 110;
+    let lum = |p: Rgba| (p[0] as f32 * 0.299 + p[1] as f32 * 0.587 + p[2] as f32 * 0.114) / 255.0;
+    let src = c.col.clone();
+    // Kuwahara (Radius 1) nur über Wandpixel
+    for y in 0..c.h {
+        for x in 0..c.w {
+            if !wall(c, x, y) {
+                continue;
+            }
+            let mut best = (f32::MAX, [0f32; 3]);
+            for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                let (mut n, mut sum, mut s2) = (0f32, [0f32; 3], 0f32);
+                for j in 0..=1 {
+                    for i in 0..=1 {
+                        let (xx, yy) = (x + i * sx, y + j * sy);
+                        if !wall(c, xx, yy) {
+                            continue;
+                        }
+                        let p = src[c.idx(xx, yy)];
+                        let l = lum(p);
+                        n += 1.0;
+                        s2 += l * l;
+                        for k in 0..3 {
+                            sum[k] += p[k] as f32;
+                        }
+                    }
+                }
+                if n < 2.0 {
+                    continue;
+                }
+                let ml = (sum[0] * 0.299 + sum[1] * 0.587 + sum[2] * 0.114) / 255.0 / n;
+                let var = s2 / n - ml * ml;
+                if var < best.0 {
+                    best = (var, [sum[0] / n, sum[1] / n, sum[2] / n]);
+                }
+            }
+            if best.0 < f32::MAX {
+                let i = c.idx(x, y);
+                let l = ((best.1[0] * 0.299 + best.1[1] * 0.587 + best.1[2] * 0.114) / 255.0).max(0.01);
+                let k = (((l * 6.0).floor() + 0.5) / 6.0) / l;
+                c.col[i] = [(best.1[0] * k).min(255.0) as u8, (best.1[1] * k).min(255.0) as u8, (best.1[2] * k).min(255.0) as u8, c.col[i][3]];
+            }
+        }
+    }
+    let ink: Rgba = [0x14, 0x11, 0x18, 255];
+    let mut lines = Vec::new();
+    for y in 0..c.h {
+        for x in 0..c.w {
+            if !wall(c, x, y) {
+                continue;
+            }
+            let i = c.idx(x, y);
+            // Lippe oben und Fuß unten
+            let ground_above = c.inb(x, y - 1) && c.a(x, y - 1) != 0 && !wall(c, x, y - 1);
+            let open_below = c.inb(x, y + 1) && !wall(c, x, y + 1);
+            if ground_above || open_below {
+                lines.push((i, 1.0));
+                continue;
+            }
+            let l = lum(c.col[i]);
+            for (dx, dy) in [(1, 0), (0, 1)] {
+                if wall(c, x + dx, y + dy) {
+                    let j = c.idx(x + dx, y + dy);
+                    let ln = lum(c.col[j]);
+                    if (l - ln).abs() > 0.2 {
+                        lines.push((if l < ln { i } else { j }, 0.75));
+                    }
+                }
+            }
+        }
+    }
+    for (i, k) in lines {
+        c.col[i] = mix(c.col[i], ink, k);
     }
 }
 
