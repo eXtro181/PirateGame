@@ -70,9 +70,30 @@ fn fu(x: i32, y: i32) -> (f32, f32) {
     ((x as f32 + 0.5) / S, (y as f32 + 0.5) / S)
 }
 
+/// Tusche: fast schwarz mit kühlem Stich (Konturen, Risse, Kerben)
+fn ink() -> Rgba {
+    hex(0x141118)
+}
+/// Comic: Ton auf vier flache Stufen der Rampe (dunkel, Schatten, Licht, Spitzlicht)
+fn band(t: f32) -> f32 {
+    if t < 0.28 {
+        0.1
+    } else if t < 0.56 {
+        0.4
+    } else if t < 0.83 {
+        0.7
+    } else {
+        0.95
+    }
+}
+/// Farbe aus der Rampe in flachen Comic-Stufen
+fn pk(p: &[Rgba], t: f32) -> Rgba {
+    pick(p, band(t))
+}
+
 /// Fertige Requisite: verkleinern, dünne Kontur, Anker (Einheiten) in Texel
 fn art(name: &str, c: Canvas, ax: f32, ay: f32) -> PropArt {
-    let o = crate::hd::finish(&c, DOWN, 0.8);
+    let o = crate::hd::finish_ink(&c, DOWN);
     PropArt::new(name, o, (ax * TU).round() as i32, (ay * TU).round() as i32).hd(crate::hd::K)
 }
 
@@ -102,7 +123,7 @@ fn seg(c: &mut Canvas, a: (f32, f32), b: (f32, f32), w0: f32, w1: f32, p: &[Rgba
             let side = ((qx * nx + qy * ny) / rr.max(0.05)).clamp(-1.0, 1.0);
             let lit = (nx * side * LIGHT[0] + ny * side * LIGHT[1]) * 0.18;
             let nz = (1.0 - side * side).max(0.0).sqrt();
-            c.put(x, y, pick(p, (v0 + (v1 - v0) * t + lit).clamp(0.0, 1.0)), (rel + nz * rr) * S);
+            c.put(x, y, pk(p, (v0 + (v1 - v0) * t + lit).clamp(0.0, 1.0)), (rel + nz * rr) * S);
         }
     }
 }
@@ -139,7 +160,7 @@ fn tube(c: &mut Canvas, path: &[(f32, f32)], w0: f32, w1: f32, p: &[Rgba], hgt: 
                 let nzz = (1.0 - side * side).max(0.0).sqrt();
                 let spec_lobe = (lit * 0.7 + nzz * 0.6).max(0.0).powi(4) * 0.12;
                 let v = (lit * 0.76 + nzz * 0.54) * 0.62 + 0.34 + (1.0 - nzz) * 0.07 + spec_lobe;
-                c.put(x, y, pick(p, v.clamp(0.0, 1.0)), (base + hgt * nzz * rr) * S);
+                c.put(x, y, pk(p, v.clamp(0.0, 1.0)), (base + hgt * nzz * rr) * S);
             }
         }
     }
@@ -165,14 +186,26 @@ fn disc(c: &mut Canvas, cx: f32, cy: f32, r: f32, col: Rgba, rel: f32) {
             }
             let nz = (1.0 - d2).sqrt();
             let l = dx * LIGHT[0] + dy * LIGHT[1] + nz * LIGHT[2];
-            c.put(x, y, shade(col, 0.72 + l * 0.42), (rel + nz * r) * S);
+            c.put(x, y, shade(col, if l > 0.25 { 1.08 } else { 0.72 }), (rel + nz * r) * S);
         }
     }
 }
 /// Kuppel in Einheiten (wie `Canvas::dome`, im Feinraster)
 #[allow(clippy::too_many_arguments)]
-fn dome(c: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, p: &[Rgba], hgt: f32, base: f32, dith: f32, bias: f32) {
-    c.dome(cx * S, cy * S, rx * S, ry * S, p, hgt * S, base * S, dith, bias);
+fn dome(c: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, p: &[Rgba], hgt: f32, base: f32, _dith: f32, bias: f32) {
+    for y in ((cy - ry) * S).floor() as i32..=((cy + ry) * S).ceil() as i32 {
+        for x in ((cx - rx) * S).floor() as i32..=((cx + rx) * S).ceil() as i32 {
+            let (fx, fy) = fu(x, y);
+            let (dx, dy) = ((fx - cx) / rx.max(0.05), (fy - cy) / ry.max(0.05));
+            let d2 = dx * dx + dy * dy;
+            if d2 > 1.0 {
+                continue;
+            }
+            let nz = (1.0 - d2).sqrt();
+            let l = dx * LIGHT[0] + dy * LIGHT[1] + nz * LIGHT[2];
+            c.put(x, y, pk(p, (l * 0.62 + 0.42 + bias).clamp(0.0, 1.0)), (base + hgt * nz) * S);
+        }
+    }
 }
 /// Rinde: Längsrillen und Flecken auf allem, was schon gemalt ist (vor dem Laub aufrufen)
 fn bark_tex(c: &mut Canvas, seed: i32, k: f32) {
@@ -183,8 +216,11 @@ fn bark_tex(c: &mut Canvas, seed: i32, k: f32) {
                 continue;
             }
             let (fx, fy) = fu(x, y);
+            // Comic: nur kräftige dunkle Rillen, sonst flach
             let n = vn(fx * 1.5, fy * 0.2, seed + 31) * 0.65 + vn(fx * 3.4, fy * 0.7, seed + 37) * 0.35;
-            c.col[i] = shade(c.col[i], 1.0 + (n - 0.5) * k);
+            if n < 0.5 - k * 0.3 {
+                c.col[i] = shade(c.col[i], 0.62);
+            }
         }
     }
 }
@@ -295,6 +331,7 @@ fn cluster(c: &mut Canvas, done: &mut [bool], cx: f32, cy: f32, r: f32, p: &[Rgb
         mask[i] == 2
     };
     let (below, above) = ((0.9 * S) as i32, (0.7 * S) as i32);
+    let ink_w = (0.26 * S) as i32;
     for y in y0.max(0)..=y1.min(c.h - 1) {
         for x in x0.max(0)..=x1.min(c.w - 1) {
             let di = (y * c.w + x) as usize;
@@ -303,26 +340,31 @@ fn cluster(c: &mut Canvas, done: &mut [bool], cx: f32, cy: f32, r: f32, p: &[Rgb
             }
             let (fx, fy) = fu(x, y);
             let (dx, dy) = ((fx - cx) / r, (fy - cy) / r);
-            let (l, hit, q, _a, b) = leaf_hit(fx, fy);
-            let mut v = -dx * 0.5 - dy * 0.8 + 0.08 + l.tone * 0.55;
+            let (l, hit, q, _a, _b) = leaf_hit(fx, fy);
+            // Comic: flache Stufen; Blätter nur durch Stufe und dunkle Spalten getrennt
+            let mut v = -dx * 0.5 - dy * 0.8 + 0.08 + l.tone * 0.12;
             if hit {
-                // Blatt: zur Lichtseite heller, Mittelrippe, dunklerer Blattrand
-                v += -b * l.ca * 0.1 + (0.14 - b.abs()).max(0.0) * 0.45 - (q - 0.7).max(0.0) * 0.3 + 0.04;
+                v += 0.04 - (q - 0.85).max(0.0) * 0.8;
             } else {
                 // Spalt zwischen den Blättern
-                v -= 0.34;
+                v -= 0.2;
             }
             let mut t = (0.62 + (v - 0.12) * 0.62).clamp(0.1, 1.0);
+            // Tuschkontur rund um jedes Büschel (trennt es vom Laub dahinter)
+            let ink_line = !ins(x, y + ink_w, &mut mask) || !ins(x, y - ink_w, &mut mask) || !ins(x + ink_w, y, &mut mask) || !ins(x - ink_w, y, &mut mask);
             if !ins(x, y + below, &mut mask) {
                 t = t.min(0.2);
             } else if dy < -0.2 && !ins(x, y - above, &mut mask) {
                 t = (t + 0.17).min(1.0);
             }
-            let mut col = pick(p, t);
+            let mut col = pk(p, t);
             if let Some(ac) = accent {
                 if hit && t >= 0.45 && l.acc < acc_k {
-                    col = pick(ac, (t * 0.92 + 0.08).min(1.0));
+                    col = pk(ac, (t * 0.92 + 0.08).min(1.0));
                 }
+            }
+            if ink_line {
+                col = ink();
             }
             c.put(x, y, col, (rel + (1.0 - dx * dx - dy * dy).max(0.0).sqrt() * r * 0.5 + (1.0 - q).max(0.0) * 0.35) * S);
             done[di] = true;
@@ -381,7 +423,7 @@ fn crown_acc(c: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, pals: &[(&[Rgba
             let (fx, fy) = fu(x, y);
             let (dx, dy) = ((fx - cx) / (rx * 0.9), (fy - cy) / (ry * 0.88));
             if dx * dx + dy * dy < 1.0 - vn(fx * 0.9, fy * 0.9, seed + 3) * 0.12 {
-                c.put(x, y, pick(base, 0.06 + vn(fx * 0.7, fy * 0.7, seed + 5) * 0.22), 2.0 * S);
+                c.put(x, y, base[if vn(fx * 0.7, fy * 0.7, seed + 5) > 0.62 { 1 } else { 0 }], 2.0 * S);
             }
         }
     }
@@ -756,8 +798,11 @@ fn boulder(c: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, p: &[Rgba], seed:
                 [-gx / l, -gy / l, 1.0 / l]
             };
             let l = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
-            let v = l * 0.62 + 0.34 + bias + (vn(fx * 2.2, fy * 2.2, seed + 71) - 0.5) * 0.1;
-            c.put(x, y, pick(p, v.clamp(0.0, 1.0)), h * ry * 0.8 * S);
+            let v = l * 0.62 + 0.34 + bias + (vn(fx * 2.2, fy * 2.2, seed + 71) - 0.5) * 0.06;
+            // Comic: flache Stufen, Kante quer als Tuschriss
+            let (dx, dy) = ((fx - cx) / rx, (fy - cy) / ry);
+            let crack = ((dx * 0.8 - dy * 0.6) - (h01(seed, 1, 69) - 0.5) * 0.6).abs() < 0.035 && h > 0.3;
+            c.put(x, y, if crack { ink() } else { pk(p, v.clamp(0.0, 1.0)) }, h * ry * 0.8 * S);
         }
     }
 }
@@ -781,13 +826,16 @@ pub fn rock(name: &str, seed: i32, mossy: bool) -> PropArt {
             }
             let (fx, fy) = fu(x, y);
             // Körnung und Flecken im Stein
-            let g = vn(fx * 1.7, fy * 1.7, seed + 41) * 0.6 + vn(fx * 4.5, fy * 4.5, seed + 43) * 0.4;
+            // Comic: einzelne dunkle Flecken statt feiner Körnung
+            let g = vn(fx * 1.7, fy * 1.7, seed + 41);
             let i = c.idx(x, y);
-            c.col[i] = shade(c.col[i], 0.88 + g * 0.24);
+            if g < 0.22 {
+                c.col[i] = shade(c.col[i], 0.8);
+            }
             if mossy && c.a(x, y - 3 * SI) == 0 && vn(fx * 0.8, fy * 0.8, seed) > 0.36 {
                 let top = c.a(x, y - SI) == 0;
                 let mt = vn(fx * 3.0, fy * 3.0, seed + 47);
-                c.tint(x, y, pick(&m, if top { 0.75 + mt * 0.25 } else { 0.5 + mt * 0.25 }), 0.82);
+                c.tint(x, y, pk(&m, if top { 0.75 + mt * 0.25 } else { 0.5 + mt * 0.25 }), 1.0);
             }
         }
     }
@@ -816,7 +864,7 @@ pub fn stump(name: &str, seed: i32) -> PropArt {
             let q = d * 4.2 + vn(fx * 1.3, fy * 2.0, seed + 5) * 0.5;
             let ring = (q - q.floor() < 0.18) as i32 as f32;
             let v = 0.85 - d * 0.35 - ring * 0.45 - dx * 0.1;
-            c.put(x, y, pick(&wood, v), 4.6 * S);
+            c.put(x, y, if ring > 0.5 { shade(wood[0], 0.6) } else { pk(&wood, v) }, 4.6 * S);
         }
     }
     art(name, c, cx, (h - 2) as f32).shadow(14.0, 4.0).circle(9.0)
@@ -931,11 +979,9 @@ fn blades(px: i32, py: i32, seed: i32, dens: f32) -> f32 {
     let hgt = 2 + (h01(cx, cy, seed + 2) * 3.0) as i32;
     let lean = if h01(cx, cy, seed + 3) < 0.5 { -1 } else { 1 };
     let dy = base - py;
+    // Comic: Halm als dunkler Tuschstrich
     if dy >= 0 && dy < hgt && px == bx + if dy * 2 >= hgt + 1 { lean } else { 0 } {
-        return 0.1 + dy as f32 / hgt as f32 * 0.12;
-    }
-    if dy == -1 && (px - bx).abs() <= 1 {
-        return -0.09;
+        return -0.32;
     }
     0.0
 }
@@ -947,15 +993,15 @@ fn pebbles(px: i32, py: i32, seed: i32, dens: f32) -> f32 {
         return 0.0;
     }
     let (ox, oy) = (cx as f32 * 7.0 + 2.0 + h01(cx, cy, seed + 1) * 3.0, cy as f32 * 7.0 + 2.0 + h01(cx, cy, seed + 2) * 3.0);
-    let r = 1.0 + h01(cx, cy, seed + 3) * 1.1;
+    let r = 1.5 + h01(cx, cy, seed + 3) * 1.2;
     let (dx, dy) = ((px as f32 + 0.5 - ox) / r, (py as f32 + 0.5 - oy) / (r * 0.8));
     let d2 = dx * dx + dy * dy;
-    if d2 < 1.0 {
-        return 0.22 - (dx + dy) * 0.12;
+    // Comic: flache helle Kuppe mit Tuschrand
+    if d2 < 0.55 {
+        return 0.3;
     }
-    let (sx, sy) = (dx - 0.35, dy - 0.55);
-    if sx * sx + sy * sy < 1.1 {
-        return -0.2;
+    if d2 < 1.3 {
+        return -9.0;
     }
     0.0
 }
@@ -969,13 +1015,20 @@ fn ground_tone(cl: u8, px: i32, py: i32) -> Rgba {
     match cl {
         G_PATH => {
             let p = pal(&[0x3A2A16, 0x4A371D, 0x5A4524, 0x6A542C, 0x7C6336, 0x8E7442]);
-            let t = 0.58 + (big - 0.5) * 0.4 + (mid - 0.5) * 0.3 + (fine - 0.5) * 0.12 + pebbles(px, py, 31, 0.3);
-            pick(&p, t)
+            let pb = pebbles(px, py, 31, 0.09);
+            if pb < -1.0 {
+                return ink();
+            }
+            pick(&p, band3(0.58 + (big - 0.5) * 0.5 + (mid - 0.5) * 0.3 + (fine - 0.5) * 0.04) + pb)
         }
         G_SAND => {
             let p = pal(&[0x6A583A, 0x7C6C4A, 0x8E7E58, 0xA08E66, 0xB09E74, 0xBEAC84]);
-            let t = 0.6 + (big - 0.5) * 0.3 + (fine - 0.5) * 0.14 + (h01(px, py, 21) - 0.5) * 0.06 + pebbles(px, py, 23, 0.06) * 0.6;
-            pick(&p, t)
+            let pb = pebbles(px, py, 23, 0.06);
+            if pb < -1.0 {
+                return ink();
+            }
+            let speck = if h01(px, py, 21) < 0.012 { -0.25 } else { 0.0 };
+            pick(&p, band3(0.62 + (big - 0.5) * 0.4 + (mid - 0.5) * 0.15) + pb * 0.6 + speck)
         }
         _ => {
             let shade_g = cl == G_SHADE;
@@ -986,20 +1039,17 @@ fn ground_tone(cl: u8, px: i32, py: i32) -> Rgba {
             };
             // große dunkle Flecken (Schatten, feuchtes Gras), mittleres Wogen, feines Korn, Halme
             let big2 = vn(fx / 12.0 + 17.0, fy / 12.0, 8);
-            let mut t = 0.64 + (big - 0.5) * 0.6 - (0.3 - big2).max(0.0) * 0.5 + (mid - 0.5) * 0.28 + (fine - 0.5) * 0.1;
-            t += blades(px, py, 51, 0.55 + mid * 0.3);
+            // Comic: drei flache Stufen mit verrauschten Grenzen, Halme als Tuschstriche
+            let mut t = band3(0.64 + (big - 0.5) * 0.6 - (0.3 - big2).max(0.0) * 0.5 + (mid - 0.5) * 0.28 + (fine - 0.5) * 0.05);
+            t += blades(px, py, 51, 0.16 + mid * 0.2);
             // Grasbüschel: kleines „ʌ“ aus hellen Halmen (Zellen 18 px) mit Schatten darunter
             let (cx, cy) = (px.div_euclid(18), py.div_euclid(18));
             if h01(cx, cy, 51) < 0.32 + mid * 0.2 {
                 let (ox, oy) = (cx * 18 + 2 + (h01(cx, cy, 52) * 14.0) as i32, cy * 18 + 4 + (h01(cx, cy, 53) * 12.0) as i32);
                 let (dx, dy) = (px - ox, py - oy);
                 // Mittelhalm, zwei nach außen gebogene Seitenhalme
-                if dx == 0 && (-5..=0).contains(&dy) {
-                    t += 0.24 + (-dy) as f32 * 0.02;
-                } else if (dx.abs() == 1 && (-2..=0).contains(&dy)) || (dx.abs() == 2 && (-4..=-3).contains(&dy)) {
-                    t += 0.17;
-                } else if dy == 1 && dx.abs() <= 2 {
-                    t -= 0.18;
+                if (dx == 0 && (-5..=0).contains(&dy)) || (dx.abs() == 1 && (-2..=0).contains(&dy)) || (dx.abs() == 2 && (-4..=-3).contains(&dy)) {
+                    return pick(&p, 0.0);
                 }
             }
             // Blumen (auf der Wiese), Herbstblätter (im Schatten): 2 × 2 px mit Schatten
@@ -1012,8 +1062,8 @@ fn ground_tone(cl: u8, px: i32, py: i32) -> Rgba {
                     let f = if shade_g { [hex(0x8A5A24), hex(0x9E6A2A), hex(0x6A4A20), hex(0x5A86D0)][k] } else { [hex(0x5A86D8), hex(0xE2C040), hex(0xD87A30), hex(0xE6E2D2)][k] };
                     return if (dx, dy) == (0, 0) { shade(f, 1.12) } else { f };
                 }
-                if dy == 2 && (0..2).contains(&dx) {
-                    t -= 0.3;
+                if (dy == 2 && (0..2).contains(&dx)) || (dy >= 0 && dy < 2 && (dx == -1 || dx == 2)) || (dy == -1 && (0..2).contains(&dx)) {
+                    return ink();
                 }
             }
             pick(&p, t)
@@ -1028,16 +1078,30 @@ pub fn ground_px(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>
     let mut col = ground_tone(a, px, py);
     if a != b {
         // weicher, ausgefranster Übergang; dunkler Saum am Pfad, wo Gras angrenzt (Halme werfen Schatten)
-        let m = 0.5 * (1.0 - smooth01(d / 0.07));
+        // Comic: harte Grenze mit Tuschlinie, wo Pfad oder Sand an Gras stößt
+        let m = 0.5 * (1.0 - smooth01(d / 0.02));
         if m > 0.0 {
             col = mix(col, ground_tone(b, px, py), m);
         }
-        let near = 1.0 - smooth01(d / 0.14);
-        if (a == G_PATH || a == G_SAND) && b != G_PATH && b != G_SAND {
-            col = shade(col, 1.0 - near * 0.28);
+        let path = |k: u8| k == G_PATH || k == G_SAND;
+        if path(a) != path(b) && d < 0.022 {
+            col = mix(col, ink(), 0.8);
+        } else if path(a) && !path(b) && d < 0.09 {
+            col = shade(col, 0.78);
         }
     }
     Some(col)
+}
+
+/// Comic: Bodenton auf drei flache Stufen
+fn band3(t: f32) -> f32 {
+    if t < 0.45 {
+        0.3
+    } else if t < 0.68 {
+        0.56
+    } else {
+        0.8
+    }
 }
 
 /// 0..1 → weich (Smoothstep), außerhalb begrenzt
@@ -1058,19 +1122,29 @@ fn ground_tone_dark(cl: u8, px: i32, py: i32) -> Rgba {
         2 => pal(&[0x111814, 0x161F18, 0x1C281D, 0x223222, 0x2A3C27, 0x34482E]),
         _ => pal(&[0x22221A, 0x2C2C20, 0x363626, 0x40402C, 0x4C4A32, 0x5A5638]),
     };
-    let mut t = 0.58 + (big - 0.5) * 0.4 + (mid - 0.5) * 0.3 + (fine - 0.5) * 0.14;
+    let mut t = band3(0.58 + (big - 0.5) * 0.5 + (mid - 0.5) * 0.3 + (fine - 0.5) * 0.04);
     match cl {
         1 => {
             // unregelmäßige Felsplatten (Voronoi): dunkle Risse an den Grenzen, je Platte ein Ton
             let (d1, d2, id) = worley(fx / 14.0 + vn(fx / 10.0, fy / 10.0, 77) * 0.6, fy / 11.0, 0, 75);
             let e = d2 - d1;
             t += ((id % 3) as f32 - 1.0) * 0.12;
-            t -= (1.0 - smooth01(e / 0.09)) * 0.55;
-            // Lichtkante oben an jeder Platte
-            t += (smooth01(e / 0.09) - smooth01(e / 0.2)) * 0.08;
+            // Comic: Risse als Tusche, Lichtkante als flaches Band
+            if e < 0.045 {
+                return ink();
+            }
+            if e < 0.11 {
+                t += 0.12;
+            }
         }
-        0 => t += pebbles(px, py, 81, 0.45),
-        _ => t += blades(px, py, 91, 0.5),
+        0 => {
+            let pb = pebbles(px, py, 81, 0.14);
+            if pb < -1.0 {
+                return ink();
+            }
+            t += pb;
+        }
+        _ => t += blades(px, py, 91, 0.3),
     }
     pick(&p, t)
 }
@@ -1081,9 +1155,12 @@ pub fn ground_px_dark(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8
     let (a, b, d) = ground_mix(px, py, corners)?;
     let mut col = ground_tone_dark(a, px, py);
     if a != b {
-        let m = 0.5 * (1.0 - smooth01(d / 0.07));
+        let m = 0.5 * (1.0 - smooth01(d / 0.02));
         if m > 0.0 {
             col = mix(col, ground_tone_dark(b, px, py), m);
+        }
+        if d < 0.02 {
+            col = mix(col, ink(), 0.6);
         }
     }
     Some(col)

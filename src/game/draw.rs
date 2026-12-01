@@ -126,6 +126,8 @@ impl Game {
             let (a, b) = self.world.prolog_sea_dark;
             // w: der helle Morgenhimmel spiegelt sich blau statt grauweiß
             f.g.sea_dark = [a, b, 1.0, 1.0];
+            // Comic/Tusche-Stil des Startgebiets (Tuschkonturen, Licht in Stufen; 1.12.)
+            f.g.hd3[2] = 1.0;
         }
         // Blitz: mit hohen Effekten hartes Licht mit scharfen Schatten im Licht-Pass, dazu etwas
         // Himmelslicht; sonst wie früher nur aufhellen

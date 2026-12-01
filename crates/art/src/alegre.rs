@@ -66,8 +66,13 @@ fn hd_render(r: &Rig, yaw: f32, w: i32, h: i32, foot: i32, contour: f32) -> sw_c
     hd_render_ss(r, yaw, w, h, foot, contour, SS)
 }
 fn hd_render_ss(r: &Rig, yaw: f32, w: i32, h: i32, foot: i32, contour: f32, ss: i32) -> sw_canvas::Canvas {
-    let c = render_oblique_hd(r, yaw, w, h, foot, ss);
-    crate::hd::finish(&c, ss / crate::hd::K, contour)
+    // Comic/Tusche (1.12.): flache Stufen, Tuschkontur außen (gereihte Stücke ohne)
+    let c = render_oblique_hd_style(r, yaw, w, h, foot, ss, true);
+    if contour > 0.0 {
+        crate::hd::finish_ink(&c, ss / crate::hd::K)
+    } else {
+        crate::hd::finish(&c, ss / crate::hd::K, 0.0)
+    }
 }
 
 /// Requisite in HD; Anker in Texeln (2 je Weltpixel)

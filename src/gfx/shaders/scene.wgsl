@@ -141,11 +141,15 @@ fn water_x(p_in: vec2<f32>, shore_in: f32, depth_in: f32) -> GOut {
         let shallow = G.water_a.rgb * 2.05;
         let mid = G.water_a.rgb * 1.45;
         let deep = G.water_a.rgb * 0.95 + G.water_b.rgb * 0.45;
-        var pc = mix(shallow, mid, smoothstep(0.13, 0.25, shore));
-        pc = mix(pc, deep, smoothstep(0.34, 0.5, shore));
-        pc = pc * (1.0 - 0.26 * (1.0 - smoothstep(0.3, 0.46, refl)) * smoothstep(0.12, 0.2, shore));
-        pc = mix(G.water_b.rgb * 0.55 + vec3<f32>(0.03, 0.025, 0.0), pc, smoothstep(0.02, 0.07, shore));
-        pc = pc + vec3<f32>(0.06, 0.1, 0.1) * smoothstep(0.9, 0.97, rip) * smoothstep(0.08, 0.14, shore);
+        // Comic/Tusche (hd3.z): harte Farbstufen und eine Tuschlinie am Ufer
+        let ck = G.hd3.z;
+        let bw = mix(1.0, 0.08, ck);
+        var pc = mix(shallow, mid, smoothstep(0.19 - 0.06 * bw, 0.19 + 0.06 * bw, shore));
+        pc = mix(pc, deep, smoothstep(0.42 - 0.08 * bw, 0.42 + 0.08 * bw, shore));
+        pc = pc * (1.0 - 0.26 * (1.0 - smoothstep(0.38 - 0.08 * bw, 0.38 + 0.08 * bw, refl)) * smoothstep(0.12, 0.2, shore));
+        pc = mix(G.water_b.rgb * 0.55 + vec3<f32>(0.03, 0.025, 0.0), pc, smoothstep(0.045 - 0.025 * bw, 0.045 + 0.025 * bw, shore));
+        pc = pc + vec3<f32>(0.06, 0.1, 0.1) * smoothstep(0.935 - 0.035 * bw, 0.935 + 0.035 * bw, rip) * smoothstep(0.08, 0.14, shore);
+        pc = mix(pc, vec3<f32>(0.018, 0.016, 0.026), ck * (1.0 - smoothstep(0.022, 0.03, shore)));
         o.alb = vec4<f32>(pc, 1.0);
         o.nrm = vec4<f32>(0.5, 0.5, 0.0, 0.25);
         o.emi = vec4<f32>(0.0, 0.0, 0.0, 0.0);

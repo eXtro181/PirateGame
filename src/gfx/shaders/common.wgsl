@@ -20,7 +20,7 @@ struct Globals {
     counts: vec4<f32>,    // Lichteranzahl, Blitz (Gewitter), Weiß-Blende, Rot-Blende
     hd: vec4<f32>,        // HD-2D: Kippung, Tiefenschärfe, Fokuszeile, Lichtstrahlen
     hd2: vec4<f32>,       // HD-2D: Verdeckung, Bokeh-Staub, Randlicht, Farbsaum
-    hd3: vec4<f32>,       // FullHD: weiche Normalen, Auflösungsstufe, frei, frei
+    hd3: vec4<f32>,       // FullHD: weiche Normalen, Auflösungsstufe, Comic/Tusche (Startgebiet), frei
     fx0: vec4<f32>,       // Aufprallbild, wenig Leben, Tinten-Übergang, Kinobalken
     fx1: vec4<f32>,       // Druckwelle: Weltort xy, Radius, Stärke
     fx2: vec4<f32>,       // Wetter: Nässe, Schnee, Asche, Windstärke

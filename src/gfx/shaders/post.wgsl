@@ -31,6 +31,43 @@ fn t_now() -> f32 {
 // ---------------------------------------------------------------- Beleuchtung
 // Vorberechnete Spirale für die Umgebungsverdeckung (spart 12 sin/cos-Aufrufe pro Pixel):
 // xy = Richtung * Radius, z = Radius
+// Comic/Tusche (Startgebiet): Nachbarn für die Tuschkonturen
+const INK_DIRS: array<vec2<i32>, 4> = array<vec2<i32>, 4>(vec2<i32>(1, 0), vec2<i32>(-1, 0), vec2<i32>(0, 1), vec2<i32>(0, -1));
+
+/// Tuschkontur an Pixel `ip` (0..1): Umriss aufragender Dinge (Sprites, Laub, Figuren) gegen Boden und
+/// Wasser – innen `o` Pixel breit, außen 1 Pixel –, dazu Kanten, an denen etwas Näheres vor Fernerem liegt
+/// (Bodenzeile springt um mehr als 7 Weltpixel)
+fn ink_edge(ip: vec2<i32>, dimi: vec2<i32>, kind: f32, elev: f32, rs: f32) -> f32 {
+    if (abs(kind - 0.5) < 0.2 || kind < 0.3) {
+        return 0.0;
+    }
+    let up = kind > 0.9;
+    // Laub (Halme, Kronen) nur von außen umranden, sonst würden dünne Halme ganz schwarz
+    let foliage = abs(kind - 0.98) < 0.009;
+    let o = i32(max(rs, 1.0));
+    let gr = f32(ip.y) / rs + elev;
+    var e = 0.0;
+    for (var k = 0; k < 4; k = k + 1) {
+        let d = INK_DIRS[k];
+        let qo = clamp(ip + d * o, vec2<i32>(0), dimi - 1);
+        let kn = textureLoad(t_c, qo, 0).a;
+        let en = textureLoad(t_b, qo, 0).b * 510.0;
+        if (up && !foliage && kn > 0.3 && kn < 0.9) {
+            e = 1.0;
+        }
+        if (!foliage && kn > 0.3 && abs(kn - 0.5) >= 0.2 && gr - (f32(qo.y) / rs + en) > 7.0) {
+            e = max(e, 0.9);
+        }
+        if (!up) {
+            // außen: Boden oder Wasser neben etwas Aufragendem (FullHD 2 px, sonst 1 px)
+            if (kn > 0.9) {
+                e = max(e, 0.85);
+            }
+        }
+    }
+    return e;
+}
+
 const AO_KERNEL: array<vec3<f32>, 12> = array<vec3<f32>, 12>(
     vec3<f32>(2.0000, 0.0000, 2.0),
     vec3<f32>(-2.2858, 2.0940, 3.1),
@@ -388,12 +425,35 @@ fn fs_light(f: FOut) -> @location(0) vec4<f32> {
         li += (G.ambient.rgb * 0.9 + vec3<f32>(0.05, 0.06, 0.08)) * edge * G.fx4.w;
         li = max(li, vec3<f32>(0.1, 0.11, 0.14) * G.fx4.w);
     }
-    if (!hd) {
+    // Comic/Tusche (Startgebiet, hd3.z = Stärke): Licht in drei harten Stufen (Mitte je Stufe, Kanten
+    // schmal geglättet), Schraffur im Kernschatten, Glanz als harte Spitzlichter
+    let ink = G.hd3.z;
+    if (ink > 0.0 && !wet) {
+        let ll = max(luma(li), 1e-4);
+        let q = ll * 3.2;
+        let st = (floor(q) + smoothstep(0.42, 0.58, fract(q)) + 0.5) / 3.2;
+        li *= mix(1.0, st / ll, ink);
+        let hz = fract((sp.x + sp.y) * 0.25);
+        let deep = 1.0 - smoothstep(0.1, 0.2, ll);
+        li *= 1.0 - (1.0 - smoothstep(0.18, 0.3, hz)) * deep * 0.5 * ink;
+        spec = mix(spec, step(vec3<f32>(0.18), spec) * 0.45, ink);
+    } else if (!hd) {
         // weiche Stufen wie in Pixelkunst (leicht gedithert)
         let dith = (hash21(vec2<f32>(ip)) - 0.5) / 24.0;
         li = floor(li * 12.0 + dith * 12.0 + 0.5) / 12.0;
     }
     var c = alb * li + spec + em;
+    if (ink > 0.0) {
+        if (wet) {
+            // Wasser in flachen Farbstufen
+            let lw = max(luma(c), 1e-4);
+            let qw = lw * 6.0;
+            c *= mix(1.0, (floor(qw) + smoothstep(0.4, 0.6, fract(qw)) + 0.5) / 6.0 / lw, ink);
+        }
+        // Tuschkonturen, fast schwarz mit kühlem Stich; leuchtende Stellen (Flammen, Fenster) bleiben frei
+        let ie = ink_edge(ip, vec2<i32>(dim), kind, elev, rs) * (1.0 - smoothstep(0.25, 0.9, luma(em)));
+        c = mix(c, vec3<f32>(0.018, 0.016, 0.026), ie * ink);
+    }
     if (hd) {
         c += halo * (0.05 + G.fog.w * 0.3) * (1.0 + G.fx3.y * 0.7);
     }

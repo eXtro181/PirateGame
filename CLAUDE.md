@@ -4,7 +4,7 @@ Kurzfassung für jede Sitzung (Stand 14.11.2026). Alles Weitere steht in `docs/a
 nie auf Verdacht ganze Dateien lesen. Diese Datei wird in jeder Sitzung ganz geladen: kurz halten (unter 12 000 Zeichen).
 
 ## Projekt
-- Soulslike-Piratenspiel im Browser, HD-Pixelart im HD-2D-Look; das Startgebiet seit 1.12. in HD-Grafik ohne Pixelraster (Nutzerwunsch).
+- Soulslike-Piratenspiel im Browser, HD-Pixelart im HD-2D-Look; das Startgebiet seit 1.12. in HD-Comic/Tusche ohne Pixelraster (Nutzerwunsch).
   **Rust/Bevy 0.16**, eigener wgpu-Renderer (WebGL2/wasm).
 - Paket heißt weiter `schwarzwasser` (alter Name, Wasm-Dateien `schwarzwasser*`).
 - Alle Grafik, Musik und Klänge entstehen beim Start aus Code (`crates/art`, `src/synth.rs`). Ausnahmen: PixelLab-PNGs in `crates/art/assets/pixellab/`,
