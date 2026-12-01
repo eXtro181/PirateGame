@@ -47,7 +47,7 @@ pub fn stone() -> Vec<Rgba> {
 
 // ---------------------------------------------------------------- HD-Malen
 // Alle Maße unten in Malereinheiten (1 Einheit = 2 Weltpixel). Gemalt wird in einem Feinraster mit
-// `S` Punkten je Einheit (achtfach je Weltpixel), danach auf 2 Texel je Weltpixel verkleinert.
+// `S` Punkten je Einheit (vierfach je Weltpixel), danach auf 2 Texel je Weltpixel verkleinert.
 
 /// Feinpunkte je Malereinheit
 const S: f32 = 8.0;
