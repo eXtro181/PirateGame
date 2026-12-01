@@ -278,7 +278,7 @@ impl World {
                     } else if town {
                         if n1 > 0.38 && trail > 2 { FOREST } else { GRASS }
                     } else if edge <= 1 && n2 > -0.1 {
-                        SAND
+                        sw_art::wald::G_SAND
                     } else if hill || (trail > 2 && edge > 2 && creek > 1 && gd > 7.0 && n1 > -0.25) {
                         FOREST
                     } else {
@@ -301,7 +301,8 @@ impl World {
             }
         }
         // höchstens eine Stufe Unterschied zu jedem Nachbarn (nur absenken)
-        for vtx in [&mut va, &mut vo] {
+        // (nur Oscura: der Waldstil von Alegre mischt seine Bodenarten selbst)
+        for vtx in [&mut vo] {
             loop {
                 let mut changed = false;
                 for vy in 0..vh {
@@ -342,7 +343,7 @@ impl World {
                 }
                 if let Some(c) = pla.corners(tx, ty) {
                     let cnt = |t: u8| c.iter().filter(|&&v| v == t).count();
-                    self.ground[idx(tx, ty)] = if cnt(SAND) >= 2 { Mat::Sand } else if cnt(FOREST) >= 2 { Mat::Dirt } else { Mat::Grass };
+                    self.ground[idx(tx, ty)] = if cnt(sw_art::wald::G_PATH) >= 2 { Mat::Dirt } else if cnt(sw_art::wald::G_SAND) >= 2 { Mat::Sand } else { Mat::Grass };
                 } else if let Some(c) = plp.corners(tx, ty) {
                     let cnt = |t: u8| c.iter().filter(|&&v| v == t).count();
                     self.ground[idx(tx, ty)] = if cnt(MUD) >= 2 {
@@ -557,26 +558,28 @@ impl World {
                     continue;
                 }
                 let roll = rng.f();
+                // Waldstil nach dem Video: Palmen an der Küste, Birken am Fluss, sonst Eichen mit
+                // Herbstgold, dunkle Bäume und Herbstbäume; auf Oscura tote, aschgraue Bäume
                 let kind = if alegre {
-                    if (coast && roll < 0.75) || roll < 0.22 {
-                        "plPalm"
-                    } else if (2..=4).contains(&nat.creek(tx, ty)) && roll < 0.55 {
-                        "plWillow"
-                    } else if roll < 0.5 {
-                        "plLeafTree"
-                    } else if roll < 0.75 {
-                        "plTree"
-                    } else if roll < 0.92 {
-                        "plOak"
+                    if (coast && roll < 0.7) || roll < 0.08 {
+                        ["wPalm0", "wPalm1"][(roll * 100.0) as usize % 2]
+                    } else if (2..=5).contains(&nat.creek(tx, ty)) && roll < 0.5 {
+                        ["wBirch0", "wBirch1"][(roll * 100.0) as usize % 2]
+                    } else if roll < 0.42 {
+                        ["wOak0", "wOak1", "wOak2"][(roll * 100.0) as usize % 3]
+                    } else if roll < 0.62 {
+                        ["wDark0", "wDark1"][(roll * 100.0) as usize % 2]
+                    } else if roll < 0.8 {
+                        ["wAutumn0", "wAutumn1"][(roll * 100.0) as usize % 2]
+                    } else if roll < 0.9 {
+                        ["wBirch0", "wBirch1"][(roll * 100.0) as usize % 2]
                     } else {
-                        "plCypress"
+                        ["wBush0", "wBush1", "wBush2", "wBush3"][(roll * 100.0) as usize % 4]
                     }
-                } else if roll < 0.34 {
-                    "plDeadTree"
-                } else if roll < 0.56 {
-                    "plOakBlight"
+                } else if roll < 0.4 {
+                    "wDeadOak0"
                 } else if roll < 0.8 {
-                    "plTreeDark"
+                    "wDeadPine0"
                 } else {
                     "plGhostTree"
                 };
@@ -597,13 +600,13 @@ impl World {
                 let (x, y) = at(fx, fy);
                 let roll = rng.f();
                 let (kind, rad) = if alegre {
-                    if roll < 0.5 { ("plFern", 13.0) } else if roll < 0.85 { ("plGrass", 10.0) } else { ("plFlowers", 10.0) }
+                    if roll < 0.3 { ("wFern0", 13.0) } else if roll < 0.55 { (["wBush0", "wBush1", "wBush2", "wBush3"][(roll * 1000.0) as usize % 4], 22.0) } else if roll < 0.85 { (["wTuft0", "wTuft1"][(roll * 1000.0) as usize % 2], 10.0) } else { (["wFlower0", "wFlower1", "wFlower2"][(roll * 1000.0) as usize % 3], 10.0) }
                 } else if roll < 0.4 {
-                    ("plGrassDead", 10.0)
+                    ("wTuftDead", 10.0)
                 } else if roll < 0.62 {
                     ("plThorns", 13.0)
                 } else if roll < 0.85 {
-                    ("plFernDark", 13.0)
+                    ("wFern1", 13.0)
                 } else {
                     ("plMushrooms", 10.0)
                 };
@@ -624,7 +627,7 @@ impl World {
                     continue;
                 }
                 let (x, y) = at(tx as f32 + 0.3 + rng.f() * 0.4, ty as f32 + 0.3 + rng.f() * 0.4);
-                let (kind, rad) = if roll < 0.3 { ("plReeds", 11.0) } else { ("plGrass", 10.0) };
+                let (kind, rad) = if roll < 0.3 { (["wCattail0", "wCattail1"][(roll * 1000.0) as usize % 2], 11.0) } else { (["wTuft0", "wTuft1"][(roll * 1000.0) as usize % 2], 10.0) };
                 if room(&placed, &rects, x, y, rad) {
                     let flip = rng.chance(0.5);
                     put(self, &mut placed, kind, x, y, rad, flip);
@@ -651,11 +654,11 @@ impl World {
                 }
                 let (x, y) = at(tx as f32 + rng.f(), ty as f32 + rng.f());
                 let (kind, rad) = if alegre {
-                    if patch > 0.4 && rng.chance(0.25) { ("plFlowers", 10.0) } else if rng.chance(0.2) { ("plFern", 13.0) } else { ("plGrass", 10.0) }
+                    if patch > 0.4 && rng.chance(0.25) { (["wFlower0", "wFlower1", "wFlower2"][rng.int(0, 2) as usize], 10.0) } else if rng.chance(0.2) { ("wFern0", 13.0) } else { (["wTuft0", "wTuft1"][rng.int(0, 1) as usize], 10.0) }
                 } else if patch > 0.48 && rng.chance(0.18) {
                     ("plFlowersGhost", 10.0)
                 } else {
-                    ("plGrassDead", 10.0)
+                    ("wTuftDead", 10.0)
                 };
                 if room(&placed, &rects, x, y, rad) {
                     let flip = rng.chance(0.5);
@@ -682,19 +685,40 @@ impl World {
                 }
                 rocks.push((tx, ty));
                 let flip = rng.chance(0.5);
-                put(self, &mut placed, if alegre { if rng.chance(0.5) { "plDriftwood" } else { "plBoulder" } } else if rng.chance(0.6) { "plBoulder" } else { "plRocksP" }, x, y, 26.0, flip);
+                put(self, &mut placed, if alegre { if rng.chance(0.4) { "plDriftwood" } else if rng.chance(0.5) { "wRock0" } else { "wRock1" } } else if rng.chance(0.6) { "wRock2" } else { "plRocksP" }, x, y, 26.0, flip);
                 for _ in 0..rng.int(1, 3) {
                     let (ox, oy) = (rng.range(-1.6, 1.6), rng.range(-1.0, 1.2));
                     let (x2, y2) = (x + ox * TS as f32, y + oy * TS as f32);
                     let (t2x, t2y) = ((x2 / TS as f32) as i32, (y2 / TS as f32) as i32);
                     if terr(self, t2x, t2y).is_some() && room(&placed, &rects, x2, y2, 12.0) {
                         let flip = rng.chance(0.5);
-                        put(self, &mut placed, if alegre { "plGrass" } else { "plRocks" }, x2, y2, 12.0, flip);
+                        put(self, &mut placed, if alegre { "wTuft0" } else { "plRocks" }, x2, y2, 12.0, flip);
                     }
                 }
             }
         }
-        bevy::log::info!("Prolog-Bewuchs: {} Baumgruppen, {} Bäume, {} Pflanzen und Steine, {} Felsgruppen", groves.len(), n_trees, placed.len(), rocks.len());
+        // ---- Seerosen auf dem Fluss und dem Quellteich (nah am Ufer), bemooste Steine am Ufer
+        let mut lilies = 0;
+        for ty in y0..y1 {
+            for tx in x0..x1 {
+                let i = idx(tx, ty);
+                if self.ground[i] != Mat::Water || self.level[i] != 1 || ((tx * TS) as f32) >= split {
+                    continue;
+                }
+                let bank = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(ox, oy)| inb(tx + ox, ty + oy) && self.ground[idx(tx + ox, ty + oy)] != Mat::Water);
+                if !bank || rng.f() > 0.16 || self.bridges.iter().any(|b| b.on((tx * TS + 16) as f32, (ty * TS + 16) as f32, -40.0)) {
+                    continue;
+                }
+                let (x, y) = at(tx as f32 + 0.25 + rng.f() * 0.5, ty as f32 + 0.3 + rng.f() * 0.4);
+                if room(&placed, &rects, x, y, 10.0) && !near_wall(x, y, 20.0) {
+                    let kind = ["wLily0", "wLily1", "wLily2"][rng.int(0, 2) as usize];
+                    let flip = rng.chance(0.5);
+                    put(self, &mut placed, kind, x, y, 10.0, flip);
+                    lilies += 1;
+                }
+            }
+        }
+        bevy::log::info!("Prolog-Bewuchs: {} Baumgruppen, {} Bäume, {} Pflanzen und Steine, {} Felsgruppen, {} Seerosen", groves.len(), n_trees, placed.len(), rocks.len(), lilies);
     }
 }
 

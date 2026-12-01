@@ -1151,6 +1151,8 @@ pub fn build(frame: &mut Frame) -> Art {
             }
             list.extend([al::town_gate(), al::river_arch(0), al::river_arch(1), al::lighthouse_rw(), al::lighthouse_dark(), al::sailboat(0), al::sailboat(1), al::deck_plank(), al::deck_round(), al::deck_post()]);
         }
+        // Waldstil des Startgebiets nach dem Video des Nutzers (1.12.)
+        list.extend(sw_art::wald::all());
         for i in 0..3 {
             list.push(stc::mast_pillar(i));
         }

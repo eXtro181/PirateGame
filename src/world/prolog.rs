@@ -556,7 +556,7 @@ impl World {
         let (sx, sy) = SQUARE;
         for (dx, dy, kind, flip) in [
             (0, 0, "well", false), (4, -2, "bellMast", false), (-4, 2, "stall0", false), (3, 3, "stall1", true), (-4, -2, "lamppost", false), (4, 1, "lamppost", true),
-            (-1, 4, "bench", false), (2, -3, "barrels", true), (-5, 4, "crates", false), (5, 4, "plFlowers", false),
+            (-1, 4, "bench", false), (2, -3, "barrels", true), (-5, 4, "crates", false), (5, 4, "wFlower1", false),
         ] {
             self.put_near(kind, cx + sx + dx, cy + sy + dy, flip, 1, 0, true, 2);
         }
@@ -571,7 +571,7 @@ impl World {
             if let Some(i) = self.put_near(&kind, cx + dx, cy + dy, flip, 1, 2, true, 3) {
                 let (hx, hy) = (self.props[i].x, self.props[i].y);
                 let side = if flip { -1.0 } else { 1.0 };
-                let deco = ["barrels", "crates", "laundry", "plFlowers", "nets"][k % 5];
+                let deco = ["barrels", "crates", "laundry", "wFlower1", "nets"][k % 5];
                 let (dtx, dty) = (((hx + side * 58.0) / TS as f32) as i32, ((hy + 18.0) / TS as f32) as i32);
                 self.put_near(deco, dtx, dty, k % 2 == 0, 1, 0, true, 1);
             }
@@ -652,7 +652,7 @@ impl World {
         // ---- der rot-weiße Leuchtturm auf der Ostspitze
         let (lx, ly) = t(LIGHT_A.0, LIGHT_A.1);
         self.prop_t("lighthouseRW", lx, ly);
-        for (dx, dy, kind, flip) in [(-3, 2, "barrels", false), (2, 2, "crates", true), (-4, -1, "plBoulder", false)] {
+        for (dx, dy, kind, flip) in [(-3, 2, "barrels", false), (2, 2, "crates", true), (-4, -1, "wRock0", false)] {
             self.put_near(kind, lx + dx, ly + dy, flip, 1, 0, true, 2);
         }
     }
@@ -699,7 +699,7 @@ impl World {
         for (dx, dy, kind, flip) in [
             (38, 8, "plWeb", false), (37, 19, "plWebTree", true), (33, 12, "plWebTree", false), (40, 26, "plEggs", false), (72, 27, "plWeb", true), (78, 8, "plWebTree", false),
             (66, 30, "plEggs", true), (48, 30, "plCargoWeb", false), (32, 16, "plGlowShroom", false), (41, 4, "plGlowShroom", true), (75, 18, "plGlowShroom", false), (34, 9, "plMushrooms", true),
-            (31, 6, "plBoulder", false), (79, 14, "plRocksP", true), (61, -18, "plBoulder", true), (36, -12, "plRocksP", false),
+            (31, 6, "wRock2", false), (79, 14, "plRocksP", true), (61, -18, "wRock2", true), (36, -12, "plRocksP", false),
         ] {
             self.put_near(kind, cx + dx, cy + dy, flip, 2, 0, true, 2);
         }

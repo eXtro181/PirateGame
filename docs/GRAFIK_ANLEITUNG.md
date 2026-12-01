@@ -537,8 +537,9 @@ Je Kachel: Satz = kleinstes Eckterrain, Maske NW·8 + NE·4 + SW·2 + SE·1 aus 
 Im Bäcker: Farbe übernehmen, Relief = (Helligkeit − 0,4)·4, am Wasser dieselbe nasse Uferkante (abdunkeln ×0,62,
 etwas 203848) und dunkle Umrisslinie wie überall; das Wasser selbst bleibt das des Shaders.
 Die Insel ist flach (keine Hochland-Ebenen, keine Wege, kein prozeduraler Bewuchs, keine Boden-Deko).
-**Prolog**: dieselbe Technik; La Isla Alegre nutzt den hellen Satz von Schädelhorn (Kies ↔ Moosgras ↔ Waldboden, `World.pla`), La Isla Oscura die
-Kette Schlamm ↔ Schieferfels ↔ totes Moos ↔ dunkles Gras (alle um 20 % aufgehellt, `World.plp`) – je Ebene ≥ 1, ohne Wasser, Abgrund und Planken.
+**Prolog** (Waldstil nach dem Video des Nutzers, 1.12.): statt Kacheln malt `sw_art::wald` den Boden aus den Eckwerten, grob gerastert (2 × 2 px):
+Alegre gelbgrüne Wiese mit großen dunklen Schattenflecken, Grasbüscheln und Blumen, braune Erdpfade mit dunklem Saum und Kieseln, Sand an der Küste;
+Oscura dieselbe Technik dunkel (Felsplatten mit Rissen, Schlamm am Strand, Moos, totes Gras). Wasser im Dorfgebiet türkis (Stimmung `prolog_dorf`).
 Wände im Prolog: auf Alegre und am Nordstrand von Oscura erdige Hänge (`hill_pixel`); Säulenbasalt nur auf Oscura an echten Klippen (zum Meer bzw. Schlund, über mehrere Ebenen), mit hellen Kotstreifen der Seevögel
 unter den Säulenköpfen und rostgelben Flechten im oberen Drittel (kein Leuchten); einfache Geländestufen als Hang (`hill_pixel`), im Dorf als Trockenmauer
 und an der Bucht als Kaimauer (`masonry_pixel`, `TerrainMap::town` = `prolog_village_at`). Bäche und Teiche auf Terrassen bekommen in der Wassermaske
