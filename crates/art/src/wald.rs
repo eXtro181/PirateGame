@@ -392,12 +392,12 @@ pub fn flowers(name: &str, col: Rgba, seed: i32) -> PropArt {
 
 /// Rohrkolben am Ufer: Halme und braune Kolben
 pub fn cattail(name: &str, seed: i32) -> PropArt {
-    let (w, h) = (16, 26);
+    let (w, h) = (14, 20);
     let mut c = Canvas::new(w, h);
-    let g = pal(&[0x1E3020, 0x2C4626, 0x3E602C, 0x557A34, 0x6E9440, 0x8CAE52]);
-    for i in 0..7 {
-        let x = 3.0 + i as f32 * 1.7 + (h01(i, seed, 1) - 0.5);
-        let ht = 12.0 + h01(i, seed, 2) * 11.0;
+    let g = pal(&[0x182818, 0x22381E, 0x2E4A24, 0x3E5E2A, 0x507232, 0x66883C]);
+    for i in 0..6 {
+        let x = 2.5 + i as f32 * 1.7 + (h01(i, seed, 1) - 0.5);
+        let ht = 9.0 + h01(i, seed, 2) * 9.0;
         let lean = (i as f32 - 3.0) * 0.7;
         for t in 0..(ht as i32) {
             let tf = t as f32 / ht;
@@ -571,16 +571,16 @@ pub fn ground_px(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>
     let fine = h01(bx, by, 9);
     let col = match cl {
         G_PATH => {
-            let p = pal(&[0x2E1F10, 0x3C2A16, 0x4A361C, 0x584222, 0x684F29, 0x7A5E33]);
-            let mut i = 3 + if big < 0.35 { -1 } else if big > 0.68 { 1 } else { 0 } + if mid + (fine - 0.5) * 0.3 > 0.7 { 1 } else if mid + (fine - 0.5) * 0.3 < 0.25 { -1 } else { 0 };
+            let p = pal(&[0x3A2A16, 0x4A371D, 0x5A4524, 0x6A542C, 0x7C6336, 0x8E7442]);
+            let mut i = 3 + if big < 0.3 { -1 } else if big > 0.72 { 1 } else { 0 } + if mid + (fine - 0.5) * 0.2 > 0.8 { 1 } else if mid + (fine - 0.5) * 0.2 < 0.16 { -1 } else { 0 };
             // dunkler Saum, wo Gras angrenzt (Halme werfen Schatten)
             let edge = [(0, -1), (-1, 0), (1, 0), (0, 1)].iter().any(|&(ox, oy)| ground_class(bx + ox, by + oy, corners).is_some_and(|c| c != G_PATH));
             if edge {
-                i -= 2;
+                i -= 1;
             }
             // Kiesel: helle Kuppe, dunkler Schatten darunter
             let (cx, cy) = (bx.div_euclid(5), by.div_euclid(5));
-            if h01(cx, cy, 31) < 0.22 {
+            if h01(cx, cy, 31) < 0.1 {
                 let (ox, oy) = (cx * 5 + 1 + (h01(cx, cy, 32) * 3.0) as i32, cy * 5 + 1 + (h01(cx, cy, 33) * 3.0) as i32);
                 if (bx, by) == (ox, oy) {
                     return Some(hex(0xA8927A));
@@ -601,7 +601,7 @@ pub fn ground_px(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>
             let p = if shade_g {
                 pal(&[0x0D1611, 0x121E15, 0x172818, 0x1E321B, 0x253C1F, 0x2E4823, 0x3A5427])
             } else {
-                pal(&[0x232C0E, 0x2E3A12, 0x3A4816, 0x46561B, 0x526420, 0x607327, 0x748733])
+                pal(&[0x262C0E, 0x323A12, 0x3E4816, 0x4B561B, 0x586420, 0x667327, 0x7A8733])
             };
             // große dunkle Flecken (Schatten, feuchtes Gras), mittleres Wogen, feines Korn
             let mut i: i32 = 4;
@@ -614,14 +614,14 @@ pub fn ground_px(px: i32, py: i32, corners: &dyn Fn(i32, i32) -> Option<[u8; 4]>
             if big2 < 0.25 {
                 i -= 1;
             }
-            if mid > 0.72 {
+            if mid > 0.78 {
                 i += 1;
-            } else if mid < 0.22 {
+            } else if mid < 0.18 {
                 i -= 1;
             }
-            if fine > 0.93 {
+            if fine > 0.975 {
                 i += 1;
-            } else if fine < 0.06 {
+            } else if fine < 0.02 {
                 i -= 1;
             }
             // Grasbüschel: kleines „ʌ“ aus hellen Halmen mit Schatten darunter

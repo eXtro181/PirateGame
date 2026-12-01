@@ -223,6 +223,8 @@ impl WorldView {
             if w.ground[i] == Mat::Water && w.level[i] >= 1 && w.zone[i] == Some(crate::world::Zone::Prolog) {
                 data[i * 4] = data[i * 4].max(150);
                 data[i * 4 + 2] = data[i * 4 + 2].max(110);
+                // grün 80: ruhiges, gemaltes Wasser (Fluss und Teich im Waldstil, `water_x`)
+                data[i * 4 + 1] = 80;
             }
         }
         frame.uploads.push(Upload { tex: Tex::Mask, layer: 0, x: 0, y: 0, w: mw as u32, h: mh as u32, data });

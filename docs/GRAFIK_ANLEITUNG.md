@@ -540,6 +540,8 @@ Die Insel ist flach (keine Hochland-Ebenen, keine Wege, kein prozeduraler Bewuch
 **Prolog** (Waldstil nach dem Video des Nutzers, 1.12.): statt Kacheln malt `sw_art::wald` den Boden aus den Eckwerten, grob gerastert (2 × 2 px):
 Alegre gelbgrüne Wiese mit großen dunklen Schattenflecken, Grasbüscheln und Blumen, braune Erdpfade mit dunklem Saum und Kieseln, Sand an der Küste;
 Oscura dieselbe Technik dunkel (Felsplatten mit Rissen, Schlamm am Strand, Moos, totes Gras). Wasser im Dorfgebiet türkis (Stimmung `prolog_dorf`).
+Fluss und Teich (Maske grün 80 in `build_mask`) malt `water_x` ruhig wie im Vorbild: dunkler Uferrand, heller türkiser Saum, Teal, dunkle
+Spiegelungsflecken, seltene Kräuselstriche – ohne Schaum, Kaustik und Glanz. `prolog_dorf` gedämpft (Lichtstrahlen 0,3, Sättigung 0,96, Bloom 0,45).
 Wände im Prolog: auf Alegre und am Nordstrand von Oscura erdige Hänge (`hill_pixel`); Säulenbasalt nur auf Oscura an echten Klippen (zum Meer bzw. Schlund, über mehrere Ebenen), mit hellen Kotstreifen der Seevögel
 unter den Säulenköpfen und rostgelben Flechten im oberen Drittel (kein Leuchten); einfache Geländestufen als Hang (`hill_pixel`), im Dorf als Trockenmauer
 und an der Bucht als Kaimauer (`masonry_pixel`, `TerrainMap::town` = `prolog_village_at`). Bäche und Teiche auf Terrassen bekommen in der Wassermaske

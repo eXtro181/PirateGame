@@ -203,6 +203,26 @@ fn water_x(p_in: vec2<f32>, shore_in: f32, depth_in: f32) -> GOut {
     if (shore_in >= 0.0) { shore = shore_in; }
     var depth = m.b;          // 0 flach → 1 tief
     if (depth_in >= 0.0) { depth = depth_in; }
+    // Fluss und Teich der Startinsel (Maske grün ≈ 0,31): ruhiges, gemaltes Wasser wie im Vorbild –
+    // dunkler Uferrand, heller türkiser Saum, Teal, dunkle Spiegelungen, wenige Kräuselstriche
+    if (m.g > 0.15 && m.g < 0.5) {
+        let q = floor(p_in * 0.5) * 2.0 + 1.0;
+        let refl = noise_at(q * 0.016 + vec2<f32>(t * 0.015, 0.0)).r;
+        let rip = noise_at(vec2<f32>(floor(q.x / 6.0) * 0.37 + t * 0.35, q.y * 0.11)).g;
+        let shallow = G.water_a.rgb * 2.05;
+        let mid = G.water_a.rgb * 1.45;
+        let deep = G.water_a.rgb * 0.95 + G.water_b.rgb * 0.45;
+        var pc = deep;
+        if (shore < 0.42) { pc = mid; }
+        if (shore < 0.19) { pc = shallow; }
+        if (refl < 0.38 && shore > 0.16) { pc = pc * 0.74; }
+        if (shore < 0.05) { pc = G.water_b.rgb * 0.55 + vec3<f32>(0.03, 0.025, 0.0); }
+        if (rip > 0.93 && shore > 0.1) { pc = pc + vec3<f32>(0.06, 0.1, 0.1); }
+        o.alb = vec4<f32>(pc, 1.0);
+        o.nrm = vec4<f32>(0.5, 0.5, 0.0, 0.25);
+        o.emi = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+        return o;
+    }
     // Grundfarbe mit Tiefe: im Flachen schimmert der Grund durch, in der Tiefe wird es dunkel
     let dd = smoothstep(0.0, 1.0, max(depth, shore * 0.85));
     var c = mix(G.water_a.rgb, G.water_b.rgb, dd * (0.85 + 0.15 * dd));
