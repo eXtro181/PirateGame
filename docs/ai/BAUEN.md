@@ -69,7 +69,7 @@ Kunst-Code lässt sich nativ mit `valgrind --tool=callgrind` profilieren (kleine
 ## Atlas-Budget
 
 Möglichst ≤ 5 Seiten à 2048² (Speicher: je Seite 32 MB beim Start).
-Stand 2.12.: 9,95 von 10 Seiten belegt (wächst bei Bedarf; mit Pixelstil-Umriss; die HD-Comic-Kunst des Startgebiets (2 Texel je Weltpixel,
+Stand 2.12.: 9,42 von 10 Seiten belegt (wächst bei Bedarf; mit Pixelstil-Umriss; die HD-Comic-Kunst des Startgebiets (2 Texel je Weltpixel,
 Comic-Fassungen der Requisiten und Figuren, Comic-Spielerstreifen) kostet ~3,7 Seiten;
 die PixelLab-Requisiten samt Abwandlungen kosten zusammen ~0,45, der Geisterkapitän ~0,05, die hohe Brücke der Glutwacht ~0,11, das Seetor ~0,04,
 die drei Mob-Bögen ~0,1, die fünf Ertrunkenen von Stillwasser ~0,06, die Kneipenmöbel `tv*` ~0,02) plus eine **Effektseite** für PixelFX (79 % belegt) = 7

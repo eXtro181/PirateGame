@@ -78,15 +78,9 @@ fn ink() -> Rgba {
 }
 /// Comic: Ton auf vier flache Stufen der Rampe (dunkel, Schatten, Licht, Spitzlicht)
 fn band(t: f32) -> f32 {
-    if t < 0.28 {
-        0.1
-    } else if t < 0.56 {
-        0.4
-    } else if t < 0.83 {
-        0.7
-    } else {
-        0.95
-    }
+    // realistischer (2.12.): sechs Stufen, halb mit dem echten Verlauf gemischt
+    let q = ((t.clamp(0.0, 1.0) * 6.0).floor().min(5.0) + 0.5) / 6.0;
+    t * 0.45 + q * 0.55
 }
 /// Farbe aus der Rampe in flachen Comic-Stufen
 fn pk(p: &[Rgba], t: f32) -> Rgba {

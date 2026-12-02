@@ -1062,7 +1062,7 @@ fn ink_edge(ip: vec2<i32>, dimi: vec2<i32>, kind: f32, elev: f32, rs: f32) -> f3
         let d = INK_DIRS[k];
         // innen: dicker, wenn die Kante unten/rechts liegt; außen schmal, etwas breiter, wenn das Ding
         // oben/links liegt (Federstrich)
-        let oi = select(r1, r1 + 1, d.x + d.y > 0);
+        let oi = select(max(r1 - 1, 1), r1, d.x + d.y > 0);
         let oo = select(1, r1, d.x + d.y < 0);
         if (up) {
             let qo = clamp(ip + d * oi, vec2<i32>(0), dimi - 1);
@@ -1456,18 +1456,18 @@ fn fs_light(f: FOut) -> @location(0) vec4<f32> {
         let ll = max(luma(li), 1e-4);
         let lref = max(luma(G.ambient.rgb) + luma(G.sun_col.rgb) * 0.75, 0.05);
         let r = ll / lref;
-        // drei Stufen (0,3 · 0,56 · 0,95 der Szenenhelligkeit), Kanten schmal geglättet
-        let s1 = smoothstep(0.34, 0.38, r);
+        // realistischer (2.12.): fünf weich geglättete Stufen, halb mit dem echten Licht gemischt
+        let q5 = r * 4.0;
+        let st = (floor(q5) + smoothstep(0.3, 0.7, fract(q5)) + 0.5) / 4.0;
         let s2 = smoothstep(0.66, 0.70, r);
-        let st = mix(mix(0.3, 0.56, s1), 0.95, s2);
-        li *= mix(1.0, st * lref / ll, ink);
+        li *= mix(1.0, mix(1.0, st * lref / ll, 0.55), ink);
         // Rasterpunkte in der Schattenstufe: Punktgröße nach Dunkelheit
         let pr = vec2<f32>(sp.x + sp.y, sp.y - sp.x) * (0.7071 / 3.6);
         let cell = fract(pr) - 0.5;
         let rad = mix(0.42, 0.16, smoothstep(0.18, 0.64, r));
         let dotk = (1.0 - smoothstep(rad - 0.05, rad + 0.05, length(cell))) * (1.0 - s2);
-        li *= 1.0 - dotk * 0.42 * ink;
-        spot_black = (1.0 - smoothstep(0.17, 0.21, r)) * ink;
+        li *= 1.0 - dotk * 0.16 * ink;
+        spot_black = (1.0 - smoothstep(0.08, 0.14, r)) * ink * 0.6;
         spec = mix(spec, step(vec3<f32>(0.18), spec) * 0.45, ink);
     } else if (!hd) {
         // weiche Stufen wie in Pixelkunst (leicht gedithert)
@@ -1479,15 +1479,15 @@ fn fs_light(f: FOut) -> @location(0) vec4<f32> {
         if (wet) {
             // Wasser in flachen Farbstufen
             let lw = max(luma(c), 1e-4);
-            let qw = lw * 6.0;
-            c *= mix(1.0, (floor(qw) + smoothstep(0.4, 0.6, fract(qw)) + 0.5) / 6.0 / lw, ink);
+            let qw = lw * 10.0;
+            c *= mix(1.0, (floor(qw) + smoothstep(0.3, 0.7, fract(qw)) + 0.5) / 10.0 / lw, ink * 0.6);
         }
         // Schwarzflächen und Tuschkonturen, fast schwarz mit kühlem Stich; leuchtende Stellen (Flammen,
         // Fenster) bleiben frei; in der Ferne (oben im Bild) werden die Linien schwächer
         let glow_free = 1.0 - smoothstep(0.25, 0.9, luma(em));
         let far = mix(0.55, 1.0, smoothstep(0.05, 0.45, ground));
         let ie = max(ink_edge(ip, vec2<i32>(dim), kind, elev, rs) * far, spot_black * 0.9) * glow_free;
-        c = mix(c, vec3<f32>(0.018, 0.016, 0.026), ie * ink);
+        c = mix(c, vec3<f32>(0.018, 0.016, 0.026), ie * ink * 0.82);
     }
     if (hd) {
         c += halo * (0.05 + G.fog.w * 0.3) * (1.0 + G.fx3.y * 0.7);
