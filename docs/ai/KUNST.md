@@ -90,6 +90,13 @@ Requisiten (`all()`): `wOak0..2`, `wAutumn0/1`, `wDeadOak0`, `wBirch0/1`, `wDark
 `ground_px` (Wiese in drei Stufen, Halme `blades` als Tuschstriche, „ʌ“-Büschel, Blumen mit Tuschrand; Erdpfade mit dunklem Saum, Kiesel `pebbles` mit Tuschrand; Sand),
 `ground_px_dark` (Oscura: Voronoi-Felsplatten mit Tuschrissen und Lichtband, Schlamm, Moos, totes Gras). Vorschau: `tools/dev/art wald`.
 
+## dorf.rs – Requisiten von Stillwasser in HD-Comic (2.12.)
+
+Eigens gebaute 3D-Modelle, vierfach gerendert mit flachen Stufen (`render_oblique_hd_style`) und Tuschkontur (`hd::finish_ink`), 2 Texel je Weltpixel;
+gleiche Namen, Größen und Fußpunkte wie die Pixelfassungen: `torch lamppost bench table crates barrels well anchorDeco nets laundry bridgePost cannon flag
+skullpile wardPost stall0/1 grave0/1 graveOpen0 buried0/1 plRowboat plFirePit tavern`. `src/art.rs::hd_props` setzt sie als Comic-Fassung ein
+(Schatten, Kollision, Licht und Flammenbilder von der Pixelfassung). Die Wrackstadt (`wrecktown::HD` gesetzt) rendert ebenso in HD. Vorschau: `tools/dev/art dorf`.
+
 ## hd.rs – HD-Grafik (1.12.)
 
 `K` = 2 Texel je Weltpixel; `downsample` (Kastenfilter, Farbe linear gemittelt, deckend ab halber Deckung, Relief/Höhe umgerechnet), `finish` (+ dünne Kontur),

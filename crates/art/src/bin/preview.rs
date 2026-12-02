@@ -714,6 +714,32 @@ fn main() {
             eprintln!("alegre in {:.2} s", t.elapsed().as_secs_f32());
             save_lit(&bg, &format!("{out}/alegre.png"), 1);
         }
+        "dorf" => {
+            // HD-Comic-Requisiten von Stillwasser (2.12.)
+            let bg0 = bake_chunk(&Flat(Biome::Coast, Mat::Grass), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 800);
+            let mut bg = Canvas::new(2560, 1000);
+            for y in 0..1000 {
+                for x in 0..2560 {
+                    let (i, j) = (bg0.idx(x / 2, y / 2), bg.idx(x, y));
+                    bg.col[j] = bg0.col[i];
+                }
+            }
+            let t = std::time::Instant::now();
+            let all = sw_art::dorf::all();
+            eprintln!("dorf: {} Requisiten in {:.2} s", all.len(), t.elapsed().as_secs_f32());
+            let (mut x, mut y, mut row_h) = (20, 20, 0);
+            for pa in &all {
+                if x + pa.c.w > 2540 {
+                    x = 20;
+                    y += row_h + 10;
+                    row_h = 0;
+                }
+                bg.place(&pa.c, x + pa.ax, y + pa.ay, pa.ax, pa.ay);
+                x += pa.c.w + 6;
+                row_h = row_h.max(pa.c.h);
+            }
+            save_lit(&bg, &format!("{out}/dorf.png"), 1);
+        }
         "wald" => {
             // Waldstil nach dem Video des Nutzers (1.12.)
             // HD: Bilder liegen mit 2 Texeln je Weltpixel vor, der Hintergrund wird passend vergrößert

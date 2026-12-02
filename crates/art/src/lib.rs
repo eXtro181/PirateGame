@@ -23,5 +23,6 @@ pub mod pixellab;
 pub mod pixstyle;
 pub mod wrecktown;
 pub mod alegre;
+pub mod dorf;
 pub mod hd;
 pub mod wald;

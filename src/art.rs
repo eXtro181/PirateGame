@@ -779,21 +779,16 @@ fn bottle_ship() -> Canvas {
     c
 }
 
-/// Requisiten des Startgebiets, die zusätzlich eine Comic/Tusche-Fassung bekommen (`hd::comicize`);
-/// die eigens in HD gemalten (Wald, Stadtmauer, Leuchttürme, Hütten …) brauchen keine
+/// Requisiten des Startgebiets, die zusätzlich eine hochgerechnete Comic/Tusche-Fassung bekommen
+/// (`hd::comicize`); die eigens in HD gezeichneten (Wald, Stadtmauer, Leuchttürme, Hütten, `sw_art::dorf`,
+/// die Wrackstadt über `wrecktown::HD`) stehen nicht darin
 const PROLOG_COMIC: &[&str] = &[
-    "anchorDeco", "barrels", "bellMast", "bellyRib", "bench", "bombs", "bridgePost", "bullets", "buried0", "buried1", "cannon",
-    "coffinBones0", "coffinEmpty", "crates", "flag", "footBridge80", "footBridgeNS80", "gallows0", "galgentor", "gibbet0", "grave0",
-    "grave1", "graveOpen0", "lamppost", "laundry", "mastGallows0", "mastGallows1", "nets", "pearls", "porthole", "sitDead0",
-    "sitDead1", "skullpile", "spiderWebG0", "spiderWebG1", "stall0", "stall1", "table", "tavern", "torch", "well", "wardPost",
-    "ghostShip", "ferryRaft0", "ferryRaft1", "ferryRaft2", "ferryRaft3", "ferryRaft4", "ferryRaft5", "ferryRaft6", "ferryRaft7",
-    "ferryRaft8", "cocoon0", "cocoon1", "spiderWeb0", "spiderWeb1", "wreckTavern", "boatHouse0", "boatHouse1", "sternHouse0",
-    "sternHouse1", "wreckWall0", "wreckWall1", "lighthouseTavern", "mastPost", "plAnchor", "plBones", "plCargoWeb", "plCocoon",
-    "plEggs", "plFirePit", "plGlowShroom", "plMast", "plMushrooms", "plRocksP", "plRowboat", "plSkeleton", "plSkullTotem",
-    "plTorch", "plWeb", "plWebTree", "plWreckA", "plWreckB", "plBoulder", "plCargo", "plCypress", "plDeadTree", "plDriftwood",
-    "plFern", "plFlowersGhost", "plGhostTree", "plPalm", "plRocks", "plRuinArch", "plThorns", "plWreckBow", "tvChairN", "tvChairS",
-    "tvChairW", "tvCounter", "tvHearth", "tvKegs", "tvLamp", "tvNotice", "tvPost", "tvRug", "tvShelf0", "tvShelf1", "tvStool",
-    "tvTable0", "tvTable1",
+    "bombs", "bullets", "coffinBones0", "coffinEmpty", "gallows0", "galgentor", "gibbet0", "pearls", "sitDead0", "sitDead1", "spiderWebG0",
+    "spiderWebG1", "cocoon0", "cocoon1", "spiderWeb0", "spiderWeb1", "plAnchor", "plBones", "plCargoWeb", "plCocoon", "plEggs",
+    "plGlowShroom", "plMast", "plMushrooms", "plRocksP", "plSkeleton", "plSkullTotem", "plTorch", "plWeb", "plWebTree", "plWreckA", "plWreckB",
+    "plBoulder", "plCargo", "plCypress", "plDeadTree", "plDriftwood", "plFern", "plFlowersGhost", "plGhostTree", "plPalm", "plRocks", "plRuinArch",
+    "plThorns", "plWreckBow", "tvChairN", "tvChairS", "tvChairW", "tvCounter", "tvHearth", "tvKegs", "tvLamp", "tvNotice", "tvPost", "tvRug",
+    "tvShelf0", "tvShelf1", "tvStool", "tvTable0", "tvTable1",
 ];
 
 /// Figuren und Gegner des Startgebiets, die einen Comic/Tusche-Bogen bekommen
@@ -829,6 +824,26 @@ fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
         if let Some(mut d) = tmp.remove(&name) {
             // Flammenbilder der Pixelfassung mitbenutzen
             d.frames = props.get(&name).map(|o| o.frames.clone()).unwrap_or_default();
+            COMIC.with(|m| m.borrow_mut().insert(name, d));
+        }
+    }
+}
+
+/// Eigens in HD gezeichnete Requisiten fürs Startgebiet: ersetzen dort die Fassung gleichen Namens;
+/// Schatten, Kollision, Licht, Wind und Flammenbilder kommen von der Pixelfassung
+fn hd_props(a: &mut Atlas, props: &HashMap<String, PropDef>, list: Vec<PropArt>) {
+    for mut pa in list {
+        let Some(orig) = props.get(&pa.name) else { continue };
+        pa.shadow = orig.shadow;
+        pa.circle = orig.circle;
+        pa.boxc = orig.boxc;
+        pa.light = orig.light;
+        pa.sway = orig.sway;
+        let name = pa.name.clone();
+        let mut tmp = HashMap::new();
+        add_prop_one(a, &mut tmp, pa);
+        if let Some(mut d) = tmp.remove(&name) {
+            d.frames = orig.frames.clone();
             COMIC.with(|m| m.borrow_mut().insert(name, d));
         }
     }
@@ -1193,6 +1208,19 @@ pub fn build(frame: &mut Frame) -> Art {
             add_prop(&mut a, &mut props, pa);
         }
         a.style = true;
+        // Startgebiet: eigens in HD-Comic gezeichnete Requisiten von Stillwasser und die Wrackstadt in HD
+        hd_props(&mut a, &props, sw_art::dorf::all());
+        {
+            use sw_art::wrecktown as wt;
+            wt::HD.store(true, std::sync::atomic::Ordering::Relaxed);
+            let mut wl = vec![wt::wreck_tavern(), wt::bell_mast(), wt::mast_post(), wt::belly_rib(), wt::porthole(), wt::ghost_ship(), wt::lighthouse_tavern(), wt::foot_bridge(80.0, 16.0, 26.0), wt::foot_bridge_ns(80.0, 16.0, 26.0)];
+            for i in 0..2 {
+                wl.extend([wt::boat_house(i), wt::stern_house(i), wt::wreck_wall(i), wt::mast_gallows(i)]);
+            }
+            wl.extend(wt::ferry_raft());
+            wt::HD.store(false, std::sync::atomic::Ordering::Relaxed);
+            hd_props(&mut a, &props, wl);
+        }
         // eingesponnene Leiche (Prolog-Niederlage): am Boden liegend und im Sarg
         a.add_trim("x:wrapH", &sw_art::structures::wrapped_body(false), 32, 26);
         a.add_trim("x:wrapV", &sw_art::structures::wrapped_body(true), 18, 58);

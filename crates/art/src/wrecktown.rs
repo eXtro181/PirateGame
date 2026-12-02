@@ -40,9 +40,26 @@ fn mats(r: &mut Rig) -> M {
     }
 }
 
+/// Comic/Tusche (2.12.): gesetzt, während `src/art.rs` die HD-Fassungen fürs Startgebiet baut –
+/// dann rendern `prop` und `ferry_raft` vierfach fein mit flachen Stufen und Tuschkontur
+pub static HD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn hd() -> bool {
+    HD.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Bild eines Rigs (Gier `yaw`), in HD als Comic mit 2 Texeln je Weltpixel; Anker (Weltpixel) `ax`, `ay`
+fn render_prop(name: &str, r: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ax: i32, ay: i32) -> PropArt {
+    if hd() {
+        let c = crate::hd::finish_ink(&render_oblique_hd_style(r, yaw, w, h, foot, 4, true), 2);
+        let k = crate::hd::K;
+        return PropArt::new(name, c, ax * k, ay * k).hd(k);
+    }
+    PropArt::new(name, render_oblique(r, yaw, w, h, foot), ax, ay)
+}
+
 fn prop(name: &str, r: &Rig, w: i32, h: i32, foot: i32) -> PropArt {
-    let c = render_oblique(r, 0.0, w, h, foot);
-    PropArt::new(name, c, w / 2, h - foot)
+    render_prop(name, r, 0.0, w, h, foot, w / 2, h - foot)
 }
 
 /// Laterne an einem Haken: Bügel, Gehäuse, Flamme
@@ -610,8 +627,7 @@ pub fn ferry_raft() -> Vec<PropArt> {
     (0..=8)
         .map(|k| {
             let h = k as f32 * PI / 8.0;
-            let c = render_oblique(&r, h + PI, 150, 150, 50);
-            PropArt::new(&format!("ferryRaft{k}"), c, 75, 100)
+            render_prop(&format!("ferryRaft{k}"), &r, h + PI, 150, 150, 50, 75, 100)
         })
         .collect()
 }

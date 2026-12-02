@@ -514,6 +514,53 @@ fn smooth_chunk(uv: vec2<f32>, layer: u32) -> vec4<f32> {
     return mix(mix(c00, c10, fr.x), mix(c01, c11, fr.x), fr.y);
 }
 
+/// Comic-Boden: feine Struktur je Bodenart (aus dem Farbton geschätzt), in Weltpixeln verankert
+fn comic_ground_detail(rgb: vec3<f32>, p: vec2<f32>) -> vec3<f32> {
+    let lum = luma(rgb);
+    let grass = rgb.g > rgb.r * 1.04 && rgb.g > rgb.b * 1.15;
+    let dirt = !grass && rgb.r > rgb.b * 1.25;
+    var o = rgb;
+    if (grass) {
+        // Halme: je Zelle 3 × 4 px ein schräger Strich, unten dunkel, oben hell
+        let cs = vec2<f32>(3.0, 4.0);
+        let cell = floor(p / cs);
+        let f = p / cs - cell;
+        let h = hash21(cell * 1.7 + vec2<f32>(3.1, 7.9));
+        let x0 = 0.2 + h * 0.6 + (f.y - 0.5) * (hash21(cell + 5.0) - 0.5) * 0.6;
+        let on = abs(f.x - x0) < 0.12 && f.y > 0.15 + h * 0.3;
+        if (on && h > 0.25) {
+            o = mix(o * 0.62, o * 1.28, smoothstep(0.9, 0.3, f.y));
+        }
+        // feines Wogen
+        o *= 0.94 + noise_at(p * 0.09).g * 0.12;
+    } else if (dirt) {
+        // Körnung, kleine Steinchen mit Lichtkante, feine Risse
+        let g = hash21(floor(p * 1.0));
+        o *= 0.93 + g * 0.1;
+        let cell = floor(p / 5.0);
+        let hc = hash21(cell + vec2<f32>(11.0, 4.0));
+        let pc = (cell + 0.25 + vec2<f32>(hc, hash21(cell + 9.0)) * 0.5) * 5.0;
+        let d = length(p - pc);
+        if (hc > 0.76 && d < 1.1) {
+            o = o * 1.25 + vec3<f32>(0.02);
+        } else if (hc > 0.76 && d < 1.7 && p.y > pc.y) {
+            o *= 0.6;
+        }
+        let cr = noise_at(p * 0.05).r;
+        if (abs(cr - 0.5) < 0.012) {
+            o *= 0.55;
+        }
+    } else {
+        // Sand und Fels: Korn und feine Adern
+        o *= 0.95 + hash21(floor(p * 1.5)) * 0.08;
+        let vn2 = noise_at(p * 0.04 + vec2<f32>(7.0, 3.0)).b;
+        if (abs(vn2 - 0.5) < 0.01 && lum < 0.35) {
+            o *= 0.6;
+        }
+    }
+    return o;
+}
+
 @fragment
 fn fs_gbuf(v: VOut) -> GOut {
     var o: GOut;
@@ -633,6 +680,11 @@ fn fs_gbuf(v: VOut) -> GOut {
         n = vec4<f32>(clamp(n.rg - g * 0.16, vec2<f32>(0.02), vec2<f32>(0.98)), n.b, n.a + smoothstep(0.05, 0.3, -cav) * 0.05);
     }
     var rgb = c.rgb * v.col.rgb;
+    if (chunk && hd && G.hd3.z > 0.0 && c.a > 0.995) {
+        // Comic-Boden (Startgebiet): Feinstruktur in Bildschirmauflösung je nach Bodenart – Halme im Gras,
+        // Körnung und Risse in Erde, Korn im Sand, Adern im Fels; feste Weltlage, kein Speicher
+        rgb = comic_ground_detail(rgb, v.world);
+    }
     var glow = vec3<f32>(0.0);
     if (c.a < 0.995) {
         // Alpha 0.5..0.99 kodiert Leuchtstärke
