@@ -714,6 +714,109 @@ fn main() {
             eprintln!("alegre in {:.2} s", t.elapsed().as_secs_f32());
             save_lit(&bg, &format!("{out}/alegre.png"), 1);
         }
+        "clip" => {
+            // Prüft alle HD-Bilder des Startgebiets: berührt Deckendes den Bildrand, ist etwas abgeschnitten
+            use std::sync::atomic::Ordering::Relaxed;
+            fn edges(c: &Canvas) -> String {
+                let mut s = String::new();
+                let any = |f: &dyn Fn(i32) -> (i32, i32), n: i32| (0..n).any(|i| { let (x, y) = f(i); c.a(x, y) != 0 });
+                if any(&|x| (x, 0), c.w) { s.push_str("oben "); }
+                if any(&|y| (0, y), c.h) { s.push_str("links "); }
+                if any(&|y| (c.w - 1, y), c.h) { s.push_str("rechts "); }
+                if any(&|x| (x, c.h - 1), c.w) { s.push_str("unten "); }
+                s
+            }
+            let mut all: Vec<sw_art::props::PropArt> = vec![];
+            all.extend(sw_art::dorf::all());
+            all.extend(sw_art::wald::all());
+            {
+                use sw_art::alegre as al;
+                for k in 0..4 {
+                    all.push(al::town_wall(k));
+                    all.push(al::cottage(k));
+                }
+                all.extend([al::town_gate(), al::river_arch(0), al::river_arch(1), al::lighthouse_rw(), al::lighthouse_dark(), al::sailboat(0), al::sailboat(1), al::deck_plank(), al::deck_round(), al::deck_post()]);
+            }
+            {
+                use sw_art::wrecktown as wt;
+                wt::HD.store(true, Relaxed);
+                all.extend([wt::wreck_tavern(), wt::bell_mast(), wt::mast_post(), wt::belly_rib(), wt::porthole(), wt::ghost_ship(), wt::lighthouse_tavern(), wt::foot_bridge(80.0, 16.0, 26.0), wt::foot_bridge_ns(80.0, 16.0, 26.0)]);
+                for i in 0..2 {
+                    all.extend([wt::boat_house(i), wt::stern_house(i), wt::wreck_wall(i), wt::mast_gallows(i)]);
+                }
+                all.extend(wt::ferry_raft());
+                wt::HD.store(false, Relaxed);
+            }
+            {
+                use sw_art::structures as stc;
+                stc::HD.store(true, Relaxed);
+                all.extend([stc::tavern_counter(), stc::tavern_shelf(0), stc::tavern_shelf(1), stc::tavern_stool(), stc::tavern_chair(0), stc::tavern_chair(1), stc::tavern_chair(2), stc::tavern_round_table(0), stc::tavern_round_table(1), stc::tavern_hearth(), stc::tavern_kegs(), stc::tavern_chandelier(), stc::tavern_notice(), stc::tavern_rug(), stc::tavern_post()]);
+                for i in 0..2 {
+                    all.push(stc::spider_web(i));
+                    all.push(stc::cocoon(i));
+                }
+                stc::HD.store(false, Relaxed);
+            }
+            let tiled = |n: &str| n.starts_with("townWall") || n.starts_with("deck");
+            let mut bad = 0;
+            for pa in &all {
+                let e = edges(&pa.c);
+                // gereihte Stücke stoßen absichtlich an
+                if !e.is_empty() && !tiled(&pa.name) {
+                    println!("CLIP {} {}x{}: {}", pa.name, pa.c.w, pa.c.h, e);
+                    bad += 1;
+                }
+                for (i, f) in pa.frames.iter().enumerate() {
+                    let e = edges(f);
+                    if !e.is_empty() && pa.k > 1 {
+                        println!("CLIP {}:f{} {}x{}: {}", pa.name, i, f.w, f.h, e);
+                        bad += 1;
+                    }
+                }
+            }
+            let mut nfr = 0;
+            // wie im Spiel: Comic-Figuren mit Rand gemalt
+            sw_art::chars::PAD.store(28, Relaxed);
+            for name in ["drownA", "drownB", "drownC", "drownD", "drownKeeper", "ferryman", "skeleton", "skelCaptain", "weaver", "drowned"] {
+                let (l, s) = sw_art::chars::preset(name);
+                let role = sw_art::chars::preset_role(name);
+                for dir in sw_art::chars::DIRS {
+                    for (anim, n) in sw_art::chars::ANIMS {
+                        // nur Bilder, die das Spiel für diese Figur auch baut
+                        if !sw_art::chars::wants_anim(role, anim) || (dir != "down" && anim == "dead") {
+                            continue;
+                        }
+                        for i in 0..n {
+                            let c = sw_art::chars::frame(&l, dir, anim, i, s * 2.0);
+                            nfr += 1;
+                            let e = edges(&c);
+                            if !e.is_empty() {
+                                println!("CLIP Figur {name} {dir} {anim} {i}: {e}");
+                                bad += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            println!("CLIP geprüft: {} Requisiten, {} Figurenbilder, {} abgeschnitten", all.len(), nfr, bad);
+        }
+        "fig" => {
+            // Figuren des Startgebiets mit doppelter Größe neu gemalt (Comic/Tusche, 2.12.)
+            let mut bg = Canvas::new(1500, 420);
+            for i in 0..bg.col.len() {
+                bg.col[i] = [46, 52, 40, 255];
+            }
+            let mut x = 20;
+            for name in ["drownA", "drownB", "drownKeeper", "ferryman", "skeleton", "skelCaptain", "weaver", "drowned"] {
+                let (l, s) = sw_art::chars::preset(name);
+                for (k, (dir, anim, f)) in [("down", "idle", 0usize), ("right", "walk", 2), ("up", "walk", 1)].iter().enumerate() {
+                    let c = sw_art::hd::comic_flat(&sw_art::chars::frame(&l, dir, anim, *f, s * 2.0));
+                    bg.place(&c, x + c.w / 2, 20 + k as i32 * 130 + c.h, c.w / 2, c.h);
+                }
+                x += 180;
+            }
+            save_lit(&bg, &format!("{out}/fig.png"), 1);
+        }
         "dorf" => {
             // HD-Comic-Requisiten von Stillwasser (2.12.)
             let bg0 = bake_chunk(&Flat(Biome::Coast, Mat::Grass), &mut mats, &en, 0, 0, 1280).crop(0, 0, 1280, 800);

@@ -62,7 +62,9 @@ const LH: f32 = 1.1;
 
 /// Feine Malfläche für `w` × `h` Einheiten
 fn hd_canvas(w: i32, h: i32) -> Canvas {
-    Canvas::new(w * SI, h * SI)
+    // unten 6 Einheiten Rand: Wurzeln, Halme und Laub vor dem Fuß werden nicht abgeschnitten
+    // (Anker zählen von oben, der Atlas beschneidet leere Ränder)
+    Canvas::new(w * SI, (h + 6) * SI)
 }
 /// Feinpixel → Einheiten (Pixelmitte)
 #[inline]
@@ -546,7 +548,7 @@ pub fn dark_tree(name: &str, seed: i32, dead: bool) -> PropArt {
 
 /// Palme: geschwungener Ringstamm, Kokosnüsse, gefiederte Wedel in den Farben des Vorbilds
 pub fn palm(name: &str, seed: i32) -> PropArt {
-    let (w, h) = (70, 90);
+    let (w, h) = (96, 90);
     let mut c = hd_canvas(w, h);
     let cx = w as f32 / 2.0;
     let foot = h - 3;

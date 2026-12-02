@@ -71,11 +71,15 @@ fn mats(r: &mut Rig) -> M {
 
 /// HD-Comic-Bild eines Rigs: 4 Feinpixel je Weltpixel, flache Stufen, Tuschkontur, 2 Texel je Weltpixel.
 /// Leinwand `w` × `h` Weltpixel, Fuß `foot` über der Unterkante, Anker in der Mitte.
+/// Rand ringsum (Weltpixel) beim Rendern: was vor dem Fuß oder seitlich übersteht, wird nicht abgeschnitten
+/// (der Atlas beschneidet leere Ränder wieder)
+const MARGIN: i32 = 24;
+
 fn prop(name: &str, r: &Rig, w: i32, h: i32, foot: i32) -> PropArt {
-    let c = render_oblique_hd_style(r, 0.0, w, h, foot, 4, true);
+    let c = render_oblique_hd_style(r, 0.0, w + 2 * MARGIN, h + 2 * MARGIN, foot + MARGIN, 4, true);
     let c = crate::hd::finish_ink(&c, 2);
     let k = crate::hd::K;
-    PropArt::new(name, c, w / 2 * k, (h - foot) * k).hd(k)
+    PropArt::new(name, c, (w / 2 + MARGIN) * k, (h + MARGIN - foot) * k).hd(k)
 }
 
 fn v(x: f32, y: f32, z: f32) -> V3 {
@@ -583,6 +587,314 @@ fn tavern() -> PropArt {
     prop("tavern", &r, 246, 198, 4).overhead(104)
 }
 
+/// HD-Bild eines Rigs mit freiem Anker (Weltpixel) – für Bilder, deren Fuß nicht mittig liegt, und für
+/// Schwingbilder (Ursprung oben am Haken: `foot` = h − 2)
+/// Schwingbild ohne Rand (das Spiel setzt die Oberkante an den Haken; ein Rand verschöbe sie)
+fn hd_frame(r: &Rig, w: i32, h: i32, foot: i32) -> crate::canvas::Canvas {
+    crate::hd::finish_ink(&render_oblique_hd_style(r, 0.0, w, h, foot, 4, true), 2)
+}
+
+fn hd_canvas(r: &Rig, w: i32, h: i32, foot: i32) -> crate::canvas::Canvas {
+    crate::hd::finish_ink(&render_oblique_hd_style(r, 0.0, w + 2 * MARGIN, h + 2 * MARGIN, foot + MARGIN, 4, true), 2)
+}
+
+/// Gehängter am Seil (Ursprung = Haken), um `a` aus dem Lot geschwenkt
+fn hanged(seed: i32, a: f32) -> crate::canvas::Canvas {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    let rag = r.mat(mat(if seed % 2 == 0 { 0x4A4038 } else { 0x3A4048 }).pat(Pat::Grain));
+    r.tube(&[v(0.0, 0.0, 0.0), v(0.0, 0.0, -20.0)], 0.6, 0.6, m.rope);
+    r.ell(v(0.0, 0.0, -21.0), v(2.2, 2.0, 1.4), m.rope);
+    r.ell(v(0.0, 0.5, -25.5), v(3.6, 3.4, 4.0), m.tarp);
+    r.ell(v(0.0, 0.0, -36.0), v(5.6, 3.6, 8.0), rag);
+    r.tube(&[v(-5.0, 0.0, -31.0), v(-6.0, 0.6, -40.0), v(-5.4, 1.0, -46.0)], 1.5, 1.3, rag);
+    r.tube(&[v(5.0, 0.0, -31.0), v(6.0, 0.6, -40.0), v(5.4, 1.0, -46.0)], 1.5, 1.3, rag);
+    r.tube(&[v(-2.6, 0.0, -43.0), v(-2.8, 0.4, -58.0), v(-2.2, 1.8, -66.0)], 1.9, 1.5, rag);
+    r.tube(&[v(2.6, 0.0, -43.0), v(2.8, 0.4, -58.0), v(2.4, 1.6, -66.0)], 1.9, 1.5, rag);
+    for x in [-2.2, 2.4] {
+        r.ell(v(x, 2.4, -67.0), v(1.6, 2.4, 1.2), m.wood_d);
+    }
+    r.rotate(1, a, v(0.0, 0.0, 0.0));
+    hd_frame(&r, 52, 84, 82)
+}
+
+/// Galgen: zwei Pfosten, durchhängender Querbalken, Streben, drei Haken, Steinfüße; Schemel (ungerade)
+/// und Krähe (jede dritte Fassung). Die Gehängten schwingen als eigene Bilder (9 Lagen) an den Haken.
+fn gallows(seed: i32) -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    for x in [-58.0, 58.0] {
+        r.cube(v(x, 0.0, 61.0), v(4.4, 4.4, 61.0), m.wood_d);
+        r.ell(v(x, 1.0, 1.5), v(9.0, 6.0, 3.0), m.stone);
+    }
+    for i in 0..8 {
+        let (x0, x1) = (-63.0 + i as f32 * 15.75, -63.0 + (i + 1) as f32 * 15.75);
+        let sag = |x: f32| ((x + 63.0) / 126.0 * PI).sin() * 2.0;
+        r.cube(v((x0 + x1) * 0.5, 0.0, 122.0 - sag((x0 + x1) * 0.5)), v(8.2, 4.0, 4.0), m.wood_d);
+    }
+    for sx in [-1.0f32, 1.0] {
+        r.tube(&[v(sx * 57.0, 0.0, 92.0), v(sx * 38.0, 0.0, 118.0)], 2.4, 2.4, m.wood_d);
+    }
+    for x in [-38.0, 0.0, 38.0] {
+        r.tube(&[v(x, 0.0, 118.0), v(x, 0.0, 115.0), v(x + 1.4, 0.0, 114.0)], 0.7, 0.7, m.iron);
+    }
+    if seed % 2 == 1 {
+        r.cube_rot(v(0.0, 6.0, 2.0), v(8.0, 3.0, 1.6), 0.0, 0.35, m.wood);
+        r.tube(&[v(-5.0, 4.0, 0.5), v(-7.0, 9.0, 3.0)], 0.8, 0.8, m.wood_d);
+    }
+    if seed % 3 == 0 {
+        r.ell(v(24.0, 0.0, 129.0), v(4.0, 3.0, 3.6), m.black);
+        r.ell(v(27.5, 0.6, 132.0), v(2.2, 2.0, 2.0), m.black);
+        r.tube(&[v(29.4, 0.8, 132.0), v(31.6, 0.8, 131.4)], 0.6, 0.3, m.rust);
+        r.tube(&[v(20.5, 0.0, 128.0), v(17.0, 0.0, 127.0)], 1.2, 0.4, m.black);
+    }
+    let mut pa = prop(&format!("gallows{seed}"), &r, 132, 136, 2);
+    pa.frames = (0..9).map(|k| hanged(seed, (k as f32 / 8.0 - 0.5) * 0.5)).collect();
+    pa
+}
+
+/// Eisenkäfig mit hockendem Skelett an der Kette (Ursprung = Haken), um `a` geschwenkt
+fn cage(seed: i32, a: f32) -> crate::canvas::Canvas {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    r.tube(&[v(0.0, 0.0, 0.0), v(0.0, 0.0, -18.0)], 0.7, 0.7, m.iron);
+    // Skelett innen
+    skull(&mut r, &m, v(0.0, 1.0, -33.0), 1.2);
+    r.ell(v(0.0, 0.0, -45.0), v(3.6, 2.4, 6.0), m.bone);
+    for z in [-42.0, -46.0, -50.0] {
+        r.tube(&[v(-4.0, 0.6, z), v(0.0, 2.0, z - 1.0), v(4.0, 0.6, z)], 0.6, 0.6, m.eye);
+    }
+    r.tube(&[v(-3.0, 1.0, -55.0), v(-6.0, 3.0, -62.0), v(-2.0, 4.0, -70.0)], 1.3, 1.1, m.bone);
+    r.tube(&[v(3.0, 1.0, -55.0), v(6.0, 3.0, -62.0), v(2.0, 4.0, -70.0)], 1.3, 1.1, m.bone);
+    // Gitterstäbe und Ringe
+    let n = 10;
+    for i in 0..n {
+        let ang = i as f32 / n as f32 * TAU;
+        let (c, s2) = (ang.cos(), ang.sin());
+        let pts: Vec<V3> = (0..=6).map(|k| {
+            let t = k as f32 / 6.0;
+            let rad = 4.0 + (t * PI).sin() * 8.5;
+            v(c * rad, s2 * rad * 0.8, -20.0 - t * 58.0)
+        }).collect();
+        r.tube(&pts, 0.55, 0.55, m.iron);
+    }
+    for (z, rad) in [(-20.0, 4.6), (-49.0, 12.8), (-78.0, 4.6)] {
+        let ring: Vec<V3> = (0..=20).map(|k| {
+            let ang = k as f32 / 20.0 * TAU;
+            v(ang.cos() * rad, ang.sin() * rad * 0.8, z)
+        }).collect();
+        r.tube(&ring, 0.7, 0.7, m.iron);
+    }
+    let _ = seed;
+    r.rotate(1, a, v(0.0, 0.0, 0.0));
+    hd_frame(&r, 64, 90, 88)
+}
+
+/// Gibbet: Pfahl mit Arm und Strebe auf Steinfuß; der Käfig schwingt als eigene Bilder am Armende
+fn gibbet(seed: i32) -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    // Pfahl bei x = 14 von 64 px (Bildmitte 32): im Rig bei −18
+    let px = -18.0;
+    r.cyl(v(px, 0.0, 0.0), 4.0, 4.0, 142.0, m.wood_d);
+    r.ell(v(px, 1.0, 1.5), v(10.0, 6.0, 3.0), m.stone);
+    r.cube(v(px + 22.0, 0.0, 140.0), v(25.0, 3.0, 3.0), m.wood_d);
+    r.tube(&[v(px, 0.0, 116.0), v(px + 20.0, 0.0, 138.0)], 2.0, 2.0, m.wood_d);
+    r.tube(&[v(px + 42.0, 0.0, 137.5), v(px + 42.0, 0.0, 135.0)], 0.8, 0.8, m.iron);
+    let c = hd_canvas(&r, 64, 150, 2);
+    let k = crate::hd::K;
+    let mut pa = PropArt::new(&format!("gibbet{seed}"), c, (14 + MARGIN) * k, (148 + MARGIN) * k).hd(k);
+    pa.frames = (0..9).map(|i| cage(seed, (i as f32 / 8.0 - 0.5) * 0.24)).collect();
+    pa
+}
+
+/// Offener Sarg (Kopf nach Norden): Sechseckkasten aus Brettern mit Eisenbändern, dunkles Innenleben,
+/// auf Wunsch mit Gebeinen
+fn coffin(name: &str, bones: bool) -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    let pts: [(f32, f32); 6] = [(-6.0, -52.0), (6.0, -52.0), (10.0, -38.0), (8.0, 0.0), (-8.0, 0.0), (-10.0, -38.0)];
+    // Wände als Quader je Kante, Boden, Innenraum
+    for i in 0..6 {
+        let (a, b) = (pts[i], pts[(i + 1) % 6]);
+        let (mx, my) = ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let len = (dx * dx + dy * dy).sqrt();
+        r.cube_rot(v(mx, my, 5.0), v(len * 0.5 + 0.6, 1.0, 5.0), 0.0, dy.atan2(dx), m.plank);
+    }
+    r.cube(v(0.0, -26.0, 1.0), v(8.5, 24.0, 1.0), m.eye);
+    for y in [-40.0, -12.0] {
+        r.cube(v(0.0, y, 10.3), v(10.4, 0.8, 0.4), m.iron);
+    }
+    if bones {
+        skull(&mut r, &m, v(0.0, -44.0, 4.0), 1.0);
+        r.ell(v(0.0, -30.0, 3.0), v(4.0, 6.0, 2.0), m.bone);
+        for y in [-27.0, -31.0, -35.0] {
+            r.tube(&[v(-4.0, y, 3.4), v(0.0, y, 4.4), v(4.0, y, 3.4)], 0.6, 0.6, m.eye);
+        }
+        r.tube(&[v(-2.0, -22.0, 2.4), v(-3.0, -8.0, 2.4)], 1.0, 0.9, m.bone);
+        r.tube(&[v(2.0, -22.0, 2.4), v(3.0, -8.0, 2.4)], 1.0, 0.9, m.bone);
+    }
+    prop(name, &r, 44, 70, 7)
+}
+
+/// HD-Requisite mit freiem Anker (Weltpixel)
+fn prop_at(name: &str, r: &Rig, w: i32, h: i32, foot: i32, ax: i32) -> PropArt {
+    let c = hd_canvas(r, w, h, foot);
+    let k = crate::hd::K;
+    PropArt::new(name, c, (ax + MARGIN) * k, (h + MARGIN - foot) * k).hd(k)
+}
+
+/// Skelett (sitzend gegen etwas gelehnt bzw. liegend)
+fn skeleton(r: &mut Rig, m: &M, sit: bool, seed: i32) {
+    if sit {
+        skull(r, m, v(0.0, 1.0, 24.0 - (seed % 2) as f32 * 2.0), 1.1);
+        r.ell(v(0.0, 0.0, 15.0), v(4.0, 2.6, 6.0), m.bone);
+        for z in [13.0, 16.0, 19.0] {
+            r.tube(&[v(-4.0, 1.0, z), v(0.0, 2.6, z - 0.6), v(4.0, 1.0, z)], 0.6, 0.6, m.eye);
+        }
+        r.ell(v(0.0, 1.0, 8.0), v(4.4, 3.0, 2.0), m.bone);
+        for sx in [-1.0f32, 1.0] {
+            r.tube(&[v(sx * 3.0, 2.0, 8.0), v(sx * 5.0, 9.0, 9.0), v(sx * 4.0, 11.0, 1.5)], 1.2, 1.0, m.bone);
+            r.tube(&[v(sx * 4.4, 0.0, 19.0), v(sx * 7.0, 3.0, 12.0), v(sx * 5.0, 6.0, 8.0)], 0.9, 0.8, m.bone);
+        }
+    } else {
+        skull(r, m, v(-14.0, 0.0, 2.6), 1.0);
+        r.ell(v(-4.0, 0.0, 2.2), v(6.0, 4.0, 2.0), m.bone);
+        r.tube(&[v(2.0, -2.0, 1.4), v(14.0, -3.0, 1.4)], 1.1, 1.0, m.bone);
+        r.tube(&[v(2.0, 2.0, 1.4), v(13.0, 4.0, 1.4)], 1.1, 1.0, m.bone);
+        r.tube(&[v(-6.0, -4.0, 1.4), v(-2.0, -10.0, 1.2)], 0.9, 0.8, m.bone);
+    }
+}
+
+fn sit_dead(seed: i32) -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    r.ell(v(0.0, -6.0, 8.0), v(9.0, 4.0, 9.0), m.stone_d);
+    skeleton(&mut r, &m, true, seed);
+    prop(&format!("sitDead{seed}"), &r, 40, 50, 3)
+}
+
+fn lying_skeleton() -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    skeleton(&mut r, &m, false, 0);
+    prop("plSkeleton", &r, 48, 28, 6)
+}
+
+/// Treibholz: verwitterte Stämme mit Aststummeln
+fn driftwood() -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    let pale = r.mat(mat(0x9A8C76).pat(Pat::Grain).spec(10));
+    r.tube(&[v(-24.0, 2.0, 3.0), v(-4.0, 0.0, 3.6), v(22.0, -3.0, 3.0)], 3.4, 2.4, pale);
+    r.tube(&[v(-10.0, 6.0, 2.4), v(14.0, 9.0, 2.2)], 2.4, 1.8, pale);
+    r.tube(&[v(-6.0, 0.0, 5.0), v(-9.0, -3.0, 11.0)], 1.2, 0.6, pale);
+    r.tube(&[v(12.0, -2.0, 5.0), v(16.0, 1.0, 10.0)], 1.0, 0.5, m.wood_d);
+    prop("plDriftwood", &r, 60, 32, 6)
+}
+
+/// Gebrochener Mast mit Rah, Tauwerk und Segelfetzen
+fn broken_mast() -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    r.cyl(v(0.0, 0.0, 0.0), 3.6, 3.6, 62.0, m.wood_d);
+    r.tri(v(-3.6, 0.0, 62.0), v(3.6, 0.0, 66.0), v(0.0, 0.0, 74.0), m.wood_d);
+    r.tube(&[v(-22.0, 0.0, 48.0), v(20.0, 0.0, 52.0)], 1.6, 1.4, m.wood);
+    r.quad(v(-20.0, 1.0, 47.0), v(4.0, 1.0, 49.0), v(1.0, 2.0, 30.0), v(-16.0, 2.0, 34.0), m.tarp);
+    r.tube(&[v(20.0, 0.0, 52.0), v(14.0, 6.0, 1.0)], 0.5, 0.5, m.rope);
+    r.tube(&[v(-22.0, 0.0, 48.0), v(-12.0, 5.0, 1.0)], 0.5, 0.5, m.rope);
+    r.ell(v(0.0, 2.0, 2.0), v(9.0, 6.0, 2.6), m.earth);
+    prop("plMast", &r, 56, 84, 6)
+}
+
+/// Wrackteil: Rumpfstück mit Spanten (k 0, 1) bzw. aufragender Bug mit Galionsstumpf (Bow)
+fn wreck(name: &str, k: u32) -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    let hull = r.mat(mat(0x4E3826).pat(Pat::Planks(5.0)).spec(10));
+    if k < 2 {
+        let len = 40.0 + k as f32 * 12.0;
+        r.ell(v(0.0, 0.0, 4.0), v(len, 14.0, 10.0), hull);
+        r.ell(v(-4.0, -2.0, 11.0), v(len - 6.0, 10.0, 2.0), m.eye);
+        for i in 0..6 {
+            let x = -len * 0.7 + i as f32 * len * 0.28;
+            r.tube(&[v(x, -12.0, 4.0), v(x, -10.0, 18.0 + (i % 3) as f32 * 4.0)], 1.6, 1.2, m.wood_d);
+        }
+        r.ell(v(len * 0.4, 8.0, 2.0), v(10.0, 5.0, 3.0), m.moss);
+        prop_at(name, &r, 120, 70, 10, 60)
+    } else {
+        r.ell(v(10.0, 0.0, 6.0), v(48.0, 18.0, 14.0), hull);
+        r.ell(v(4.0, -2.0, 16.0), v(42.0, 13.0, 2.4), m.eye);
+        r.tube(&[v(52.0, 0.0, 10.0), v(64.0, 0.0, 40.0), v(68.0, 0.0, 70.0)], 7.0, 3.0, hull);
+        r.tube(&[v(68.0, 0.0, 70.0), v(80.0, 0.0, 84.0)], 2.0, 1.0, m.wood_d);
+        for i in 0..5 {
+            let x = -30.0 + i as f32 * 16.0;
+            r.tube(&[v(x, -16.0, 6.0), v(x + 2.0, -14.0, 34.0 + (i % 2) as f32 * 8.0)], 2.0, 1.4, m.wood_d);
+        }
+        r.cyl(v(-6.0, 0.0, 16.0), 3.0, 3.0, 40.0, m.wood_d);
+        r.tube(&[v(-6.0, 0.0, 56.0), v(-26.0, 4.0, 18.0)], 0.6, 0.6, m.rope);
+        prop_at(name, &r, 160, 128, 10, 71)
+    }
+}
+
+/// Ruinenbogen aus Bruchstein, halb eingestürzt, mit Moos
+fn ruin_arch() -> PropArt {
+    let mut r = Rig::new();
+    let m = mats(&mut r);
+    // linker Pfeiler beim Anker (x 26 von 96 px): im Rig bei −22
+    let lx = -22.0;
+    r.cube(v(lx, 0.0, 40.0), v(9.0, 8.0, 40.0), m.stone);
+    r.cube(v(lx + 50.0, 0.0, 22.0), v(9.0, 8.0, 22.0), m.stone);
+    let arc: Vec<V3> = (0..=8).map(|i| {
+        let a = PI * i as f32 / 12.0;
+        v(lx + 25.0 - a.cos() * 25.0, 0.0, 80.0 + a.sin() * 18.0)
+    }).collect();
+    r.tube(&arc, 7.0, 6.0, m.stone);
+    for (x, z) in [(lx + 52.0, 46.0), (lx + 44.0, 52.0)] {
+        r.ell(v(x, 2.0, z), v(5.0, 4.0, 4.0), m.stone_d);
+    }
+    for (x, y) in [(lx + 30.0, 10.0), (lx + 40.0, 14.0), (lx + 20.0, 12.0)] {
+        r.ell(v(x, y, 2.5), v(4.0, 3.0, 2.5), m.stone_d);
+    }
+    r.ell(v(lx, 6.0, 70.0), v(8.0, 3.0, 6.0), m.moss);
+    r.ell(v(lx + 50.0, 6.0, 38.0), v(7.0, 3.0, 5.0), m.moss);
+    prop_at("plRuinArch", &r, 96, 128, 13, 26)
+}
+
+/// Pilzgruppe; `glow`: kalt leuchtende Hüte (Lichtquelle im Spiel)
+fn mushrooms(name: &str, glow: bool) -> PropArt {
+    let mut r = Rig::new();
+    let cap = if glow { r.mat(mat(0x6AE0D0).glow(1.2).bias(0.3).soft()) } else { r.mat(mat(0x9A4A2A).pat(Pat::Spots(2.0)).spec(40)) };
+    let stem = r.mat(mat(0xD8D0BC));
+    for (i, (x, y, h)) in [(-8.0, 0.0, 9.0), (0.0, -2.0, 13.0), (7.0, 2.0, 7.0), (-3.0, 5.0, 5.0), (10.0, -3.0, 10.0)].iter().enumerate() {
+        r.cyl(v(*x, *y, 0.0), 1.2, 1.2, *h, stem);
+        let cr = 3.0 + (i % 3) as f32 * 1.2;
+        r.ell(v(*x, *y, *h + 0.6), v(cr, cr * 0.8, cr * 0.5), cap);
+    }
+    prop(name, &r, 36, 28, 4)
+}
+
+/// Spinneneier: weiße, seidig umsponnene Kugeln in einem Nest
+fn eggs() -> PropArt {
+    let mut r = Rig::new();
+    let silk = r.mat(mat(0xD4D6CC).pat(Pat::Stripes(2.0)).soft().bias(0.2));
+    let egg = r.mat(mat(0xE6E2D0).spec(60));
+    r.ell(v(0.0, 0.0, 2.0), v(14.0, 9.0, 3.0), silk);
+    for (x, y, z) in [(-6.0, -2.0, 5.0), (0.0, -3.0, 6.0), (6.0, -1.0, 5.0), (-3.0, 3.0, 5.0), (4.0, 3.0, 5.0), (0.0, 0.0, 10.0)] {
+        r.ell(v(x, y, z), v(3.4, 3.0, 3.6), egg);
+    }
+    prop("plEggs", &r, 36, 28, 4)
+}
+
+/// Umbenannte Kopie eines HD-Bilds (für PixelLab-Namen, die ein gleichartiges HD-Modell bekommen)
+pub fn renamed(p: &PropArt, name: &str) -> PropArt {
+    let mut o = PropArt::new(name, p.c.clone(), p.ax, p.ay).hd(p.k);
+    o.overhead = p.overhead;
+    o.frames = p.frames.clone();
+    o
+}
+
 /// Alle HD-Comic-Requisiten von Stillwasser (Namen wie die Pixelfassungen, die sie ersetzen)
 pub fn all() -> Vec<PropArt> {
     vec![
@@ -611,5 +923,25 @@ pub fn all() -> Vec<PropArt> {
         rowboat(),
         fire_pit(),
         tavern(),
+        gallows(0),
+        gallows(1),
+        gallows(2),
+        gallows(3),
+        gibbet(0),
+        gibbet(1),
+        coffin("coffinEmpty", false),
+        coffin("coffinBones0", true),
+        sit_dead(0),
+        sit_dead(1),
+        lying_skeleton(),
+        driftwood(),
+        broken_mast(),
+        wreck("plWreckA", 0),
+        wreck("plWreckB", 1),
+        wreck("plWreckBow", 2),
+        ruin_arch(),
+        mushrooms("plMushrooms", false),
+        mushrooms("plGlowShroom", true),
+        eggs(),
     ]
 }

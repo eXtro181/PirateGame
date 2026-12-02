@@ -51,9 +51,11 @@ fn hd() -> bool {
 /// Bild eines Rigs (Gier `yaw`), in HD als Comic mit 2 Texeln je Weltpixel; Anker (Weltpixel) `ax`, `ay`
 fn render_prop(name: &str, r: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ax: i32, ay: i32) -> PropArt {
     if hd() {
-        let c = crate::hd::finish_ink(&render_oblique_hd_style(r, yaw, w, h, foot, 4, true), 2);
+        // mit Rand ringsum (der Atlas beschneidet ihn), damit nichts am Bildrand abgeschnitten wird
+        let mg = 24;
+        let c = crate::hd::finish_ink(&render_oblique_hd_style(r, yaw, w + 2 * mg, h + 2 * mg, foot + mg, 4, true), 2);
         let k = crate::hd::K;
-        return PropArt::new(name, c, ax * k, ay * k).hd(k);
+        return PropArt::new(name, c, (ax + mg) * k, (ay + mg) * k).hd(k);
     }
     PropArt::new(name, render_oblique(r, yaw, w, h, foot), ax, ay)
 }

@@ -1265,8 +1265,9 @@ von 14 Weltpixeln in Sonnenrichtung (auf dem Bildschirm). Wo Kronen und Dächer 
   Teich und Fluss mit harten Stufen und Tuschlinie am Ufer.
 - **Klippen und Wände** (`terrain::comic_walls`, beim Fertigstellen eines Chunks, `TerrainMap::comic`): Kuwahara, sechs Helligkeitsstufen,
   Tuschlinien an Lippe, Fuß und starken Helligkeitssprüngen.
-- **Requisiten, Figuren, Gegner, Spielfigur**: Wald, Bauwerke, Wrackstadt und die Dorf-Requisiten (`sw_art::dorf`) sind eigens in HD-Comic gebaut;
-  der Rest bekommt Comic-Fassungen über `hd::comicize` (Scale2x, Kuwahara, sieben Stufen, Tusche); `Art::prop`/`Art::set_comic` wählen sie im Startgebiet.
+- **Requisiten, Figuren, Gegner, Spielfigur**: Wald, Bauwerke, Wrackstadt, Kneipenmöbel, Galgen und die Dorf-Requisiten (`sw_art::dorf`) sind eigens
+  in HD-Comic gebaut; Figuren werden mit doppelter Größe neu gemalt (`hd::comic_flat`); nur Kleinkram (Kugeln, Perlen, Bodennetze) wird über
+  `hd::comicize` hochgerechnet; `Art::prop`/`Art::set_comic` wählen die Fassungen im Startgebiet. Prüfung auf Abschneiden: `tools/dev/art clip`.
 - **Boden-Feinstruktur** (`comic_ground_detail`, Chunks mit Flag 16): Halme im Gras (Zellen 3 × 4 px), Körnung, Steinchen und Risse in Erde,
   Korn und Adern in Sand und Fels – in Bildschirmauflösung, nach dem Farbton der Bodenart.
 - **Effekte**: Trefferzacken (`x:comicBurst*`) über `Px::Hit`, weiße Bewegungsbögen (`x:comicSwoosh`) über Hieben (`Fx::draw_comic`).

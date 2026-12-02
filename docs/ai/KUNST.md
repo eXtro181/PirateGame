@@ -94,8 +94,14 @@ Requisiten (`all()`): `wOak0..2`, `wAutumn0/1`, `wDeadOak0`, `wBirch0/1`, `wDark
 
 Eigens gebaute 3D-Modelle, vierfach gerendert mit flachen Stufen (`render_oblique_hd_style`) und Tuschkontur (`hd::finish_ink`), 2 Texel je Weltpixel;
 gleiche Namen, Größen und Fußpunkte wie die Pixelfassungen: `torch lamppost bench table crates barrels well anchorDeco nets laundry bridgePost cannon flag
-skullpile wardPost stall0/1 grave0/1 graveOpen0 buried0/1 plRowboat plFirePit tavern`. `src/art.rs::hd_props` setzt sie als Comic-Fassung ein
-(Schatten, Kollision, Licht und Flammenbilder von der Pixelfassung). Die Wrackstadt (`wrecktown::HD` gesetzt) rendert ebenso in HD. Vorschau: `tools/dev/art dorf`.
+skullpile wardPost stall0/1 grave0/1 graveOpen0 buried0/1 plRowboat plFirePit tavern gallows0..3 gibbet0/1 coffinEmpty coffinBones0 sitDead0/1
+plSkeleton plDriftwood plMast plWreckA/B plWreckBow plRuinArch plMushrooms plGlowShroom plEggs`; Galgen und Gibbet mit eigenen HD-Schwingbildern
+(`hanged`, `cage`, 9 Lagen, ohne Rand: Oberkante = Haken); `renamed` gibt PixelLab-Namen eine Kopie (plTorch, plAnchor, plSkullTotem, plCargo, plBones).
+`MARGIN` 24 px Rand beim Rendern (nichts wird abgeschnitten, der Atlas beschneidet). `src/art.rs::hd_props` setzt sie als Comic-Fassung ein
+(Schatten, Kollision, Licht von der Pixelfassung; Flammenbilder, wo keine eigenen). Wrackstadt (`wrecktown::HD`) sowie Kneipenmöbel, Netze und Kokons
+(`structures::HD`) rendern ebenso in HD; PixelLab-Bäume/-Felsen werden durch Waldkunst ersetzt. Vorschau: `tools/dev/art dorf`.
+Figuren des Startgebiets: `Atlas.comic` → `sheet` malt mit `chars::frame(.., 2·s)` und `chars::PAD` 28 px Rand, dann `hd::comic_flat` (nicht hochgerechnet).
+Abschneide-Prüfung aller HD-Bilder: `tools/dev/art clip` (meldet Bilder, deren Deckendes den Rand berührt; Ziel 0), Figuren-Vorschau `tools/dev/art fig`.
 
 ## hd.rs – HD-Grafik (1.12.)
 
