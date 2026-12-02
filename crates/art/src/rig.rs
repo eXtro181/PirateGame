@@ -568,6 +568,16 @@ pub fn render_oblique_hd(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ss: i32
 
 /// Wie `render_oblique_hd`; `toon` = Comic/Tusche: Licht und Muster in vier flachen Stufen
 pub fn render_oblique_hd_style(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ss: i32, toon: bool) -> Canvas {
+    render_hd(rig, yaw, w, h, foot, ss, toon, true)
+}
+
+/// Wie `render_yaw` (Figuren- und Wesensansicht mit Kippung), aber in HD mit `ss` Feinpixeln je Weltpixel
+pub fn render_yaw_hd_style(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ss: i32, toon: bool) -> Canvas {
+    render_hd(rig, yaw, w, h, foot, ss, toon, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_hd(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, ss: i32, toon: bool, oblique: bool) -> Canvas {
     let mut r = rig.clone();
     let k = ss as f32;
     r.scale(k);
@@ -577,7 +587,7 @@ pub fn render_oblique_hd_style(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, s
     r.water = rig.water.map(|wl| wl * k);
     r.hd = k;
     r.toon = toon;
-    render_full(&r, yaw, w * ss, h * ss, foot * ss, true)
+    render_full(&r, yaw, w * ss, h * ss, foot * ss, oblique)
 }
 
 fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) -> Canvas {
@@ -834,8 +844,8 @@ fn render_full(rig: &Rig, yaw: f32, w: i32, h: i32, foot: i32, oblique: bool) ->
             }
             let mut tv = (vv / nn).clamp(0.0, 1.0);
             if rig.toon {
-                // Comic: vier flache Stufen (Mitte je Stufe)
-                tv = ((tv * 4.0).floor().min(3.0) + 0.5) / 4.0;
+                // Comic, realistischer (2.12.): sieben Stufen, halb mit dem echten Verlauf gemischt
+                tv = tv * 0.5 + ((tv * 7.0).floor().min(6.0) + 0.5) / 7.0 * 0.5;
             }
             let mut col = pick(&m.pal, tv);
             if spec_boost > 0.01 {

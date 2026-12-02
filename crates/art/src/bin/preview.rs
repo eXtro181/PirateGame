@@ -218,7 +218,7 @@ fn main() {
         }
         "kraken" => {
             use sw_art::malakor::*;
-            let mut bg = Canvas::new(1500, 420);
+            let mut bg = Canvas::new(1500, 640);
             let water = sw_art::color::ramp_n(sw_art::color::hex(0x2E3A3A), 6, 1.0);
             for y in 0..bg.h { for x in 0..bg.w { let i = bg.idx(x, y); bg.col[i] = water[2]; } }
             let a = red_mantle(); bg.place(&a, 170, 360, 150, 330);
@@ -775,8 +775,7 @@ fn main() {
                 }
             }
             let mut nfr = 0;
-            // wie im Spiel: Comic-Figuren mit Rand gemalt
-            sw_art::chars::PAD.store(28, Relaxed);
+            let tf = std::time::Instant::now();
             for name in ["drownA", "drownB", "drownC", "drownD", "drownKeeper", "ferryman", "skeleton", "skelCaptain", "weaver", "drowned"] {
                 let (l, s) = sw_art::chars::preset(name);
                 let role = sw_art::chars::preset_role(name);
@@ -787,7 +786,7 @@ fn main() {
                             continue;
                         }
                         for i in 0..n {
-                            let c = sw_art::chars::frame(&l, dir, anim, i, s * 2.0);
+                            let (c, _, _) = sw_art::figur::frame_hd(&l, dir, anim, i, s);
                             nfr += 1;
                             let e = edges(&c);
                             if !e.is_empty() {
@@ -798,7 +797,7 @@ fn main() {
                     }
                 }
             }
-            println!("CLIP geprüft: {} Requisiten, {} Figurenbilder, {} abgeschnitten", all.len(), nfr, bad);
+            println!("CLIP geprüft: {} Requisiten, {} Figurenbilder ({:.2} s), {} abgeschnitten", all.len(), nfr, tf.elapsed().as_secs_f32(), bad);
         }
         "fig" => {
             // Figuren des Startgebiets mit doppelter Größe neu gemalt (Comic/Tusche, 2.12.)
@@ -809,9 +808,9 @@ fn main() {
             let mut x = 20;
             for name in ["drownA", "drownB", "drownKeeper", "ferryman", "skeleton", "skelCaptain", "weaver", "drowned"] {
                 let (l, s) = sw_art::chars::preset(name);
-                for (k, (dir, anim, f)) in [("down", "idle", 0usize), ("right", "walk", 2), ("up", "walk", 1)].iter().enumerate() {
-                    let c = sw_art::hd::comic_flat(&sw_art::chars::frame(&l, dir, anim, *f, s * 2.0));
-                    bg.place(&c, x + c.w / 2, 20 + k as i32 * 130 + c.h, c.w / 2, c.h);
+                for (k, (dir, anim, f)) in [("down", "idle", 0usize), ("side", "walk", 2), ("up", "walk", 1), ("side", "atk", 2)].iter().enumerate() {
+                    let (c, ax, ay) = sw_art::figur::frame_hd(&l, dir, anim, *f, s);
+                    bg.place(&c, x + 60, 30 + k as i32 * 150 + ay, ax, ay);
                 }
                 x += 180;
             }

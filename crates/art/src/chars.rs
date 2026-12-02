@@ -1571,7 +1571,7 @@ fn paint_human(cv: &mut Canvas, dir: &str, p: &Pose, l: &Look, s: f32) {
     }
 }
 
-fn pose_for(anim: &str, f: usize, dir: &str) -> Pose {
+pub fn pose_for(anim: &str, f: usize, dir: &str) -> Pose {
     let side = dir == "side";
     let up = dir == "up";
     let base = Pose { w_show: true, w_ang: if side { 1.9 } else if up { 1.9 } else { 1.3 }, seed: f as i32, ..Default::default() };

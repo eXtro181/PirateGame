@@ -911,14 +911,11 @@ fn sheet(a: &mut Atlas, key: &str, l: &chars::Look, s: f32, role: chars::Role) -
                     if a.comic {
                         // Comic/Tusche (Startgebiet): mit doppelter Größe neu gemalt, flache Stufen und Tusche,
                         // als HD-Bild (2 Texel je Weltpixel) abgelegt – nicht hochgerechnet
-                        const PAD: i32 = 28;
-                        chars::PAD.store(PAD, std::sync::atomic::Ordering::Relaxed);
-                        let c = sw_art::hd::comic_flat(&chars::frame(l, dir, anim, i, s * 2.0));
-                        chars::PAD.store(0, std::sync::atomic::Ordering::Relaxed);
-                        let ay = c.h - 1 - PAD - (8.0 * s) as i32;
+                        // Startgebiet: neues 3D-Figurenmodell (Redesign 2.12.), in HD gerendert
+                        let (c, ax, ay) = sw_art::figur::frame_hd(l, dir, anim, i, s);
                         a.comic = false;
                         a.k = sw_art::hd::K;
-                        v.push(a.add_trim(&format!("c:{key}:{dir}:{anim}:{i}"), &c, c.w / 2, ay));
+                        v.push(a.add_trim(&format!("c:{key}:{dir}:{anim}:{i}"), &c, ax, ay));
                         a.k = 1;
                         a.comic = true;
                         continue;

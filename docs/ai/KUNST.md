@@ -100,8 +100,18 @@ plSkeleton plDriftwood plMast plWreckA/B plWreckBow plRuinArch plMushrooms plGlo
 `MARGIN` 24 px Rand beim Rendern (nichts wird abgeschnitten, der Atlas beschneidet). `src/art.rs::hd_props` setzt sie als Comic-Fassung ein
 (Schatten, Kollision, Licht von der Pixelfassung; Flammenbilder, wo keine eigenen). Wrackstadt (`wrecktown::HD`) sowie Kneipenmöbel, Netze und Kokons
 (`structures::HD`) rendern ebenso in HD; PixelLab-Bäume/-Felsen werden durch Waldkunst ersetzt. Vorschau: `tools/dev/art dorf`.
-Figuren des Startgebiets: `Atlas.comic` → `sheet` malt mit `chars::frame(.., 2·s)` und `chars::PAD` 28 px Rand, dann `hd::comic_flat` (nicht hochgerechnet).
+Figuren des Startgebiets (Redesign 2.12.): `Atlas.comic` → `sheet` nimmt `figur::frame_hd` (3D-Figur, siehe `figur.rs`), nicht mehr den Pixelmaler.
 Abschneide-Prüfung aller HD-Bilder: `tools/dev/art clip` (meldet Bilder, deren Deckendes den Rand berührt; Ziel 0), Figuren-Vorschau `tools/dev/art fig`.
+
+## figur.rs – neues Figurenmodell (2.12.)
+
+Menschen als 3D-Rig: natürliche Proportionen (Hüfte 19, Schulter 31, Kopf 36 px bei s = 1), Gesicht (Augen mit Iris-Ellipsoid, Brauen, Nase, Mund,
+Ohren), Haare (`hair` 1 kurz, 2 lang, 3 Dutt), Bart, Hüte (`hat` 1 Dreispitz, 2 Kopftuch, 3 Kapuze, 4 Zweispitz mit Feder), Mantel mit Revers,
+Knöpfen, Kragen und glatten Schößen, Hemd, Gürtel mit Schnalle, Schärpe, Schürze, Robe, Lumpenzacken, Stiefel mit Stulpe, Waffen
+(Säbel, Dolch, Dreizack, Hammer, Degen, Pistole), Laterne; Skelett (Rippen, Schädel mit Leuchtaugen), Ertrunkene (Tang, Muscheln, glimmende Augen).
+`pose(anim, f)`: Gelenkwinkel je Animation (Stehen atmend, Gehen, Hieb mit Ausfallschritt, Rolle, Treffer, Tod liegend mit Blutlache,
+Zauber, Trinken, Sitzen, Schießen); `frame_hd` rendert mit `render_yaw_hd_style` (4 Feinpixel je Weltpixel, ohne Stufen), Tuschkontur,
+2 Texel je Weltpixel; Bildgröße mit Rand (`size`), Prüfung `tools/dev/art clip`. ~1,4 s für 490 Bilder nativ.
 
 ## hd.rs – HD-Grafik (1.12.)
 
