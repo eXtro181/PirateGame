@@ -19,9 +19,13 @@ pub struct Spr {
     pub k: u8,
 }
 impl Spr {
-    /// Texeldichte (mindestens 1)
+    /// Texeldichte (mindestens 1; Bit 7 von `k` = weich filtern, siehe `smooth`)
     pub fn tk(&self) -> f32 {
-        self.k.max(1) as f32
+        (self.k & 0x7F).max(1) as f32
+    }
+    /// weich (bilinear) zeichnen: HD-Bilder und fein überabgetastete Bilder in einfacher Dichte
+    pub fn smooth(&self) -> bool {
+        (self.k & 0x7F) > 1 || self.k & 0x80 != 0
     }
 }
 
@@ -67,6 +71,8 @@ pub struct Atlas {
     pub k: i32,
     /// Comic/Tusche: Pixelbilder beim Einfügen mit `hd::comicize` in HD (2 Texel je Weltpixel) umsetzen
     pub comic: bool,
+    /// neue Bilder weich filtern (fein überabgetastet, z. B. die Riesenspinne): setzt Bit 7 von `Spr.k`
+    pub smooth: bool,
 }
 
 impl Default for Atlas {
@@ -77,7 +83,7 @@ impl Default for Atlas {
 
 impl Atlas {
     pub fn new() -> Self {
-        let mut a = Atlas { pages: vec![Page::new()], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: PAGE, page_h: PAGE, style: false, k: 1, comic: false };
+        let mut a = Atlas { pages: vec![Page::new()], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: PAGE, page_h: PAGE, style: false, k: 1, comic: false, smooth: false };
         // weißes Texel für Flächen
         for j in 0..2 {
             for i in 0..2 {
@@ -89,7 +95,7 @@ impl Atlas {
     }
     /// Arbeitsatlas in genau passender Streifengröße `(w, h)` – spart bis zu 33 MB pro Umbau.
     pub fn with_size(w: i32, h: i32) -> Self {
-        Atlas { pages: vec![Page::with_size(w, h)], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: w, page_h: h, style: false, k: 1, comic: false }
+        Atlas { pages: vec![Page::with_size(w, h)], map: HashMap::new(), x: 4, y: 4, row: 0, nk: 0.68, lim: w, page_h: h, style: false, k: 1, comic: false, smooth: false }
     }
     pub fn get(&self, name: &str) -> Spr {
         match self.map.get(name) {
@@ -171,7 +177,7 @@ impl Atlas {
                 pg.nrm[o..o + 4].copy_from_slice(&nn);
             }
         }
-        let s = Spr { page: pi as u16, x: px as u16, y: py as u16, w: c.w as u16, h: c.h as u16, ax: ax as i16, ay: ay as i16, k: 1 };
+        let s = Spr { page: pi as u16, x: px as u16, y: py as u16, w: c.w as u16, h: c.h as u16, ax: ax as i16, ay: ay as i16, k: if self.smooth { 0x81 } else { 1 } };
         self.map.insert(name.to_string(), s);
         s
     }

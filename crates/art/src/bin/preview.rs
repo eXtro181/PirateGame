@@ -797,7 +797,36 @@ fn main() {
                     }
                 }
             }
+            for dir in sw_art::chars::DIRS {
+                for (anim, n) in [("idle", 4usize), ("walk", 6), ("atk", 5), ("hurt", 1), ("dead", 1), ("cast", 3)] {
+                    for i in 0..n {
+                        let c = sw_art::beasts::beast_frame("seaSpider", dir, anim, i);
+                        nfr += 1;
+                        let e = edges(&c);
+                        if !e.is_empty() {
+                            println!("CLIP Spinne {dir} {anim} {i}: {e}");
+                            bad += 1;
+                        }
+                    }
+                }
+            }
             println!("CLIP geprüft: {} Requisiten, {} Figurenbilder ({:.2} s), {} abgeschnitten", all.len(), nfr, tf.elapsed().as_secs_f32(), bad);
+        }
+        "spinne" => {
+            // Riesenspinne des Schlunds, Redesign (2.12.)
+            let mut bg = Canvas::new(1500, 700);
+            for i in 0..bg.col.len() {
+                bg.col[i] = [40, 44, 40, 255];
+            }
+            let t = std::time::Instant::now();
+            let frames = [("down", "idle", 0usize), ("side", "walk", 1), ("up", "walk", 3), ("down", "atk", 1), ("side", "atk", 3), ("down", "dead", 0), ("down", "cast", 1)];
+            for (k, (dir, anim, f)) in frames.iter().enumerate() {
+                let c = sw_art::beasts::beast_frame("seaSpider", dir, anim, *f);
+                let (x, y) = (20 + (k as i32 % 4) * 370, 20 + (k as i32 / 4) * 340);
+                bg.place(&c, x, y, 0, 0);
+            }
+            eprintln!("spinne: {} Bilder in {:.2} s", frames.len(), t.elapsed().as_secs_f32());
+            save_lit(&bg, &format!("{out}/spinne.png"), 1);
         }
         "fig" => {
             // Figuren des Startgebiets mit doppelter Größe neu gemalt (Comic/Tusche, 2.12.)

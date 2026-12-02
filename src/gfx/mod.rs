@@ -350,7 +350,7 @@ impl Frame {
             p,
             uv: [[ua, v0], [ub, v0], [ub, v1], [ua, v1]],
             col: o.tint,
-            ext: [s.page as u8, modes::ATLAS, 0, o.flags | if s.k > 1 { flags::SMOOTH } else { 0 }],
+            ext: [s.page as u8, modes::ATLAS, 0, o.flags | if s.smooth() { flags::SMOOTH } else { 0 }],
             prm: [ev, 0.0],
             sway: o.sway,
         }
@@ -416,7 +416,7 @@ impl Frame {
             p: [[x0, yy0], [x1, yy0], [x1, yy1], [x0, yy1]],
             uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]],
             col: tint,
-            ext: [s.page as u8, modes::ATLAS, 0, flags::REFLECT | if s.k > 1 { flags::SMOOTH } else { 0 }],
+            ext: [s.page as u8, modes::ATLAS, 0, flags::REFLECT | if s.smooth() { flags::SMOOTH } else { 0 }],
             prm: [u_min, u_max],
             sway: 0,
         });

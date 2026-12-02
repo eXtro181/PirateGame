@@ -675,6 +675,8 @@ pub fn build_prolog_boss(art: &mut Art, frame: &mut Frame) {
     let t0 = bevy::platform::time::Instant::now();
     let slot = art.boss_slot;
     let mut a = slot.atlas();
+    // Riesenspinne (Redesign 2.12.): fein überabgetastet, im Spiel weich gefiltert
+    a.smooth = true;
     let mut sh = beast_sheet(&mut a, "seaSpider");
     if !slot.upload(frame, &mut a) {
         return;
