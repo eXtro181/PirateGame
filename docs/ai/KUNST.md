@@ -113,6 +113,14 @@ Knöpfen, Kragen und glatten Schößen, Hemd, Gürtel mit Schnalle, Schärpe, Sc
 Zauber, Trinken, Sitzen, Schießen); `frame_hd` rendert mit `render_yaw_hd_style` (4 Feinpixel je Weltpixel, ohne Stufen), Tuschkontur,
 2 Texel je Weltpixel; Bildgröße mit Rand (`size`), Prüfung `tools/dev/art clip`. ~1,4 s für 490 Bilder nativ.
 
+## spinne.rs – Riesenspinne des Schlunds (Redesign 2.12.)
+
+Ersetzt `beasts::sea_spider` (Schlüssel `seaSpider`): Vorderleib mit Rillen, acht glühende Augen, Kieferklauen mit Giftzähnen und Gifttropfen,
+Taster, Taille, Hinterleib mit Totenkopf-Zeichnung, roten Winkelbändern und Spinnwarzen; acht Beine (Hüfte, Schenkel, Knie, Schiene, Fuß) mit
+Gelenkbändern und Borsten. Gang in zwei Vierergruppen, Aufbäumen/Zustoßen (`P.atk`), eingerollte Beine im Tod, Seidenfaden an der Wand (`cast`).
+`beast_frame` rendert sie zweifach überabgetastet mit Tuschkontur in einfacher Dichte; `Atlas.smooth` setzt Bit 7 von `Spr.k` (weich gefiltert).
+`Kind` seaSpider: 370 × 358 px, Fußrand 70. Boss-Bereich: 479 von 1520 px. Vorschau `tools/dev/art spinne`, Prüfung in `art clip`.
+
 ## hd.rs – HD-Grafik (1.12.)
 
 `K` = 2 Texel je Weltpixel; `downsample` (Kastenfilter, Farbe linear gemittelt, deckend ab halber Deckung, Relief/Höhe umgerechnet), `finish` (+ dünne Kontur),

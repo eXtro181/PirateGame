@@ -21,6 +21,7 @@ pub mod throne;
 pub mod ui;
 pub mod pixellab;
 pub mod pixstyle;
+pub mod spinne;
 pub mod wrecktown;
 pub mod alegre;
 pub mod dorf;

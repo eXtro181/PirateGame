@@ -191,7 +191,7 @@ Figuren und Wesen: `outline(true, 0.95)`, Bäume `0.85`.
 **Atlas** (`atlas.rs`): Seiten zu 2048 × 2048, Regalpackung (Start bei 4,4; Abstand 3 px; neue Zeile bei Überlauf; neue Seite bei vollem Blatt).
 Oben links liegt ein 2×2-weißes Texel für einfarbige Flächen.
 `add_trim` schneidet leere Ränder ab und verschiebt den Anker mit.
-Sprites tragen Seite, x, y, w, h und Anker (ax, ay = Fußpunkt) in Weltpixeln sowie die Texeldichte `k`:
+Sprites tragen Seite, x, y, w, h und Anker (ax, ay = Fußpunkt) in Weltpixeln sowie die Texeldichte `k` (Bit 7 = weich filtern, `Spr::smooth`):
 **HD-Sprites** (`k` = 2, Startgebiet seit 1.12.) liegen doppelt so fein im Atlas (Texelrechteck w·k × h·k), ohne Pixelstil-Umriss.
 
 **Dynamische Bereiche**: Feste Streifen (Spieler 208 px, eigenes Schiff 300 px, aktiver Boss 1520 px,
