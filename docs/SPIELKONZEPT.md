@@ -31,6 +31,7 @@ Er hat das Spiegelbild des Mondes gestohlen – seitdem steht die See still, und
 4. **Handgemachter Look aus Code**: HD-Pixelart mit Licht, Höhe und 3D-Wirkung, vollständig prozedural;
    das Startgebiet (La Isla Alegre und Oscura) seit 1.12. ganz in hochauflösender Comic-/Tuschegrafik: Tuschkonturen, flache Farbstufen,
    Schwarzflächen und Rasterpunkte im Schatten, Comic-Meer, Figuren und Gegner als Comic, Trefferzacken, Sprechblasen und Comic-Schrift.
+   Die Spinne im Schlund ist ein Meeresungeheuer aus Spinne und Krake: lange, tangbehangene Beine, Muscheln, ein Bart aus Tentakeln.
 
 ---
 
