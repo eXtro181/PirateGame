@@ -779,22 +779,10 @@ fn bottle_ship() -> Canvas {
     c
 }
 
-/// Requisiten des Startgebiets, die zusätzlich eine Comic/Tusche-Fassung bekommen (`hd::comicize`);
-/// die eigens in HD gemalten (Wald, Stadtmauer, Leuchttürme, Hütten …) brauchen keine
-const PROLOG_COMIC: &[&str] = &[
-    "anchorDeco", "barrels", "bellMast", "bellyRib", "bench", "bombs", "bridgePost", "bullets", "buried0", "buried1", "cannon",
-    "coffinBones0", "coffinEmpty", "crates", "flag", "footBridge80", "footBridgeNS80", "gallows0", "galgentor", "gibbet0", "grave0",
-    "grave1", "graveOpen0", "lamppost", "laundry", "mastGallows0", "mastGallows1", "nets", "pearls", "porthole", "sitDead0",
-    "sitDead1", "skullpile", "spiderWebG0", "spiderWebG1", "stall0", "stall1", "table", "tavern", "torch", "well", "wardPost",
-    "ghostShip", "ferryRaft0", "ferryRaft1", "ferryRaft2", "ferryRaft3", "ferryRaft4", "ferryRaft5", "ferryRaft6", "ferryRaft7",
-    "ferryRaft8", "cocoon0", "cocoon1", "spiderWeb0", "spiderWeb1", "wreckTavern", "boatHouse0", "boatHouse1", "sternHouse0",
-    "sternHouse1", "wreckWall0", "wreckWall1", "lighthouseTavern", "mastPost", "plAnchor", "plBones", "plCargoWeb", "plCocoon",
-    "plEggs", "plFirePit", "plGlowShroom", "plMast", "plMushrooms", "plRocksP", "plRowboat", "plSkeleton", "plSkullTotem",
-    "plTorch", "plWeb", "plWebTree", "plWreckA", "plWreckB", "plBoulder", "plCargo", "plCypress", "plDeadTree", "plDriftwood",
-    "plFern", "plFlowersGhost", "plGhostTree", "plPalm", "plRocks", "plRuinArch", "plThorns", "plWreckBow", "tvChairN", "tvChairS",
-    "tvChairW", "tvCounter", "tvHearth", "tvKegs", "tvLamp", "tvNotice", "tvPost", "tvRug", "tvShelf0", "tvShelf1", "tvStool",
-    "tvTable0", "tvTable1",
-];
+/// Requisiten des Startgebiets, die zusätzlich eine hochgerechnete Comic/Tusche-Fassung bekommen
+/// (`hd::comicize`); die eigens in HD gezeichneten (Wald, Stadtmauer, Leuchttürme, Hütten, `sw_art::dorf`,
+/// die Wrackstadt über `wrecktown::HD`) stehen nicht darin
+const PROLOG_COMIC: &[&str] = &["bombs", "bullets", "galgentor", "pearls", "spiderWebG0", "spiderWebG1", "plFlowersGhost"];
 
 /// Figuren und Gegner des Startgebiets, die einen Comic/Tusche-Bogen bekommen
 const COMIC_CHARS: &[&str] = &["drownA", "drownB", "drownC", "drownD", "drownKeeper", "ferryman", "skeleton", "skelCaptain", "weaver", "drowned"];
@@ -834,6 +822,29 @@ fn add_prop(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
     }
 }
 
+/// Eigens in HD gezeichnete Requisiten fürs Startgebiet: ersetzen dort die Fassung gleichen Namens;
+/// Schatten, Kollision, Licht, Wind und Flammenbilder kommen von der Pixelfassung
+fn hd_props(a: &mut Atlas, props: &HashMap<String, PropDef>, list: Vec<PropArt>) {
+    for mut pa in list {
+        let Some(orig) = props.get(&pa.name) else { continue };
+        pa.shadow = orig.shadow;
+        pa.circle = orig.circle;
+        pa.boxc = orig.boxc;
+        pa.light = orig.light;
+        pa.sway = orig.sway;
+        let name = pa.name.clone();
+        let own_frames = !pa.frames.is_empty();
+        let mut tmp = HashMap::new();
+        add_prop_one(a, &mut tmp, pa);
+        if let Some(mut d) = tmp.remove(&name) {
+            if !own_frames {
+                d.frames = orig.frames.clone();
+            }
+            COMIC.with(|m| m.borrow_mut().insert(name, d));
+        }
+    }
+}
+
 fn add_prop_one(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt) {
     let style = a.style;
     if TILED.iter().any(|t| pa.name.starts_with(t)) {
@@ -850,6 +861,8 @@ fn add_prop_one(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt
     // Kronenzeile relativ zum beschnittenen Bild (in Weltpixeln)
     let kk = pa.k.max(1);
     let trim_top = (pa.ay as f32 / kk as f32).round() as i32 - spr.ay as i32;
+    // HD-Requisiten bringen HD-Bilder mit (Schwingbilder der Galgen): gleiche Texeldichte
+    a.k = pa.k.max(1);
     let frames = pa
         .frames
         .iter()
@@ -859,6 +872,7 @@ fn add_prop_one(a: &mut Atlas, props: &mut HashMap<String, PropDef>, pa: PropArt
             a.add_trim(&format!("p:{}:f{}", pa.name, i), f, f.w / 2, ay)
         })
         .collect();
+    a.k = 1;
     a.style = style;
     let (cw, ch) = (pa.c.w / kk, pa.c.h / kk);
     let big = if pa.boxc.0 > 0.0 && ch > 120 { Some((cw as f32, ch as f32 * 0.8)) } else { None };
@@ -894,6 +908,21 @@ fn sheet(a: &mut Atlas, key: &str, l: &chars::Look, s: f32, role: chars::Role) -
             let wanted = chars::wants_anim(role, anim);
             if wanted && !(dir != "down" && anim == "dead") {
                 for i in 0..n {
+                    if a.comic {
+                        // Comic/Tusche (Startgebiet): mit doppelter Größe neu gemalt, flache Stufen und Tusche,
+                        // als HD-Bild (2 Texel je Weltpixel) abgelegt – nicht hochgerechnet
+                        const PAD: i32 = 28;
+                        chars::PAD.store(PAD, std::sync::atomic::Ordering::Relaxed);
+                        let c = sw_art::hd::comic_flat(&chars::frame(l, dir, anim, i, s * 2.0));
+                        chars::PAD.store(0, std::sync::atomic::Ordering::Relaxed);
+                        let ay = c.h - 1 - PAD - (8.0 * s) as i32;
+                        a.comic = false;
+                        a.k = sw_art::hd::K;
+                        v.push(a.add_trim(&format!("c:{key}:{dir}:{anim}:{i}"), &c, c.w / 2, ay));
+                        a.k = 1;
+                        a.comic = true;
+                        continue;
+                    }
                     let c = chars::frame(l, dir, anim, i, s);
                     let ay = c.h - (4.0 * s) as i32;
                     v.push(a.add_trim(&format!("c:{key}:{dir}:{anim}:{i}"), &c, c.w / 2, ay));
@@ -1193,6 +1222,72 @@ pub fn build(frame: &mut Frame) -> Art {
             add_prop(&mut a, &mut props, pa);
         }
         a.style = true;
+        // Startgebiet: eigens in HD-Comic gezeichnete Requisiten von Stillwasser und die Wrackstadt in HD;
+        // PixelLab-Kram gleicher Art bekommt umbenannte Kopien
+        let dorf = sw_art::dorf::all();
+        let mut extra = vec![];
+        for (pln, dn) in [("plTorch", "torch"), ("plAnchor", "anchorDeco"), ("plSkullTotem", "wardPost"), ("plCargo", "crates"), ("plBones", "skullpile")] {
+            if let Some(d) = dorf.iter().find(|p| p.name == dn) {
+                extra.push(sw_art::dorf::renamed(d, pln));
+            }
+        }
+        hd_props(&mut a, &props, dorf);
+        hd_props(&mut a, &props, extra);
+        {
+            use sw_art::wrecktown as wt;
+            wt::HD.store(true, std::sync::atomic::Ordering::Relaxed);
+            let mut wl = vec![wt::wreck_tavern(), wt::bell_mast(), wt::mast_post(), wt::belly_rib(), wt::porthole(), wt::ghost_ship(), wt::lighthouse_tavern(), wt::foot_bridge(80.0, 16.0, 26.0), wt::foot_bridge_ns(80.0, 16.0, 26.0)];
+            for i in 0..2 {
+                wl.extend([wt::boat_house(i), wt::stern_house(i), wt::wreck_wall(i), wt::mast_gallows(i)]);
+            }
+            wl.extend(wt::ferry_raft());
+            wt::HD.store(false, std::sync::atomic::Ordering::Relaxed);
+            hd_props(&mut a, &props, wl);
+            // Kneipenmöbel, Spinnennetze und Kokons (3D-Modelle aus `structures`) direkt in HD
+            use sw_art::structures as stc;
+            stc::HD.store(true, std::sync::atomic::Ordering::Relaxed);
+            let mut sl = vec![
+                stc::tavern_counter(),
+                stc::tavern_shelf(0),
+                stc::tavern_shelf(1),
+                stc::tavern_stool(),
+                stc::tavern_chair(0),
+                stc::tavern_chair(1),
+                stc::tavern_chair(2),
+                stc::tavern_round_table(0),
+                stc::tavern_round_table(1),
+                stc::tavern_hearth(),
+                stc::tavern_kegs(),
+                stc::tavern_chandelier(),
+                stc::tavern_notice(),
+                stc::tavern_rug(),
+                stc::tavern_post(),
+            ];
+            for i in 0..2 {
+                sl.push(stc::spider_web(i));
+                sl.push(stc::cocoon(i));
+            }
+            stc::HD.store(false, std::sync::atomic::Ordering::Relaxed);
+            let mut sx = vec![];
+            for (pln, sn) in [("plCocoon", "cocoon1"), ("plWeb", "spiderWeb0"), ("plWebTree", "spiderWeb1"), ("plCargoWeb", "spiderWeb0")] {
+                if let Some(d) = sl.iter().find(|p| p.name == sn) {
+                    sx.push(sw_art::dorf::renamed(d, pln));
+                }
+            }
+            hd_props(&mut a, &props, sl);
+            hd_props(&mut a, &props, sx);
+            // PixelLab-Bäume und -Felsen des Startgebiets: durch die HD-Waldkunst ersetzt
+            let wald: HashMap<String, PropArt> = sw_art::wald::all().into_iter().map(|p| (p.name.clone(), p)).collect();
+            let mut pl = vec![];
+            for (pln, wn) in [("plGhostTree", "wDeadOak0"), ("plDeadTree", "wDeadPine0"), ("plCypress", "wDark1"), ("plPalm", "wPalm1"), ("plBoulder", "wRock1"), ("plRocks", "wRock2"), ("plRocksP", "wRock0"), ("plFern", "wFern1"), ("plThorns", "wBush1")] {
+                if let Some(w) = wald.get(wn) {
+                    let mut p = PropArt::new(pln, w.c.clone(), w.ax, w.ay).hd(w.k);
+                    p.overhead = w.overhead;
+                    pl.push(p);
+                }
+            }
+            hd_props(&mut a, &props, pl);
+        }
         // eingesponnene Leiche (Prolog-Niederlage): am Boden liegend und im Sarg
         a.add_trim("x:wrapH", &sw_art::structures::wrapped_body(false), 32, 26);
         a.add_trim("x:wrapV", &sw_art::structures::wrapped_body(true), 18, 58);

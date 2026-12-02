@@ -565,8 +565,9 @@ fn draw_skulls(c: &mut Canvas, col: u32, s: f32, fx: f32, fy: f32, seed: i32) {
 // ------------------------------------------------------------------ Körper
 fn paint_human(cv: &mut Canvas, dir: &str, p: &Pose, l: &Look, s: f32) {
     let fx = cv.w as f32 / 2.0;
+    let pad_f = pad() as f32;
     let hover = if l.hover > 0.0 && !p.sit { l.hover + (p.seed as f32 * 1.6).sin() * 1.5 } else { 0.0 };
-    let fy = cv.h as f32 - 4.0 * s - hover * s;
+    let fy = cv.h as f32 - 4.0 * s - hover * s - pad_f;
     let mut cx = Ctx { c: cv, s, fx, fy };
     let side = dir == "side";
     let up = dir == "up";
@@ -1612,7 +1613,7 @@ fn roll_frame(c: &mut Canvas, dir: &str, f: usize, l: &Look, s: f32) {
     let skin = r(if l.skeleton { 0xD8CFB8 } else { l.skin });
     let hair = r(l.hair_col);
     let cx = c.w as f32 / 2.0;
-    let cy = c.h as f32 - 15.0 * s;
+    let cy = c.h as f32 - 15.0 * s - pad() as f32;
     c.dome(cx, cy, 12.0 * s, 11.0 * s, &coat, 6.0, 0.0, 0.5, 0.0);
     let a = f as f32 / 5.0 * std::f32::consts::TAU + if dir == "up" { std::f32::consts::PI } else { 0.0 } - std::f32::consts::FRAC_PI_2;
     let (hx, hy) = (cx + a.cos() * 6.0 * s, cy + a.sin() * 6.0 * s);
@@ -1635,7 +1636,7 @@ fn dead_frame(c: &mut Canvas, l: &Look, s: f32) {
     if l.skeleton {
         let bone = r(0xD8CFB8);
         let cx = c.w as f32 / 2.0;
-        let cy = c.h as f32 - 8.0 * s;
+        let cy = c.h as f32 - 8.0 * s - pad() as f32;
         for i in 0..12 {
             let x = cx - 16.0 * s + h01(i, 1, 5) * 32.0 * s;
             let y = cy - 3.0 * s + h01(i, 2, 5) * 6.0 * s;
@@ -1663,15 +1664,15 @@ fn dead_frame(c: &mut Canvas, l: &Look, s: f32) {
                 continue;
             }
             let nx = (tmp.h - 1 - y) - (tmp.h - fw) / 2 - 2;
-            let ny = x - fw / 2 + c.h - (10.0 * s) as i32;
+            let ny = x - fw / 2 + c.h - (10.0 * s) as i32 - pad();
             c.put(nx, ny, shade(col, 0.82), tmp.rel[tmp.idx(x, y)]);
         }
     }
     c.cur_up = 0;
     let blood = pal(&[0x3A0A0E, 0x5A1018, 0x7A1A22, 0x9A2A2E]);
     for k in 0..10 {
-        c.set(c.w / 2 - 12 + k * 3, c.h - 3, blood[(k % 3) as usize]);
-        c.set(c.w / 2 - 11 + k * 3, c.h - 4, blood[1]);
+        c.set(c.w / 2 - 12 + k * 3, c.h - 3 - pad(), blood[(k % 3) as usize]);
+        c.set(c.w / 2 - 11 + k * 3, c.h - 4 - pad(), blood[1]);
     }
     c.cur_up = 255;
 }
@@ -1761,12 +1762,20 @@ fn finish(c: &mut Canvas, l: &Look, seed: i32) {
     c.col = out;
 }
 
+/// Zusätzlicher Rand ringsum (px) für die nächsten Bilder – die HD-Fassungen des Startgebiets malen mit
+/// Rand, damit Waffen, Füße und Fallposen nicht am Bildrand abgeschnitten werden (Fuß rückt mit nach oben)
+pub static PAD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+fn pad() -> i32 {
+    PAD.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn frame(l: &Look, dir: &str, anim: &str, f: usize, s: f32) -> Canvas {
     // größere Waffe: mehr Platz zu beiden Seiten und nach oben (die Figur bleibt unten mittig)
     let big = (l.weapon_scale - 1.0).max(0.0);
     let fw = (64.0 * s) as i32 + (big * 25.0 * s) as i32 * 2;
     let fh = (72.0 * s) as i32 + if l.crown.is_some() || l.hat == 4 || l.snake_hair { (8.0 * s) as i32 } else { 0 } + ((l.hover + 2.0) * s) as i32 * (l.hover > 0.0) as i32 + (big * 28.0 * s) as i32;
-    let mut c = Canvas::new(fw, fh);
+    let mut c = Canvas::new(fw + 2 * pad(), fh + 2 * pad());
     match anim {
         "roll" => roll_frame(&mut c, dir, f, l, s),
         "dead" => dead_frame(&mut c, l, s),

@@ -67,7 +67,18 @@ fn banner(r: &mut Rig, m: &Mats, x: f32, y: f32, z0: f32, z1: f32, w: f32) {
     r.dot(v(x, y + 0.9, zm + 7.0), 0xF07A2A, 1.4, 2);
 }
 
+/// Comic/Tusche (2.12.): gesetzt, während `src/art.rs` die HD-Fassungen fürs Startgebiet baut (Kneipenmöbel,
+/// Spinnennetze, Kokons) – `prop` rendert dann vierfach fein mit flachen Stufen und Tuschkontur
+pub static HD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn prop(name: &str, r: &Rig, w: i32, h: i32, foot: i32) -> PropArt {
+    if HD.load(std::sync::atomic::Ordering::Relaxed) {
+        // mit Rand ringsum (der Atlas beschneidet ihn), damit nichts am Bildrand abgeschnitten wird
+        let mg = 24;
+        let c = crate::hd::finish_ink(&crate::rig::render_oblique_hd_style(r, 0.0, w + 2 * mg, h + 2 * mg, foot + mg, 4, true), 2);
+        let k = crate::hd::K;
+        return PropArt::new(name, c, (w / 2 + mg) * k, (h + mg - foot) * k).hd(k);
+    }
     let c = render_oblique(r, 0.0, w, h, foot);
     PropArt::new(name, c, w / 2, h - foot)
 }

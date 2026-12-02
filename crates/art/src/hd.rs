@@ -221,7 +221,30 @@ pub fn comicize(c0: &Canvas) -> Canvas {
         }
     }
     // erst hochrechnen, dann glätten: so bleiben kleine Einzelheiten (Gesichter, Knöpfe) erhalten
-    let b = scale2x(&c);
+    comic_steps(scale2x(&c))
+}
+
+/// Comic/Tusche für ein schon fein gemaltes Bild (z. B. Figuren, mit doppelter Größe gemalt): ein Pixel
+/// Rand, kantenerhaltend geglättet, flache Stufen, Tusche innen und außen – ohne Hochrechnen.
+/// Anker verschieben sich um (1, 1).
+pub fn comic_flat(c0: &Canvas) -> Canvas {
+    let mut c = Canvas::new(c0.w + 2, c0.h + 2);
+    c.standing = c0.standing;
+    for y in 0..c0.h {
+        for x in 0..c0.w {
+            let (s, d) = (c0.idx(x, y), c.idx(x + 1, y + 1));
+            c.col[d] = c0.col[s];
+            c.rel[d] = c0.rel[s];
+            c.emi[d] = c0.emi[s];
+            c.up[d] = c0.up[s];
+            c.ev[d] = c0.ev[s];
+        }
+    }
+    comic_steps(c)
+}
+
+/// Gemeinsame Comic-Schritte: Kuwahara, sieben Helligkeitsstufen, Tusche an Helligkeitskanten und außen
+fn comic_steps(b: Canvas) -> Canvas {
     let mut d = kuwahara(&b, 1);
     // flache Helligkeitsstufen bei gleichem Farbton
     for i in 0..d.col.len() {
